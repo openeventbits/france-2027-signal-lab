@@ -1518,5 +1518,116 @@ class SerializationAndWriteTests(unittest.TestCase):
             self.assertEqual(list(Path(directory).iterdir()), [output])
 
 
+class GroupedPrimaryLayoutRegressionTests(unittest.TestCase):
+    """MediaWiki API evidence from the 4 December live-collection failure."""
+
+    @classmethod
+    def setUpClass(cls):
+        fixture = TEST_ROOT / "test_fixtures/candidate_universe/wikipedia_241924511.json.gz"
+        raw = fixture.read_bytes()
+        expected = "19ad4c44c8174ae1ab9f7e5742b8734f9cf5f45102bfc40075622bf1039ecbfc"
+        if hashlib.sha256(raw).hexdigest() != expected:
+            raise ValueError("grouped-primary API evidence changed")
+        cls.evidence = json.loads(gzip.decompress(raw))
+        cls.html = collector.fetch_parsed_revision(241924511, cls.replay)
+
+    @classmethod
+    def replay(cls, params):
+        for row in cls.evidence["requests"]:
+            if row["params"] == params:
+                return copy.deepcopy(row["response"])
+        raise AssertionError(f"unexpected MediaWiki request: {params!r}")
+
+    def test_grouped_primary_leaves_results_outside_candidacy_sections(self):
+        rows = collector.extract_candidates(self.html)
+        self.assertEqual(len(rows), 71)
+        self.assertEqual(
+            {title: sum(row.section_title == title for row in rows)
+             for title in collector.SECTION_RULES},
+            {
+                "Candidats déclarés": 29,
+                "Candidats déclarés dans le cadre d'une primaire": 0,
+                "Candidats pressentis": 9,
+                "Candidatures retirées": 5,
+                "Candidats pressentis ayant décliné": 28,
+            },
+        )
+        self.assertEqual(
+            [row.section_title for row in rows if row.candidate_name == "Raphaël Glucksmann"],
+            ["Candidats déclarés"],
+        )
+        self.assertFalse(
+            {"Olivier Faure", "Ségolène Royal", "Emmanuel Maurel", "Jérôme Guedj",
+             "Votes valides", "Total", "Inscrits / participation"}
+            & {row.candidate_name for row in rows}
+        )
+
+    def test_grouped_primary_still_requires_the_reviewed_results_structure(self):
+        caption = self.html.index("<caption>Résultats définitifs")
+        start = self.html.rfind("<table", 0, caption)
+        end = self.html.index("</table>", caption) + len("</table>")
+        table = self.html[start:end]
+        variants = {
+            "unknown parent": self.html.replace(
+                "Primaire et tentatives de primaires</h2>", "Autres primaires</h2>"
+            ),
+            "missing table": self.html[:start] + self.html[end:],
+            "wrong subsection": (
+                self.html[:start] + "<h3>Autres résultats</h3>" + self.html[start:]
+            ),
+            "duplicate table": self.html[:end] + table + self.html[end:],
+            "missing header": self.html.replace(table, table.replace("Voix\n</th>", "</th>", 1)),
+            "wrong caption": self.html.replace(
+                "Résultats définitifs validés par la Haute Autorité", "Résultats provisoires"
+            ),
+        }
+        for case, changed in variants.items():
+            with self.subTest(case=case):
+                self.assertNotEqual(changed, self.html)
+                with self.assertRaisesRegex(
+                    collector.CandidateCandidacyFetchError, "required semantic sections are missing"
+                ):
+                    collector.extract_candidates(changed)
+
+    def test_pinned_replay_preserves_ids_and_reconciles_owned_evidence(self):
+        baseline = self.evidence["baseline_files"]
+        previous = json.loads(baseline["candidate_candidacy_status.json"])
+        self.assertEqual(previous["source"]["revision_id"], 241614272)
+        with tempfile.TemporaryDirectory() as directory:
+            sources = Path(directory) / "sources.json"
+            sources.write_text(baseline["candidate_candidacy_sources.json"], encoding="utf-8")
+            result = collector.fetch_candidate_candidacy_status(
+                self.replay,
+                previous_registry=previous,
+                curated_sources=collector.load_curated_candidacy_sources(sources),
+                as_of="2026-12-04T05:09:01Z",
+            )
+        validate_candidate_candidacy_status(result.payload)
+        self.assertEqual(result.revision.revision_id, 241924511)
+        self.assertEqual(result.revision.revision_timestamp, "2026-12-03T23:38:53Z")
+        self.assertEqual(result.raw_candidate_count, 75)
+        self.assertEqual(result.new_candidate_ids, ())
+        old = {row["candidate_id"]: row for row in previous["candidates"]}
+        new = {row["candidate_id"]: row for row in result.payload["candidates"]}
+        self.assertEqual(old.keys(), new.keys())
+        for field, expected in (
+            ("status", {"bruno-le-maire": "ruled_out", "karim-bouamrane": "withdrawn"}),
+            ("upstream_presence", {"antoine-mikolajczak": "present"}),
+            ("candidate_name", {}),
+            ("previous_names", {}),
+        ):
+            self.assertEqual(
+                {identifier: row[field] for identifier, row in new.items()
+                 if row[field] != old[identifier][field]},
+                expected,
+            )
+        article_changes = {
+            identifier: row["wikipedia_article"]["page_id"]
+            for identifier, row in new.items()
+            if row["wikipedia_article"] != old[identifier]["wikipedia_article"]
+        }
+        self.assertEqual(article_changes, {"gilles-platret": 15324607})
+
+
 if __name__ == "__main__":
     unittest.main()

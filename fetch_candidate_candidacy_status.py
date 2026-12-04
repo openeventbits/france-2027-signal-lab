@@ -747,7 +747,10 @@ def _has_completed_socialist_primary(root: _HtmlNode) -> bool:
             if child.tag in _HEADING_TAGS:
                 level, title = int(child.tag[1]), _text_content(child)
                 if level <= 2:
-                    in_section = level == 2 and title == "Élection primaire"
+                    in_section = level == 2 and title in {
+                        "Élection primaire",
+                        "Primaire et tentatives de primaires",
+                    }
                     in_subsection = False
                     section_count += int(in_section)
                 elif in_section and level == 3:
