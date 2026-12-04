@@ -1858,80 +1858,87 @@ class CandidateReferenceTests(unittest.TestCase):
             reference.validate_sources = original_validate_sources
 
     def test_zero_evidence_sections_use_bilingual_empty_states_without_empty_charts(self):
-        original_validate_sources = reference.validate_sources
-        reference.validate_sources = lambda *_args, **_kwargs: None
+        # Reuse the page shell, but supply the evidence that drives each panel.
+        sparse = copy.deepcopy(self.projection)
+        polling = {
+            "evidence_state": "not_observed",
+            "range_min": None, "range_max": None, "hypothesis_count": None,
+            "fieldwork_start": None, "fieldwork_end": None,
+            "pollster": None, "sample_size": None, "source_urls": [],
+        }
+        sparse["dossier"]["polling"] = polling
+        sparse["polling"] = {
+            "current": polling,
+            "first_round_history": {
+                "evidence_state": "not_observed", "observation_count": 0,
+                "period_start": None, "period_end": None, "observations": [],
+            },
+            "tested_runoffs": [],
+        }
+        sparse["accountability"].update(review_count=0, reviews=[])
+        sparse["events"].update(upcoming=[], recent=[])
+        sparse["now"]["next_or_recent_event"] = None
 
-        try:
-            hud = reference.derive_hud_metrics(self.sources)
-            sparse = reference.build_projection(
-                self.sources,
-                ROOT,
-                candidate_id="benoit-mathieu",
-            )
-            sparse_fr = reference.render_html(
-                sparse,
-                hud,
-                lang="fr",
-            ).decode("utf-8")
-            sparse_en = reference.render_html(
-                sparse,
-                hud,
-                lang="en",
-            ).decode("utf-8")
+        topic = "rules_calendar"
+        current = {
+            "profile_mode": "campaign",
+            "period_start": "2026-10-02", "period_end": "2026-10-31",
+            "day_count": 30, "association_count": 0,
+            "topics": [{"id": topic, "count": 0, "share": 0.0}],
+        }
+        sparse["agenda"] = {
+            "current": current,
+            "since_tracking": dict(current, period_start="2026-10-01", day_count=31),
+            "evolution_topic_ids": [],
+            "evolution": [
+                {"date": f"2026-10-{day:02d}", "counts": {}} for day in range(1, 32)
+            ],
+        }
 
-            for phrase in (
-                "Aucun historique de premier tour observé",
-                "Aucun duel de second tour observé",
-                "Aucune activité thématique observée",
-                "Historique thématique indisponible",
-                "Aucune vérification associée",
-                "Aucun événement publié",
-            ):
-                self.assertIn(phrase, sparse_fr)
+        historical = copy.deepcopy(sparse)
+        agenda = historical["agenda"]
+        # The sole association predates the 30-day window.
+        agenda["since_tracking"].update(
+            association_count=1, topics=[{"id": topic, "count": 1, "share": 1.0}],
+        )
+        agenda["evolution_topic_ids"] = [topic]
+        for day in agenda["evolution"]:
+            day["counts"] = {topic: int(day["date"] == "2026-10-01")}
 
-            for phrase in (
-                "No first-round history observed",
-                "No runoff observed",
-                "No thematic activity observed",
-                "Thematic history unavailable",
-                "No associated review",
-                "No published events",
-            ):
-                self.assertIn(phrase, sparse_en)
+        hud = reference.derive_hud_metrics(self.sources)
+        messages = {
+            "fr": (
+                "Aucun historique de premier tour observé", "Aucun duel de second tour observé",
+                "Aucune activité thématique observée", "Historique thématique indisponible",
+                "Aucune vérification associée", "Aucun événement publié",
+            ),
+            "en": (
+                "No first-round history observed", "No runoff observed",
+                "No thematic activity observed", "Thematic history unavailable",
+                "No associated review", "No published events",
+            ),
+        }
+        for lang, (poll, runoff, theme, history, review, event) in messages.items():
+            for has_history, projection in ((False, sparse), (True, historical)):
+                with self.subTest(lang=lang, has_history=has_history):
+                    document = reference.render_html(projection, hud, lang=lang)
+                    page = html.fromstring(document.decode("utf-8"))
+                    empty_titles = page.xpath('//*[@class="candidate-empty-state"]/strong/text()')
+                    for title in (poll, runoff, review, event):
+                        self.assertIn(title, empty_titles)
+                    self.assertEqual(history in empty_titles, not has_history)
 
-            for document in (sparse_fr, sparse_en):
-                self.assertNotIn('data-chart="poll-history"', document)
-                self.assertNotIn('data-chart="agenda-history"', document)
-                self.assertNotIn(">None<", document)
-                self.assertNotIn(">null<", document)
+                    for section, empty in (("current", True), ("cumulative", not has_history)):
+                        panel, = page.find_class(f"candidate-agenda-profile-{section}")
+                        self.assertEqual(theme in panel.text_content(), empty)
 
-            historical = reference.build_projection(
-                self.sources,
-                ROOT,
-                candidate_id="francis-lalanne",
-            )
-            historical_fr = reference.render_html(
-                historical,
-                hud,
-                lang="fr",
-            ).decode("utf-8")
-
-            self.assertEqual(
-                historical["agenda"]["current"]["association_count"],
-                0,
-            )
-            self.assertGreater(
-                historical["agenda"]["since_tracking"]["association_count"],
-                0,
-            )
-            self.assertIn(
-                "Aucune activité thématique observée",
-                historical_fr,
-            )
-            self.assertIn('data-chart="agenda-history"', historical_fr)
-
-        finally:
-            reference.validate_sources = original_validate_sources
+                    self.assertFalse(page.xpath('//*[@data-chart="poll-history"]'))
+                    charts = page.xpath('//*[@data-chart="agenda-history"]')
+                    self.assertEqual(len(charts), int(has_history))
+                    visible = " ".join(page.xpath(
+                        "//body//text()[not(ancestor::script or ancestor::style)]"
+                    ))
+                    self.assertNotRegex(visible, r"\b(?:None|null)\b")
 
     def test_related_profiles_use_declared_candidacy_rotation(self):
         page_index = reference.project_candidate_page_index(
