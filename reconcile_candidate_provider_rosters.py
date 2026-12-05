@@ -43,18 +43,49 @@ def evidence_hash(content):
     return hashlib.sha256(content.replace(b"\r\n", b"\n")).hexdigest()
 
 
+def validate_retained_articles(previous_registry, registry):
+    old_rows = {row["candidate_id"]: row for row in previous_registry["candidates"]}
+    for row in registry["candidates"]:
+        candidate_id = row["candidate_id"]
+        prior = old_rows.get(candidate_id)
+        if prior is None:
+            continue
+        previous_article = prior.get("wikipedia_article")
+        article = row.get("wikipedia_article")
+        if previous_article == article:
+            continue
+        # The pinned candidacy revision links Platret's first biography.
+        # MediaWiki resolves it to page 15324607, and Chalon confirms the person.
+        if (
+            candidate_id == "gilles-platret"
+            and prior["candidate_name"] == row["candidate_name"] == "Gilles Platret"
+            and row.get("upstream_presence") == "present"
+            and registry["source"]["revision_id"] >= 241971084
+            and previous_article is None
+            and article == {
+                "page_id": 15324607,
+                "title": "Gilles Platret",
+                "url": "https://fr.wikipedia.org/wiki/Gilles_Platret",
+            }
+        ):
+            continue
+        changed = ", ".join(
+            field for field in ("page_id", "title", "url")
+            if (previous_article or {}).get(field) != (article or {}).get(field)
+        )
+        raise ValueError(
+            f"registry article identity changed for {candidate_id} ({changed}); "
+            "explicit review required"
+        )
+
+
 def reconcile_provider(provider, snapshot, history, mapping, previous_registry, registry):
     """Validate the old evidence against its own roster before extending it."""
     old_ids, ids = registry_ids(previous_registry), registry_ids(registry)
     require(old_ids <= ids, "registry removed historical candidates; explicit review required")
     require(previous_registry["source"]["revision_id"] <= registry["source"]["revision_id"],
             "registry source revision moved backwards")
-    old_rows = {r["candidate_id"]: r for r in previous_registry["candidates"]}
-    for row in registry["candidates"]:
-        prior = old_rows.get(row["candidate_id"])
-        if prior:
-            require(prior.get("wikipedia_article") == row.get("wikipedia_article"),
-                    "registry article identity changed; explicit review required")
+    validate_retained_articles(previous_registry, registry)
 
     contract = importlib.import_module(f"candidate_{provider}")
     history_contract = importlib.import_module(f"candidate_{provider}_history")
