@@ -14,7 +14,7 @@ import tempfile
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 from urllib.parse import urlencode, urljoin, urlparse
 from urllib.request import Request, urlopen
 
@@ -2051,6 +2051,7 @@ def integrate_french_migration_source(
     overrides: PollWaveOverrides | None = None,
     *,
     retain_published_history: bool = False,
+    parsed_official_notices: Iterable[dict] = (),
 ) -> tuple[list[dict], list[dict], dict, tuple[int, int, int]]:
     """Feed migration-aware French discovery into the existing merge path."""
 
@@ -2121,9 +2122,16 @@ def integrate_french_migration_source(
     events_by_id = {
         event["event_id"]: copy.deepcopy(event) for event in previous_first
     }
+    from reviewed_notice_10211 import matches_reviewed_url_relocation
+
+    parsed_official_notices = tuple(parsed_official_notices)
     for event in fresh_events:
         retained = events_by_id.get(event["event_id"])
         if retained is not None and retained != event:
+            if retain_published_history and matches_reviewed_url_relocation(
+                retained, event, parsed_official_notices,
+            ):
+                continue
             raise ValueError(
                 "incoming observation changed a published event: " + event["event_id"]
             )
@@ -2437,6 +2445,7 @@ def main() -> None:
                 official_events,
                 overrides,
                 retain_published_history=not bool(args.french_fixture),
+                parsed_official_notices=parsed_notices,
             )
             if not args.french_fixture:
                 from reviewed_commission_coverage import admit_batch2_configurations

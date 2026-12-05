@@ -10,12 +10,18 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from commission_notice_discovery import FetchResult
 from fetch_polls import (
+    fetch_official_events,
     integrate_french_migration_source, print_french_reconciliation_diagnostics,
 )
 from poll_contract import apply_completeness_contract, make_event_id
 from poll_migration import exact_factual_key, parse_french_frozen_fixture
 from rehearse_fr_poll_migration import reconcile_french_production_source
+from reviewed_notice_10211 import (
+    CURRENT_URL, DOCUMENT_SHA256, EVENT_IDS, LEGACY_URL, NOTICE_ID,
+    matches_reviewed_url_relocation,
+)
 
 
 ROOT = Path(__file__).parent
@@ -302,6 +308,65 @@ class PollIngestionStabilityTests(unittest.TestCase):
         self.assertIn("retain_published_history=not bool(args.french_fixture)", source)
         workflow = (ROOT / ".github/workflows/update-polls.yml").read_text(encoding="utf-8")
         self.assertIn("test_poll_ingestion_stability.py", workflow)
+
+
+class Notice10211ProvenanceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.first = json.loads((ROOT / "polls.json").read_bytes())
+        cls.second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
+        cls.retained = {e["event_id"]: e for e in cls.first if e.get("official_notice_id") == NOTICE_ID}
+        registry = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
+        historical = next(row for row in registry["notices"] if row["notice_id"] == NOTICE_ID)
+        pdf = (FIXTURES / "commission_10211_original.pdf").read_bytes()
+        assert historical["resolved_url"] == LEGACY_URL
+        assert hashlib.sha256(pdf).hexdigest() == historical["content_sha256"] == DOCUMENT_SHA256
+        with patch("fetch_polls.fetch_official_url", return_value=FetchResult(pdf, CURRENT_URL, "application/pdf")):
+            cls.incoming, _, cls.notices = fetch_official_events({**registry, "notices": [historical]})
+        fixture = gzip.decompress((FIXTURES / "fr_mediawiki_241955474.json.gz").read_bytes())
+        assert hashlib.sha256(fixture).hexdigest() == (
+            "ab6827ef55e8acbeaedd100513cd9a6833dc38c7991e6faf9b11630d0b540b6c"
+        )
+        cls.parsed = json.loads(fixture)["parse"]
+
+    def integrate(self, first, second, incoming, notices):
+        return integrate_french_migration_source(
+            self.parsed, first, second, incoming,
+            retain_published_history=True, parsed_official_notices=notices,
+        )[:2]
+
+    def test_authenticated_relocation_retains_all_eight_complete_objects_on_replay(self):
+        self.assertEqual(set(self.retained), EVENT_IDS)
+        self.assertEqual({e["event_id"] for e in self.incoming}, EVENT_IDS)
+        for event in self.incoming:
+            self.assertEqual(event, {**self.retained[event["event_id"]], "official_notice_url": CURRENT_URL})
+        first, second = self.integrate(self.first, self.second, self.incoming, self.notices)
+        self.assertEqual({e["event_id"]: e for e in first if e.get("official_notice_id") == NOTICE_ID},
+                         self.retained)
+        self.assertEqual(self.integrate(first, second, self.incoming, self.notices), (first, second))
+
+    def test_rejects_unreviewed_url_polling_facts_and_unrelated_same_id_differences(self):
+        original = self.incoming[0]
+        retained = self.retained[original["event_id"]]
+        altered = copy.deepcopy(original)
+        altered["candidates"][0]["score"] += 1
+        cases = [
+            (retained, {**original, "official_notice_url": "https://example.test/10211.pdf"}, self.notices),
+            (retained, altered, self.notices),
+            (retained, {**original, "sample_size": 1416}, self.notices),
+            (retained, original, []),
+            (retained, original, [{**self.notices[0], "content_sha256": "0" * 64}]),
+            ({**retained, "event_id": "0" * 64}, {**original, "event_id": "0" * 64}, self.notices),
+            ({**retained, "official_notice_id": "commission:99999"},
+             {**original, "official_notice_id": "commission:99999"}, self.notices),
+        ]
+        for before, after, notices in cases:
+            with self.subTest(incoming=after["event_id"], url=after["official_notice_url"]):
+                self.assertFalse(matches_reviewed_url_relocation(before, after, notices))
+        for after, notices in ((altered, self.notices), (original, []), (cases[0][1], self.notices)):
+            with self.subTest(url=after["official_notice_url"], authenticated=bool(notices)):
+                with self.assertRaisesRegex(ValueError, "incoming observation changed a published event"):
+                    self.integrate(self.first, self.second, [after], notices)
 
 
 if __name__ == "__main__":
