@@ -338,16 +338,46 @@ class ReviewedStudyTests(unittest.TestCase):
         unknown = dict(event, event_id="unreviewed")
         self.assertEqual(studies.projected_pollster(unknown), "Cluster 17")
 
-    def test_single_reviewed_merge_reduces_wave_and_institute_census_by_one(self):
-        raw_keys = {(e["pollster"],e["fieldwork_start"],e["fieldwork_end"],e.get("sample_size")) for e in self.polls}
-        self.assertEqual(self.payload["metrics"]["wave_count"], len(raw_keys) - 1)
-        self.assertEqual(self.payload["metrics"]["institute_count"], len({e["pollster"] for e in self.polls}) - 1)
-        self.assertEqual(self.payload["metrics"]["scenario_count"], len(self.polls))
+    def assert_reviewed_census(self, polls, payload):
+        raw_wave_keys = {
+            (event["pollster"], event["fieldwork_start"], event["fieldwork_end"], event.get("sample_size"))
+            for event in polls
+        }
+        unbound_labels = {
+            event["pollster"] for event in polls if event["event_id"] not in self.ids
+        }
+        expected_labels = unbound_labels | {self.binding["canonical_pollster"]}
+        projected_labels = {institute["name"] for institute in payload["institutes"]}
+        self.assertEqual(payload["metrics"]["wave_count"], len(raw_wave_keys) - 1)
+        self.assertEqual(payload["metrics"]["institute_count"], len(expected_labels))
+        self.assertEqual(payload["metrics"]["scenario_count"], len(polls))
+        self.assertEqual(projected_labels, expected_labels)
+        self.assertEqual("Cluster 17" in projected_labels, "Cluster 17" in unbound_labels)
+
+    def test_single_reviewed_merge_reduces_wave_census_and_preserves_unbound_labels(self):
+        self.assert_reviewed_census(self.polls, self.payload)
         self.assertEqual([s["event_id"] for s in self.wave["scenarios"]], self.ids)
         self.assertEqual(self.wave["selected_event_id"], self.h2)
         self.assertEqual(self.wave["source_pollster_labels"], ["Cluster 17", "Cluster17"])
-        self.assertNotIn("Cluster 17", [i["name"] for i in self.payload["institutes"]])
         self.assertEqual(sum(w["fieldwork_end"] == "2026-10-22" and w["pollster"] == "Cluster17" for w in self.payload["waves"]), 1)
+
+    def test_institute_census_with_and_without_an_unbound_cluster_label(self):
+        fixture = ROOT / "test_fixtures/fr27_polling/cluster17_10339_published_349_108.json.gz"
+        historical = json.loads(gzip.decompress(fixture.read_bytes()))["first_round"]
+        unbound = HomepageEligibilityTests.event()
+        unbound.update(pollster="Cluster 17", fieldwork_start="2026-11-24", fieldwork_end="2026-11-26")
+        unbound["event_id"] = contract.make_event_id(
+            unbound["pollster"], unbound["fieldwork_start"], unbound["fieldwork_end"],
+            unbound["hypothesis"], unbound["source_url"],
+        )
+        for polls, cluster_label_retained in ((historical, False), (historical + [unbound], True)):
+            with self.subTest(cluster_label_retained=cluster_label_retained):
+                payload = explorer.build_poll_explorer(polls)
+                self.assert_reviewed_census(polls, payload)
+                self.assertEqual(
+                    "Cluster 17" in {institute["name"] for institute in payload["institutes"]},
+                    cluster_label_retained,
+                )
 
     def test_raw_observations_are_not_changed_by_projection(self):
         before = copy.deepcopy(self.polls)
