@@ -140,6 +140,8 @@ def reconcile_composite_notice_coverage(registry: dict, events: list[dict]) -> d
     from commission_notice_coverage import (
         coverage_summary, is_relevant_notice, unresolved_coverage, validate_notice_coverage,
     )
+    from reviewed_commission_coverage import matches_relocated_batch2_notice
+
     review = load_composite_review()
     matches = [n for n in registry["notices"] if n["notice_id"] == "commission:10205"]
     if len(matches) > 1:
@@ -151,8 +153,9 @@ def reconcile_composite_notice_coverage(registry: dict, events: list[dict]) -> d
         raise ValueError("10205 reviewed notice relevance changed")
     identities = review["notice_identity_review"]["accepted_identities"]
     exact_notice = any(
-        all(notice.get(k) == v for k, v in identity.items() if k != "resolved_urls")
-        and notice.get("resolved_url") in identity["resolved_urls"]
+        (all(notice.get(k) == v for k, v in identity.items() if k != "resolved_urls")
+         and notice.get("resolved_url") in identity["resolved_urls"])
+        or matches_relocated_batch2_notice(notice, identity)
         for identity in identities
     )
     expected = sorted((d["canonical_event"] for d in review["decisions"]),
