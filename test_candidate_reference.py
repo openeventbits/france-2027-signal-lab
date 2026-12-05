@@ -1259,13 +1259,62 @@ class CandidateReferenceTests(unittest.TestCase):
         self.assertEqual(len(self.published["attention"]["daily_series"]), 90)
 
     def test_scrutiny_preserves_by_and_about(self):
-        relationships = {
-            review["relationship"]
-            for review in self.published["accountability"]["reviews"]
+        def review(review_id, claim_text, claimant, relationship):
+            return {
+                "id": review_id,
+                "review_url": f"https://example.org/reviews/{review_id}",
+                "publisher_name": "Fixture publisher",
+                "review_date": "2025-12-03",
+                "claim_text": claim_text,
+                "claimant": claimant,
+                "rating": "Fixture rating",
+                "candidate_associations": [
+                    {"candidate_id": "marine-le-pen", "relationship": relationship}
+                ],
+            }
+
+        by_claim = "Fixture claim by the candidate"
+        about_claim = "Fixture claim mentioning the candidate"
+        other_speaker = "Camille Martin"
+        sources = {
+            **self.sources,
+            "claims_under_scrutiny": {
+                **self.sources["claims_under_scrutiny"],
+                "reviews": [
+                    review("by-review", by_claim, "Marine Le Pen", "by"),
+                    review("about-review", about_claim, other_speaker, "about"),
+                ],
+            },
         }
-        self.assertEqual(relationships, {"by", "about"})
-        self.assertIn(">PAR<", self.html)
-        self.assertIn(">À PROPOS<", self.html)
+        projection = reference.build_projection(sources, ROOT, _sources_validated=True)
+        self.assertDictEqual(
+            {
+                item["id"]: (item["relationship"], item["claimant"])
+                for item in projection["accountability"]["reviews"]
+            },
+            {
+                "by-review": ("by", "Marine Le Pen"),
+                "about-review": ("about", other_speaker),
+            },
+        )
+
+        hud = reference.derive_hud_metrics(sources)
+        for lang, by_label, about_label in (
+            ("fr", "PAR", "À PROPOS"),
+            ("en", "BY", "ABOUT"),
+        ):
+            with self.subTest(lang=lang):
+                document = html.fromstring(
+                    reference.render_html(projection, hud, lang=lang).decode("utf-8")
+                )
+                for claim, label in ((by_claim, by_label), (about_claim, about_label)):
+                    labels = document.xpath(
+                        '//*[@id="scrutiny"]//article[@class="candidate-review-item"][h4=$claim]'
+                        '/div[contains(@class, "candidate-review-tag")]/text()',
+                        claim=claim,
+                    )
+                    self.assertEqual(labels, [label], claim)
+
         self.assertIn(
             "affirmation attribuée à Marine Le Pen",
             self.html,
