@@ -547,6 +547,12 @@ def render_scenario(
             f"<span>{published_total_label} {_escape(total_value)}</span>"
         )
 
+    ballot_base = scenario.get("respondent_bases", {}).get("expressed_certain_voters")
+    ballot_meta = ""
+    if ballot_base is not None:
+        ballot_label = "BASE DU SCÉNARIO · VOTES EXPRIMÉS" if language == "fr" else "BALLOT BASE · EXPRESSED VOTES"
+        ballot_meta = f"<span>{ballot_label} {_escape(format_integer(ballot_base, language))}</span>"
+
     source_meta = source_available if source else source_unavailable
     open_attr = " open" if open_by_default else ""
     reviewed_anchor = (
@@ -578,6 +584,7 @@ def render_scenario(
         '<div class="poll-detail-scenario-meta">'
         f"<span>{len(candidates)} {candidate_count_label}</span>"
         f"{total_meta}"
+        f"{ballot_meta}"
         f"<span>{source_meta}</span>"
         "</div>"
         "</div>"
@@ -973,6 +980,9 @@ def render_page(
         scenario_status = (
             f"{scenarios} SCENARIO" if scenarios == 1 else f"{scenarios} SCENARIOS"
         )
+
+    if wave.get("sample_scope") == "registered_voters":
+        metric_sample = "ÉCHANTILLON · INSCRITS" if language == "fr" else "SAMPLE · REGISTERED VOTERS"
 
     first_source_cta = ""
     if sources:

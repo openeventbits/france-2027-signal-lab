@@ -62,6 +62,8 @@
       pollster: "INSTITUT",
       scenarios: "SCÉNARIOS",
       sample: "ÉCHANTILLON",
+      registeredVoterSample: "ÉCHANTILLON · INSCRITS",
+      expressedVoteBase: "BASE DU SCÉNARIO · VOTES EXPRIMÉS",
       candidates: "CANDIDATS",
       sourceLabel: "SOURCE",
       minimumLower: "minimum",
@@ -162,6 +164,8 @@
       pollster: "POLLSTER",
       scenarios: "SCENARIOS",
       sample: "SAMPLE",
+      registeredVoterSample: "SAMPLE · REGISTERED VOTERS",
+      expressedVoteBase: "BALLOT BASE · EXPRESSED VOTES",
       candidates: "CANDIDATES",
       sourceLabel: "SOURCE",
       minimumLower: "minimum",
@@ -892,10 +896,13 @@
 
     const metadata = document.createElement("dl");
     metadata.className = "polling-inspector-meta";
+    const ballotBase = scenario.respondent_bases?.expressed_certain_voters;
+    const sampleLabel = wave.sample_scope === "registered_voters" ? "registeredVoterSample" : "sample";
     const rows = [
       [uiText("pollster"), wave.pollster],
       [uiText("fieldwork"), `${formatDate(wave.fieldwork_start, { short: true })}–${formatDate(wave.fieldwork_end, { short: true })}`],
-      [uiText("sample"), wave.sample_size == null ? "—" : `n=${formatInteger(wave.sample_size)}`],
+      [uiText(sampleLabel), wave.sample_size == null ? "—" : `n=${formatInteger(wave.sample_size)}`],
+      ...(Number.isInteger(ballotBase) ? [[uiText("expressedVoteBase"), formatInteger(ballotBase)]] : []),
       [uiText("publishedLabel"), candidate.published_candidate_name || candidate.candidate_name],
     ];
     for (const [label, value] of rows) {

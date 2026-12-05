@@ -1,6 +1,7 @@
 """Authenticated study identity, immutable observations, URLs and homepage eligibility parity."""
 import calendar
 import copy
+import gzip
 from datetime import date
 import json
 from pathlib import Path
@@ -15,6 +16,7 @@ import build_poll_explorer as explorer
 import build_poll_pages as pages
 import poll_studies as studies
 import poll_contract as contract
+from fetch_polls import integrate_french_migration_source
 
 ROOT = Path(__file__).resolve().parent
 
@@ -60,6 +62,24 @@ result={valid_ids:valid.map(e=>e.event_id),latest:deriveLatestFieldworkSummary(v
  previous:deriveRacePreviousPollDifference(valid,"Marine Le Pen",e)}))};
 `,context);
 process.stdout.write(JSON.stringify(context.result));
+'''
+
+
+NOTICE_10393_LABEL_SCRIPT = r'''
+const fs = require("fs"), vm = require("vm");
+const input = JSON.parse(fs.readFileSync(0, "utf8"));
+const source = fs.readFileSync(input.page, "utf8").replace(/\r\n/g, "\n");
+const start = source.indexOf("    function racePollSampleText(");
+if (start < 0) throw Error("Missing race poll sample label");
+const end = source.indexOf("\n    }", start) + 6;
+const context = {
+  document: {documentElement: {lang: input.language}},
+  events: input.events, racePollNumber: String,
+  translate: (_, fallback, args = {}) => fallback.replace("{sample}", args.sample),
+};
+vm.createContext(context);
+const result = vm.runInContext(source.slice(start, end) + "\nevents.map(racePollSampleText)", context);
+console.log(JSON.stringify(result));
 '''
 
 
@@ -161,6 +181,111 @@ class HomepageEligibilityTests(unittest.TestCase):
             with self.subTest(page=page):
                 self.assertEqual(run_node(VALIDATOR_SCRIPT, {"page": page, "events": [event], "nonfinite": True}),
                                  [False] * 9)
+
+
+class Notice10393ProjectionTests(unittest.TestCase):
+    wave_id = "wave-8606000072305c91"
+    ballot_bases = {
+        "badbcb42e0e79cfacfcb39ac14f8d084540abf34abe74f932744d3be4866155d": 1460,
+        "007588b15ef5486623be7fc5de44fb458dc702a1fd1a7f7e962dcb6df7eb06cf": 1451,
+        "bac6133679c73707e3b24272c5c3d2ae008cea293c1cd6d37e0b17e1bcdd078b": 1453,
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.before = read("polls.json")
+        previous_second = read("second_round_polls.json")["events"]
+        fixture = ROOT / "test_fixtures/fr27_polling/fr_mediawiki_241955474.json.gz"
+        parsed = json.loads(gzip.decompress(fixture.read_bytes()))["parse"]
+        corrected, second, _, _ = integrate_french_migration_source(
+            parsed, cls.before, previous_second, [], retain_published_history=True,
+        )
+        cls.corrected = {event["event_id"]: event for event in corrected}
+        cls.after = [
+            cls.corrected[event["event_id"]] if event["event_id"] in cls.ballot_bases else event
+            for event in cls.before
+        ]
+        cls.previous_second = previous_second
+        cls.corrected_second = second
+        cls.explorer_before = explorer.build_poll_explorer(cls.before)
+        cls.explorer_after = explorer.build_poll_explorer(cls.after)
+        cls.wave = next(w for w in cls.explorer_after["waves"] if w["wave_id"] == cls.wave_id)
+
+    def test_reviewed_ballots_preserve_wave_routes_and_candidate_history(self):
+        by_id = {wave["wave_id"]: wave for wave in self.explorer_before["waves"]}
+        after = {wave["wave_id"]: wave for wave in self.explorer_after["waves"]}
+        self.assertEqual(by_id.keys(), after.keys())
+        self.assertEqual(
+            {key: wave for key, wave in by_id.items() if key != self.wave_id},
+            {key: wave for key, wave in after.items() if key != self.wave_id},
+        )
+        self.assertEqual(self.wave["page_path_fr"], by_id[self.wave_id]["page_path_fr"])
+        self.assertEqual(self.wave["page_path_en"], by_id[self.wave_id]["page_path_en"])
+        self.assertEqual((self.wave["sample_size"], self.wave["sample_scope"], self.wave["scenario_count"]),
+                         (2088, "registered_voters", 3))
+        self.assertEqual(
+            {row["event_id"]: row["respondent_bases"]["expressed_certain_voters"]
+             for row in self.wave["scenarios"]},
+            self.ballot_bases,
+        )
+        for event in self.before:
+            if event["event_id"] in self.ballot_bases:
+                self.assertEqual(self.corrected[event["event_id"]], {
+                    **event, "sample_scope": "registered_voters",
+                    "respondent_bases": {"expressed_certain_voters": self.ballot_bases[event["event_id"]]},
+                })
+        runoff_id = "c1b6ce406113413245d224cb33b1ac325866955400f5044511912ceb2936aceb"
+        old = next(row for row in self.previous_second if row["event_id"] == runoff_id)
+        self.assertEqual(next(row for row in self.corrected_second if row["event_id"] == runoff_id),
+                         {**old, "sample_size": 1208, "sample_scope": "matchup_respondents"})
+        candidates = [{"candidate_id": "marine-le-pen", "candidate_name": "Marine Le Pen"}]
+        history = signals.project_candidate_poll_history(candidates, self.after)
+        rows = [row for row in history["marine-le-pen"]["observations"]
+                if row["pollster"] == "Harris" and row["fieldwork_end"] == "2026-11-19"]
+        self.assertEqual([(r["sample_size"], r["hypothesis_count"], r["range_min"], r["range_max"])
+                          for r in rows], [(2088, 3, 30, 31)])
+
+    def test_bilingual_homepages_match_python_grouping_and_label_the_ballot_base(self):
+        event = next(event for event in self.after if event["event_id"] in self.ballot_bases)
+        python_groups = {p["package_key"]: [e["event_id"] for e in p["events"]]
+                         for p in signals.build_poll_packages(self.after)}
+        for page, language, survey_label, ballot_label in (
+            ("index.html", "fr", "inscrits", "votes exprimés pour ce scénario"),
+            ("en/index.html", "en", "registered voters", "expressed votes for this ballot"),
+        ):
+            with self.subTest(page=page):
+                result = run_node(HOMEPAGE_SCRIPT, {"page": page, "polls": self.after})
+                self.assertEqual({p["key"]: p["ids"] for p in result["packages"]}, python_groups)
+                labels = run_node(NOTICE_10393_LABEL_SCRIPT, {
+                    "page": page, "language": language,
+                    "events": [event, {**event, "respondent_bases": None}],
+                })
+                self.assertEqual(labels, [
+                    f"2088 {survey_label} · {self.ballot_bases[event['event_id']]} {ballot_label}",
+                    "Sample 2088",
+                ])
+
+    def test_bilingual_poll_pages_show_survey_and_ballot_bases(self):
+        from lxml import html
+
+        shells = pages.load_shell_templates(ROOT)
+        for language, sample_label, ballot_label in (
+            ("fr", "ÉCHANTILLON · INSCRITS", "BASE DU SCÉNARIO · VOTES EXPRIMÉS"),
+            ("en", "SAMPLE · REGISTERED VOTERS", "BALLOT BASE · EXPRESSED VOTES"),
+        ):
+            with self.subTest(language=language):
+                shell = shells[language]
+                rendered = pages.render_page(
+                    self.wave, language=language, wave_count=len(self.explorer_after["waves"]),
+                    header=shell["header"], footer=shell["footer"], favicon="",
+                    og_image_url="", related_waves=[],
+                )
+                doc = html.fromstring(rendered.decode("utf-8"))
+                self.assertIn(sample_label, doc.text_content())
+                for index, scenario in enumerate(self.wave["scenarios"], 1):
+                    detail, = doc.xpath(f'//details[@id="scenario-{index}"]')
+                    count = pages.format_integer(self.ballot_bases[scenario["event_id"]], language)
+                    self.assertIn(f"{ballot_label} {count}", detail.text_content())
 
 
 class ReviewedStudyTests(unittest.TestCase):

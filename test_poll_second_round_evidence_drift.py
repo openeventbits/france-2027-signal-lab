@@ -1,25 +1,36 @@
+import copy
+import gzip
 import hashlib
+import re
 import json
 import unittest
 from pathlib import Path
 
 from lxml import html as lxml_html
+from pypdf import PdfReader
 
 from fetch_polls import (
     SECOND_ROUND,
     integrate_french_migration_source,
 )
-from poll_contract import make_event_id
+from poll_contract import FIRST_ROUND, make_event_id
 from poll_migration import (
     FRENCH_FIXTURE,
     _french_runoff_table_plan,
     exact_factual_key,
+    factual_key_from_dict,
     load_mediawiki_fixture,
     parse_french_frozen_fixture,
 )
 from rehearse_fr_poll_migration import (
     RehearsalError,
     reconcile_french_production_source,
+)
+
+from reviewed_notice_10393 import (
+    REVIEW as NOTICE_10393_REVIEW,
+    reconcile_notice_coverage,
+    reconcile_sample_bases,
 )
 
 
@@ -903,6 +914,192 @@ class CurrentSecondRoundEvidenceDriftTests(unittest.TestCase):
                     event_facts(after[event_id]),
                     event_facts(before[event_id]),
                 )
+
+
+class Notice10393SampleBaseTests(unittest.TestCase):
+    revision = 241955474
+
+    @classmethod
+    def setUpClass(cls):
+        cls.review = json.loads(NOTICE_10393_REVIEW.read_text(encoding="utf-8"))
+        fixtures = ROOT / "test_fixtures/fr27_polling"
+        raw = gzip.decompress((fixtures / f"fr_mediawiki_{cls.revision}.json.gz").read_bytes())
+        if hashlib.sha256(raw).hexdigest() != cls.review["fixture_sha256"]:
+            raise AssertionError("Notice 10393 MediaWiki fixture hash changed")
+        parsed = json.loads(raw)["parse"]
+        if parsed["revid"] != cls.revision or cls.review["revision_id"] != cls.revision:
+            raise AssertionError("Notice 10393 revision changed")
+        rows = parse_french_frozen_fixture(parsed)
+        cls.rows = {
+            round_name: [
+                row for row in rows[round_name]
+                if row["fieldwork_start"] == "2026-11-18" and row["pollster"] == "Harris"
+            ]
+            for round_name in (FIRST_ROUND, SECOND_ROUND)
+        }
+        configurations = {
+            record["pinned_locator"]: record for record in cls.review["configurations"]
+        }
+        cls.prior = {FIRST_ROUND: [], SECOND_ROUND: []}
+        for round_name, round_rows in cls.rows.items():
+            for row in round_rows:
+                record = configurations[row["source_locator"]]
+                previous = {
+                    **row, "event_id": record["event_id"], "source_url": record["previous_source_url"],
+                    "sample_size": 2088, "sample_scope": "reported",
+                }
+                if exact_factual_key(previous) != factual_key_from_dict(
+                    record["previous_factual_key"], "pinned historical Notice 10393 ballot"
+                ):
+                    raise AssertionError("Notice 10393 published facts differ from pinned live scores")
+                cls.prior[round_name].append(previous)
+        cls.pdf = fixtures / "commission_10393_original.pdf"
+
+    def test_original_document_authenticates_all_configurations_and_sample_bases(self):
+        self.assertEqual(hashlib.sha256(self.pdf.read_bytes()).hexdigest(), self.review["document_sha256"])
+        reader = PdfReader(self.pdf)
+        self.assertEqual(len(reader.pages), 66)
+        method = reader.pages[2].extract_text()
+        self.assertRegex(method, r"2 088 personnes\s+inscrites sur les listes")
+        self.assertRegex(method, r"18 au 19\s+novembre 2026")
+        expected = [(38, 1460), (41, 1451), (44, 1453), (50, 1208)]
+        bases = {
+            record["pdf_page"]: (
+                record["respondent_bases"]["expressed_certain_voters"]
+                if "respondent_bases" in record else record["sample_size"]
+            )
+            for record in self.review["configurations"]
+        }
+        self.assertEqual(list(bases.items()), expected)
+        rows_by_locator = {row["source_locator"]: row for rows in self.rows.values() for row in rows}
+        for record in self.review["configurations"]:
+            page = record["pdf_page"]
+            with self.subTest(page=page):
+                text = reader.pages[page - 1].extract_text(extraction_mode="layout")
+                base = f'{bases[page]:,}'.replace(",", r"\s+")
+                self.assertRegex(text, rf"soit\s+{base}\s+personnes")
+                self.assertIn("ayant exprimé une intention de vote", text)
+                row = rows_by_locator[record["pinned_locator"]]
+                for candidate in row["candidates"]:
+                    self.assertRegex(
+                        text, rf'{re.escape(candidate["name"])}\s+{candidate["score"]}\b',
+                    )
+
+    def test_sample_only_correction_is_idempotent_and_does_not_use_locator(self):
+        rows = {
+            round_name: [{**row, "source_locator": "moved-" + row["source_locator"]} for row in values]
+            for round_name, values in self.rows.items()
+        }
+        first, second, handled, corrected = reconcile_sample_bases(
+            rows, self.revision, self.prior[FIRST_ROUND], self.prior[SECOND_ROUND],
+        )
+        expected_first = [
+            {**event, "sample_scope": "registered_voters",
+             "respondent_bases": {"expressed_certain_voters": base}}
+            for event, base in zip(self.prior[FIRST_ROUND], (1460, 1451, 1453), strict=True)
+        ]
+        expected_second = [
+            {**self.prior[SECOND_ROUND][0], "sample_size": 1208, "sample_scope": "matchup_respondents"}
+        ]
+        self.assertEqual(len(handled), 4)
+        self.assertEqual(len(set(handled.values())), 4)
+        self.assertEqual(set(corrected), {event["event_id"] for event in first})
+        self.assertEqual((first, second), (expected_first, expected_second))
+        self.assertEqual(
+            reconcile_sample_bases(rows, self.revision, first, second),
+            (first, second, handled, []),
+        )
+        archived_revision = 241704906
+        archived_path = ROOT / f"test_fixtures/fr27_polling/fr_mediawiki_{archived_revision}.json.gz"
+        archived = json.loads(gzip.decompress(archived_path.read_bytes()))["parse"]
+        self.assertEqual(archived["revid"], archived_revision)
+        archived_rows = parse_french_frozen_fixture(archived)
+        old_first, old_second, old_handled, old_corrected = reconcile_sample_bases(
+            archived_rows, archived_revision, first, second,
+        )
+        self.assertEqual((old_first, old_second), (first, second))
+        self.assertEqual(set(old_handled.values()), set(handled.values()))
+        self.assertEqual(old_corrected, [])
+        self.assertEqual(
+            reconcile_sample_bases(
+                {FIRST_ROUND: [], SECOND_ROUND: []}, archived_revision, [], second,
+            ),
+            ([], second, {}, []),
+        )
+
+    def test_altered_rows_and_duplicates_cannot_enter_the_mapping(self):
+        for mutation in ("score", "sample", "provenance", "duplicate", "missing"):
+            with self.subTest(mutation=mutation):
+                rows = copy.deepcopy(self.rows)
+                runoff = rows[SECOND_ROUND][0]
+                if mutation == "score":
+                    runoff["candidates"][0]["score"] += 1
+                elif mutation == "sample":
+                    runoff["sample_size"] = 2088
+                elif mutation == "provenance":
+                    runoff["source_url"] = "https://example.org/another-harris-survey"
+                elif mutation == "duplicate":
+                    rows[SECOND_ROUND].append({**runoff, "source_locator": "duplicate"})
+                else:
+                    rows[SECOND_ROUND].clear()
+                with self.assertRaisesRegex(ValueError, "Notice 10393"):
+                    reconcile_sample_bases(
+                        rows, self.revision, self.prior[FIRST_ROUND], self.prior[SECOND_ROUND],
+                    )
+        duplicate_prior = {**self.prior[SECOND_ROUND][0], "event_id": "f" * 64}
+        with self.assertRaisesRegex(ValueError, "retained configurations"):
+            reconcile_sample_bases(
+                self.rows, self.revision, self.prior[FIRST_ROUND],
+                self.prior[SECOND_ROUND] + [duplicate_prior],
+            )
+
+    def test_corrected_and_legacy_retained_bases_are_authenticated(self):
+        first, second, _, _ = reconcile_sample_bases(
+            self.rows, self.revision, self.prior[FIRST_ROUND], self.prior[SECOND_ROUND],
+        )
+        for label, base in (
+            ("missing", {}),
+            ("null", {"respondent_bases": None}),
+            ("different ballot", {"respondent_bases": {"expressed_certain_voters": 1451}}),
+            ("incorrect type", {"respondent_bases": {"expressed_certain_voters": 1460.0}}),
+            ("unexpected base", {"respondent_bases": {"expressed_certain_voters": 1460, "adults": 2378}}),
+        ):
+            corrected = {k: v for k, v in first[0].items() if k != "respondent_bases"}
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, "retained facts"):
+                reconcile_sample_bases(
+                    self.rows, self.revision, [{**corrected, **base}, *first[1:]], second,
+                )
+        legacy_with_metadata = {**self.prior[FIRST_ROUND][0], "respondent_bases": first[0]["respondent_bases"]}
+        with self.assertRaisesRegex(ValueError, "retained facts"):
+            reconcile_sample_bases(
+                self.rows, self.revision, [legacy_with_metadata, *self.prior[FIRST_ROUND][1:]], second,
+            )
+
+    def test_registry_coverage_requires_the_exact_document_and_all_four_ballots(self):
+        first, second, _, _ = reconcile_sample_bases(
+            self.rows, self.revision, self.prior[FIRST_ROUND], self.prior[SECOND_ROUND],
+        )
+        notice = {
+            "notice_id": "commission:10393", "institute": "Harris Interactive",
+            "listed_date": "2026-11-23", "resolved_url": self.review["document_url"],
+            "classification": "eligible", "content_sha256": self.review["document_sha256"],
+            "confirmed_rounds": [FIRST_ROUND, SECOND_ROUND],
+            "survey_metadata": {"fieldwork_start": "2026-11-18", "fieldwork_end": "2026-11-19"},
+        }
+        registry = {"notices": [notice]}
+        reconcile_notice_coverage(registry, first + second)
+        self.assertEqual(notice["coverage"]["state"], "reconciled")
+        self.assertEqual(notice["coverage"]["matched_event_ids"],
+                         sorted(event["event_id"] for event in first + second))
+        reconcile_notice_coverage(registry, first)
+        self.assertEqual(notice["coverage"]["state"], "unresolved")
+        for base in ({}, {"expressed_certain_voters": 1451}):
+            tampered = {**first[0], "respondent_bases": base}
+            reconcile_notice_coverage(registry, [tampered, *first[1:], *second])
+            self.assertEqual(notice["coverage"]["state"], "unresolved")
+        notice["content_sha256"] = "0" * 64
+        reconcile_notice_coverage(registry, first + second)
+        self.assertEqual(notice["coverage"]["state"], "unresolved")
 
 
 if __name__ == "__main__":
