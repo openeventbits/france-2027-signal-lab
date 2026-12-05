@@ -118,6 +118,40 @@ class IndexParsingTests(unittest.TestCase):
             ["commission:10153a", "commission:10153b"],
         )
 
+    def test_attached_and_separated_suffixes_preserve_listing_metadata(self):
+        for designation in ("10246A", "10246 A", "10246a", "10246 a"):
+            with self.subTest(designation=designation):
+                records = parse_notice_index(
+                    index_html(
+                        (
+                            "/notices/medias/fichiers/add/1",
+                            "10246 Pres CLUSTER17 Le grand continent 31 août",
+                        ),
+                        (
+                            "/notices/medias/fichiers/add/2",
+                            f"{designation} Pres Indices de popularite IFOP LOpinion 31 août",
+                        ),
+                    ).replace("Juillet 2026", "Août 2026")
+                )
+                self.assertEqual(
+                    [record["notice_id"] for record in records],
+                    ["commission:10246", "commission:10246a"],
+                )
+                record = records[1]
+                self.assertEqual(record["listed_date"], "2026-08-31")
+                self.assertEqual(record["category"], "Pres")
+                self.assertEqual(record["institute"], "Ifop")
+                self.assertEqual(record["commissioner"], "LOpinion")
+                self.assertEqual(record["listed_url"], INDEX_URL + "medias/fichiers/add/2")
+
+    def test_attached_suffix_conflicts_with_different_filename_identity(self):
+        for filename in ("10246-notice.pdf", "10246b-notice.pdf"):
+            with self.subTest(filename=filename):
+                with self.assertRaisesRegex(
+                    CommissionNoticeError, "conflicting visible and filename"
+                ):
+                    notice_identity("10246A Pres IFOP 31 août", INDEX_URL + filename)
+
     def test_identity_uses_only_recognized_sources(self):
         self.assertEqual(
             notice_identity(
