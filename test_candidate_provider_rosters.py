@@ -259,12 +259,80 @@ class ProviderRosterTests(unittest.TestCase):
                     self.assert_failure_preserves_bundle()
                     self.write(name, original)
 
-    def test_registry_removal_and_identity_change_require_review(self):
+    def test_registry_removal_requires_review(self):
         registry = copy.deepcopy(self.registry)
         registry["candidates"].pop(0)
         self.write("candidate_candidacy_status.json", registry)
         self.write("expected.json", registry)
         self.assert_failure_preserves_bundle("removed historical candidates")
+
+    def registry_with_platret_article(self):
+        registry = copy.deepcopy(self.previous)
+        source = registry["source"]
+        old_revision = source["revision_id"]
+        source["revision_id"] = 241971084
+        source["revision_url"] = source["revision_url"].replace(
+            f"oldid={old_revision}", "oldid=241971084",
+        )
+        platret = next(row for row in registry["candidates"] if row["candidate_id"] == "gilles-platret")
+        self.assertIsNone(platret["wikipedia_article"])
+        platret["wikipedia_article"] = {
+            "page_id": 15324607,
+            "title": "Gilles Platret",
+            "url": "https://fr.wikipedia.org/wiki/Gilles_Platret",
+        }
+        return registry, platret
+
+    def test_reviewed_platret_enrichment_leaves_all_provider_bytes_identical(self):
+        registry, _ = self.registry_with_platret_article()
+        self.write("candidate_candidacy_status.json", registry)
+        self.write("expected.json", registry)
+        before = self.bytes()
+        self.run_repair()
+        self.assertEqual(self.bytes(), before)
+
+    def test_unreviewed_article_enrichments_require_review(self):
+        for change in ("different page", "different candidate"):
+            registry, platret = self.registry_with_platret_article()
+            if change == "different page":
+                candidate_id = "gilles-platret"
+                platret["wikipedia_article"]["page_id"] += 1
+            else:
+                other = next(row for row in registry["candidates"]
+                             if row is not platret and row["wikipedia_article"] is None)
+                candidate_id = other["candidate_id"]
+                other["wikipedia_article"] = platret["wikipedia_article"]
+                platret["wikipedia_article"] = None
+            self.write("candidate_candidacy_status.json", registry)
+            self.write("expected.json", registry)
+            with self.subTest(change=change):
+                self.assert_failure_preserves_bundle(
+                    rf"article identity changed for {candidate_id} \(page_id, title, url\); explicit review",
+                )
+
+    def test_established_page_replacement_and_unreviewed_title_change_require_review(self):
+        for changes, fields in (
+            ({"page_id": 15324608}, "page_id"),
+            ({"title": "Gabriel Attal (politique)",
+              "url": "https://fr.wikipedia.org/wiki/Gabriel_Attal_(politique)"}, "title, url"),
+        ):
+            registry = copy.deepcopy(self.previous)
+            attal = next(row for row in registry["candidates"] if row["candidate_id"] == "gabriel-attal")
+            attal["wikipedia_article"].update(changes)
+            self.write("candidate_candidacy_status.json", registry)
+            self.write("expected.json", registry)
+            with self.subTest(fields=fields):
+                self.assert_failure_preserves_bundle(
+                    rf"article identity changed for gabriel-attal \({fields}\); explicit review",
+                )
+
+    def test_conflicting_article_owners_fail_before_provider_writes(self):
+        registry, platret = self.registry_with_platret_article()
+        attal = next(row for row in registry["candidates"] if row["candidate_id"] == "gabriel-attal")
+        attal["wikipedia_article"] = platret["wikipedia_article"]
+        self.write("candidate_candidacy_status.json", registry)
+        self.write("expected.json", registry)
+        self.assert_failure_preserves_bundle("duplicate wikipedia_article.page_id.*gabriel-attal.*gilles-platret")
 
     def test_source_or_roster_change_since_authentication_fails(self):
         for change in ("source", "roster"):
