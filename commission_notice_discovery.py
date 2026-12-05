@@ -351,8 +351,13 @@ def _filename_notice_identity(href: str) -> tuple[str, str] | None:
     return match.group(1), (match.group(2) or "").casefold()
 
 
+VISIBLE_NOTICE_PREFIX = re.compile(
+    r"^\s*(\d{4,})(?:\s*([a-z]))?\s+(\S+)", re.IGNORECASE
+)
+
+
 def _visible_notice_identity(title: str) -> tuple[str, str] | None:
-    match = re.match(r"^\s*(\d{4,})(?:\s+([a-z]))?\s+\S+", title, re.I)
+    match = VISIBLE_NOTICE_PREFIX.match(title)
     if not match:
         return None
     return match.group(1), (match.group(2) or "").casefold()
@@ -385,16 +390,8 @@ def notice_identity(title: str, href: str) -> str:
 
 
 def _listed_date(title: str, year: int, month: int) -> str | None:
-    visible = _visible_notice_identity(title)
-    remainder = title
-    if visible:
-        remainder = re.sub(
-            r"^\s*\d{4,}(?:\s+[a-z])?\s+",
-            "",
-            title,
-            count=1,
-            flags=re.I,
-        )
+    prefix = VISIBLE_NOTICE_PREFIX.match(title)
+    remainder = title[prefix.start(3) :] if prefix else title
     days = [
         int(match.group(1))
         for match in re.finditer(r"\b([0-3]?\d)(?:er)?\b", remainder, re.I)
@@ -411,14 +408,9 @@ def _listed_date(title: str, year: int, month: int) -> str | None:
 
 
 def _category(title: str) -> str:
-    match = re.match(
-        r"^\s*\d{4,}(?:\s+[a-z])?\s+([^\s]+)",
-        title,
-        re.I,
-    )
-    if not match:
-        return "unknown"
-    return match.group(1)
+    match = VISIBLE_NOTICE_PREFIX.match(title)
+    return match.group(3) if match else "unknown"
+
 
 
 def _listing_parties(
