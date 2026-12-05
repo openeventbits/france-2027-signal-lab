@@ -128,6 +128,7 @@ GENERIC_CANDIDATE_MARKERS = {
     "candidat eelv",
     "candidat ens",
     "candidat epr",
+    "candidat le",
     "candidat lr",
     "candidat ps dvg",
     "candidat ps pp",

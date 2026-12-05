@@ -1543,6 +1543,63 @@ class FrozenFixtureTests(unittest.TestCase):
                 read_post_audit_second_round(),
             )
 
+    def test_live_candidat_le_header_requires_row_candidate_identity(self) -> None:
+        # MediaWiki oldid 241955474, captured from the French polling page.
+        fixture = ROOT / "test_fixtures/fr27_polling/fr_mediawiki_241955474.json.gz"
+        raw = gzip.decompress(fixture.read_bytes())
+        self.assertEqual(
+            hashlib.sha256(raw).hexdigest(),
+            "ab6827ef55e8acbeaedd100513cd9a6833dc38c7991e6faf9b11630d0b540b6c",
+        )
+        parsed = json.loads(raw)["parse"]
+        self.assertEqual(parsed["revid"], 241955474)
+        baseline = parse_french_frozen_fixture(parsed)
+        by_locator = {row["source_locator"]: row for row in baseline[FIRST_ROUND]}
+        october = [by_locator[f"FR-T5R{index}"] for index in range(1, 6)]
+        self.assertEqual(
+            [next(candidate["score"] for candidate in row["candidates"]
+                  if candidate["name"] == "Marine Tondelier") for row in october],
+            [1, 2, 2, 2, 2],
+        )
+        for row in october:
+            self.assertEqual(
+                (row["fieldwork_start"], row["fieldwork_end"], row["sample_size"]),
+                ("2023-10-24", "2023-10-25", 1084),
+            )
+            self.assertEqual(
+                row["source_url"],
+                "https://www.ifopgroup.com/wp-content/uploads/2023/10/119940-rapport.pdf",
+            )
+        self.assertIn({"name": "Yannick Jadot", "score": 5}, by_locator["FR-T5R6"]["candidates"])
+        self.assertIn({"name": "Sandrine Rousseau", "score": 2}, by_locator["FR-T5R14"]["candidates"])
+
+        document = lxml_html.fromstring(parsed["text"])
+        table = _french_first_round_table_plan(document.xpath("//table"))[5]
+        cell = table.xpath(".//td[.//a[@href='/wiki/Marine_Tondelier']]")[0]
+        original_cell = copy.deepcopy(cell)
+        cell.clear()
+        cell.text = "1"
+        unidentified = parse_french_frozen_fixture(
+            {**parsed, "text": lxml_html.tostring(document, encoding="unicode")}
+        )
+        self.assertEqual(
+            unidentified[FIRST_ROUND],
+            [row for row in baseline[FIRST_ROUND] if row["source_locator"] != "FR-T5R1"],
+        )
+        self.assertEqual(
+            [row["reason_code"] for row in unidentified["rejected"]
+             if row["source_locator"] == "FR-T5R1"],
+            ["unnamed_generic_candidate"],
+        )
+
+        cell.getparent().replace(cell, original_cell)
+        label = table.xpath(".//th//a[@href='/wiki/Les_%C3%89cologistes']")[0]
+        label.text = "XYZ"
+        with self.assertRaisesRegex(ValueError, "unknown identity: 'Candidat XYZ'"):
+            parse_french_frozen_fixture(
+                {**parsed, "text": lxml_html.tostring(document, encoding="unicode")}
+            )
+
     def test_reviewed_generic_headers_require_explicit_row_candidate_links(self) -> None:
         parsed = copy.deepcopy(self.reviewed_post_audit_fr)
         baseline = parse_french_frozen_fixture(parsed)
