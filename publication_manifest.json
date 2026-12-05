@@ -1,7 +1,7 @@
 {
   "schema_version": "1.5",
-  "snapshot_id": "7b1d75b1710a4d404d2a71be8a00f14bdd2beda51c0b8f79185b47e1318ec28d",
-  "published_at": "2026-12-05T11:00:41Z",
+  "snapshot_id": "2096ab055fecf27e2e21675259cfafb7b8e6db55caf722fa2394cf11da808f5c",
+  "published_at": "2026-12-05T12:29:16Z",
   "lanes": {
     "campaign_events": {
       "file": "campaign_events.json",
@@ -154,7 +154,7 @@
       "file": "candidate_signals.json",
       "available": true,
       "valid": true,
-      "sha256": "74269622bb03283e09bd1c5a6f292f845860792487079667adc457ab100f9a21",
+      "sha256": "4e1a43e96da2a664e3869567b4947f961029c5224fabd251c44cc11538444c6b",
       "schema_version": "1.5",
       "data_as_of": "2026-12-05",
       "timestamp_status": "unknown",
@@ -247,13 +247,12 @@
       "file": "polls.json",
       "available": true,
       "valid": true,
-      "sha256": "181b74725ea2b5075f378db0d86bdaa61acab8dcc4fccaf091e2932d5a850b44",
+      "sha256": "8d6aceb96b49ef59ab3f53b12608bf1bbc442e68b90e07157bf841c4426754d7",
       "schema_version": null,
-      "data_as_of": "2026-11-19",
+      "data_as_of": "2026-11-30",
       "timestamp_status": "unknown",
       "warnings": [
-        "poll coverage: unresolved relevant Commission notice commission:10400 (10400 Pres IV Vague 5 OPINIONWAY 26 novembre)",
-        "poll coverage: unresolved relevant Commission notice commission:10393 (10393 Pres IV Vague 10 TOLUNA HARRIS INTERACTIVE 23 novembre)",
+        "poll coverage: unresolved relevant Commission notice commission:10404 (10404 Pres IV CLUSTER17 Politico 30 novembre)",
         "poll coverage: unresolved relevant Commission notice commission:10382 (10382 Pres IV YOUGOV Le Huffpost 19 novembre)",
         "poll coverage: unresolved relevant Commission notice commission:10371 (10371 Pres IV OPINIONWAY Cnews 12 novembre)",
         "poll coverage: unresolved relevant Commission notice commission:10362 (10362 Pres IV TOLUNA HARRIS INTERACTIVE 9 novembre)",
@@ -261,23 +260,23 @@
         "poll coverage: unresolved relevant Commission notice commission:10327 (10327 Pres Barometre election V7 IFOP 20 octobre)",
         "poll coverage: unresolved relevant Commission notice commission:10319 (10319 Pres IV OPINIONWAY Cnews 15 octobre)",
         "poll coverage: unresolved relevant Commission notice commission:10264 (10264 Pres OPINIONWAY Facebook 15 septembre)",
-        "poll coverage: unresolved relevant Commission notice commission:10260 (10260 Pres IV OPINIONWAY Cnews 11 septembre)"
+        "poll coverage: unresolved relevant Commission notice commission:10260 (10260 Pres IV OPINIONWAY Cnews 11 septembre)",
+        "poll coverage: unresolved relevant Commission notice commission:10166a (10166A Pres IV OPINIONWAY LOpinion 30 mars)"
       ],
       "related_files": [
         {
           "file": "commission_notice_registry.json",
           "available": true,
-          "sha256": "4218b791cf8e30229f2d6078b8ccdcb1db48357494751c4b07678417c4b64f25"
+          "sha256": "c54ce3de27cd2b51fe12829fe5dfa976d95db4b8f3b3cd42e3e0a2c9c7e27a30"
         }
       ],
       "commission_notice_coverage": {
-        "relevant": 54,
+        "relevant": 58,
         "parsed": 3,
-        "reconciled": 41,
+        "reconciled": 45,
         "unresolved": 10,
         "unresolved_notice_ids": [
-          "commission:10400",
-          "commission:10393",
+          "commission:10404",
           "commission:10382",
           "commission:10371",
           "commission:10362",
@@ -285,7 +284,8 @@
           "commission:10327",
           "commission:10319",
           "commission:10264",
-          "commission:10260"
+          "commission:10260",
+          "commission:10166a"
         ]
       }
     },
@@ -293,31 +293,31 @@
       "file": "recent_changes.json",
       "available": true,
       "valid": true,
-      "sha256": "3d46adec9fcdb3827fb376ed20618c08275385fdadcdaff3631341ec3773b823",
+      "sha256": "5ae844ab6e73af1f2651a995c43c800ec5130b8883644d813cae843888c42b30",
       "schema_version": 1,
       "data_as_of": "2026-12-04T18:20:00Z",
       "timestamp_status": "known",
       "warnings": [],
-      "generated_at": "2026-12-05T11:00:24.348511Z",
-      "last_success_at": "2026-12-05T11:00:24.348511Z"
+      "generated_at": "2026-12-05T12:29:03.775372Z",
+      "last_success_at": "2026-12-05T12:29:03.775372Z"
     },
     "runoff": {
       "file": "second_round_polls.json",
       "available": true,
       "valid": true,
-      "sha256": "13e2c8b681b799e22ee5a2572c76e01556a246c78f1e0fe80fd1394149cf466d",
+      "sha256": "356a74d17c35c9d0641c6ab981e4bb1c67e57e62c7c1acb58e2b1f612aa5e90d",
       "schema_version": "1.0",
-      "data_as_of": "2026-11-26",
+      "data_as_of": "2026-11-30",
       "timestamp_status": "known",
       "warnings": [],
       "related_files": [
         {
           "file": "closest_tested_runoff.json",
           "available": true,
-          "sha256": "e14aa6ad25f18544beef4e44c3fe8cb7ff9e34d156ccf83b5a71a4b95eedfe5c"
+          "sha256": "3aab4f1fa52ede40b4816c2a60f8c4e08c7317812d60c1a7ff084a2c3302fd67"
         }
       ],
-      "generated_at": "2026-11-28T20:10:29.034622Z"
+      "generated_at": "2026-12-05T12:28:56.114329Z"
     },
     "source_health": {
       "file": "source_health.json",
@@ -350,8 +350,7 @@
     "recovered_routes": 2
   },
   "warnings": [
-    "poll coverage: unresolved relevant Commission notice commission:10400 (10400 Pres IV Vague 5 OPINIONWAY 26 novembre)",
-    "poll coverage: unresolved relevant Commission notice commission:10393 (10393 Pres IV Vague 10 TOLUNA HARRIS INTERACTIVE 23 novembre)",
+    "poll coverage: unresolved relevant Commission notice commission:10404 (10404 Pres IV CLUSTER17 Politico 30 novembre)",
     "poll coverage: unresolved relevant Commission notice commission:10382 (10382 Pres IV YOUGOV Le Huffpost 19 novembre)",
     "poll coverage: unresolved relevant Commission notice commission:10371 (10371 Pres IV OPINIONWAY Cnews 12 novembre)",
     "poll coverage: unresolved relevant Commission notice commission:10362 (10362 Pres IV TOLUNA HARRIS INTERACTIVE 9 novembre)",
@@ -359,6 +358,7 @@
     "poll coverage: unresolved relevant Commission notice commission:10327 (10327 Pres Barometre election V7 IFOP 20 octobre)",
     "poll coverage: unresolved relevant Commission notice commission:10319 (10319 Pres IV OPINIONWAY Cnews 15 octobre)",
     "poll coverage: unresolved relevant Commission notice commission:10264 (10264 Pres OPINIONWAY Facebook 15 septembre)",
-    "poll coverage: unresolved relevant Commission notice commission:10260 (10260 Pres IV OPINIONWAY Cnews 11 septembre)"
+    "poll coverage: unresolved relevant Commission notice commission:10260 (10260 Pres IV OPINIONWAY Cnews 11 septembre)",
+    "poll coverage: unresolved relevant Commission notice commission:10166a (10166A Pres IV OPINIONWAY LOpinion 30 mars)"
   ]
 }
