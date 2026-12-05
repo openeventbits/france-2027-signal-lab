@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import io
 import json
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -316,18 +317,40 @@ class Notice10211ProvenanceTests(unittest.TestCase):
         cls.first = json.loads((ROOT / "polls.json").read_bytes())
         cls.second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
         cls.retained = {e["event_id"]: e for e in cls.first if e.get("official_notice_id") == NOTICE_ID}
-        registry = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
-        historical = next(row for row in registry["notices"] if row["notice_id"] == NOTICE_ID)
-        pdf = (FIXTURES / "commission_10211_original.pdf").read_bytes()
+        cls.registry = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
+        historical_bytes = (FIXTURES / "pre_cutover_commission_notice_registry.json").read_bytes()
+        assert hashlib.sha256(historical_bytes).hexdigest() == (
+            "bad7e3924f82b60d6972d24537ace73071a73c049fb4b155df7d8cb392f992d9"
+        )
+        historical = cls.notice(json.loads(historical_bytes))
+        cls.pdf = (FIXTURES / "commission_10211_original.pdf").read_bytes()
         assert historical["resolved_url"] == LEGACY_URL
-        assert hashlib.sha256(pdf).hexdigest() == historical["content_sha256"] == DOCUMENT_SHA256
-        with patch("fetch_polls.fetch_official_url", return_value=FetchResult(pdf, CURRENT_URL, "application/pdf")):
-            cls.incoming, _, cls.notices = fetch_official_events({**registry, "notices": [historical]})
+        assert hashlib.sha256(cls.pdf).hexdigest() == historical["content_sha256"] == DOCUMENT_SHA256
+        cls.legacy_listing = historical["listed_url"]
+        cls.incoming, cls.notices = cls.parse_official_notice(cls.registry)
         fixture = gzip.decompress((FIXTURES / "fr_mediawiki_241955474.json.gz").read_bytes())
         assert hashlib.sha256(fixture).hexdigest() == (
             "ab6827ef55e8acbeaedd100513cd9a6833dc38c7991e6faf9b11630d0b540b6c"
         )
         cls.parsed = json.loads(fixture)["parse"]
+
+    @staticmethod
+    def notice(registry):
+        notice, = [row for row in registry["notices"] if row["notice_id"] == NOTICE_ID]
+        return notice
+
+    @classmethod
+    def parse_official_notice(cls, registry, *, pdf=None):
+        notice = copy.deepcopy(cls.notice(registry))
+        if notice["resolved_url"] not in (LEGACY_URL, CURRENT_URL):
+            raise ValueError("Unexpected notice 10211 registry URL")
+        if notice["content_sha256"] != DOCUMENT_SHA256:
+            raise ValueError("Unexpected notice 10211 registry digest")
+        response = FetchResult(cls.pdf if pdf is None else pdf, CURRENT_URL, "application/pdf")
+        with patch("fetch_polls.fetch_official_url", return_value=response) as fetch:
+            events, _, notices = fetch_official_events({**registry, "notices": [notice]})
+        fetch.assert_called_once_with(notice["listed_url"], "GET")
+        return events, notices
 
     def integrate(self, first, second, incoming, notices):
         return integrate_french_migration_source(
@@ -337,13 +360,32 @@ class Notice10211ProvenanceTests(unittest.TestCase):
 
     def test_authenticated_relocation_retains_all_eight_complete_objects_on_replay(self):
         self.assertEqual(set(self.retained), EVENT_IDS)
-        self.assertEqual({e["event_id"] for e in self.incoming}, EVENT_IDS)
-        for event in self.incoming:
-            self.assertEqual(event, {**self.retained[event["event_id"]], "official_notice_url": CURRENT_URL})
-        first, second = self.integrate(self.first, self.second, self.incoming, self.notices)
-        self.assertEqual({e["event_id"]: e for e in first if e.get("official_notice_id") == NOTICE_ID},
-                         self.retained)
-        self.assertEqual(self.integrate(first, second, self.incoming, self.notices), (first, second))
+        registry = copy.deepcopy(self.registry)
+        notice = self.notice(registry)
+        for resolved_url, listed_url in (
+            (LEGACY_URL, self.legacy_listing),
+            (CURRENT_URL, "https://www.commission-des-sondages.fr/medias/fichiers/open/2216"),
+        ):
+            with self.subTest(registry_url=resolved_url):
+                notice.update(resolved_url=resolved_url, listed_url=listed_url)
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "commission_notice_registry.json"
+                    path.write_text(json.dumps(registry), encoding="utf-8")
+                    incoming, notices = self.parse_official_notice(json.loads(path.read_bytes()))
+                self.assertEqual(notices[0]["resolved_url"], CURRENT_URL)
+                self.assertEqual(notices[0]["content_sha256"], DOCUMENT_SHA256)
+                self.assertEqual(len(incoming), len(EVENT_IDS))
+                self.assertEqual({e["event_id"] for e in incoming}, EVENT_IDS)
+                for event in incoming:
+                    self.assertEqual(
+                        event, {**self.retained[event["event_id"]], "official_notice_url": CURRENT_URL},
+                    )
+                first, second = self.integrate(self.first, self.second, incoming, notices)
+                self.assertEqual(
+                    {e["event_id"]: e for e in first if e.get("official_notice_id") == NOTICE_ID},
+                    self.retained,
+                )
+                self.assertEqual(self.integrate(first, second, incoming, notices), (first, second))
 
     def test_rejects_unreviewed_url_polling_facts_and_unrelated_same_id_differences(self):
         original = self.incoming[0]
@@ -363,10 +405,30 @@ class Notice10211ProvenanceTests(unittest.TestCase):
         for before, after, notices in cases:
             with self.subTest(incoming=after["event_id"], url=after["official_notice_url"]):
                 self.assertFalse(matches_reviewed_url_relocation(before, after, notices))
-        for after, notices in ((altered, self.notices), (original, []), (cases[0][1], self.notices)):
-            with self.subTest(url=after["official_notice_url"], authenticated=bool(notices)):
+        for key, value, error in (
+            ("resolved_url", "https://example.test/10211.pdf", "registry URL"),
+            ("content_sha256", "0" * 64, "registry digest"),
+        ):
+            registry = copy.deepcopy(self.registry)
+            self.notice(registry)[key] = value
+            with self.subTest(registry_field=key), self.assertRaisesRegex(ValueError, error):
+                self.parse_official_notice(registry)
+
+        changed_pdf_events, changed_pdf_notices = self.parse_official_notice(
+            self.registry, pdf=self.pdf + b"\n",
+        )
+        self.assertEqual(changed_pdf_events, self.incoming)
+        self.assertNotEqual(changed_pdf_notices[0]["content_sha256"], DOCUMENT_SHA256)
+        for label, after, notices in (
+            ("changed score", altered, self.notices),
+            ("missing authentication", original, []),
+            ("unreviewed event URL", cases[0][1], self.notices),
+            ("changed fetched PDF", original, changed_pdf_notices),
+        ):
+            with self.subTest(label=label):
                 with self.assertRaisesRegex(ValueError, "incoming observation changed a published event"):
                     self.integrate(self.first, self.second, [after], notices)
+
 
 
 if __name__ == "__main__":
