@@ -5,7 +5,6 @@ import gzip
 import hashlib
 import io
 import json
-import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -19,10 +18,7 @@ from fetch_polls import (
 from poll_contract import apply_completeness_contract, make_event_id
 from poll_migration import exact_factual_key, parse_french_frozen_fixture
 from rehearse_fr_poll_migration import reconcile_french_production_source
-from reviewed_notice_10211 import (
-    CURRENT_URL, DOCUMENT_SHA256, EVENT_IDS, LEGACY_URL, NOTICE_ID,
-    matches_reviewed_url_relocation,
-)
+from reviewed_commission_relocations import REVIEWED_RELOCATIONS, matches_reviewed_url_relocation
 
 
 ROOT = Path(__file__).parent
@@ -311,45 +307,67 @@ class PollIngestionStabilityTests(unittest.TestCase):
         self.assertIn("test_poll_ingestion_stability.py", workflow)
 
 
-class Notice10211ProvenanceTests(unittest.TestCase):
+class CommissionRelocationTests(unittest.TestCase):
+    EXTRA_ELABE_ID = "2ec816707ce8f698aa63613088493fc26643acee1aad899eeb062aaa1fe04305"
+    CURRENT_LISTINGS = {
+        "commission:10166": "https://www.commission-des-sondages.fr/medias/fichiers/open/2166",
+        "commission:10195": "https://www.commission-des-sondages.fr/medias/fichiers/open/2197",
+        "commission:10211": "https://www.commission-des-sondages.fr/medias/fichiers/open/2216",
+    }
+
     @classmethod
     def setUpClass(cls):
         cls.first = json.loads((ROOT / "polls.json").read_bytes())
         cls.second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
-        cls.retained = {e["event_id"]: e for e in cls.first if e.get("official_notice_id") == NOTICE_ID}
-        cls.registry = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
         historical_bytes = (FIXTURES / "pre_cutover_commission_notice_registry.json").read_bytes()
         assert hashlib.sha256(historical_bytes).hexdigest() == (
             "bad7e3924f82b60d6972d24537ace73071a73c049fb4b155df7d8cb392f992d9"
         )
-        historical = cls.notice(json.loads(historical_bytes))
-        cls.pdf = (FIXTURES / "commission_10211_original.pdf").read_bytes()
-        assert historical["resolved_url"] == LEGACY_URL
-        assert hashlib.sha256(cls.pdf).hexdigest() == historical["content_sha256"] == DOCUMENT_SHA256
-        cls.legacy_listing = historical["listed_url"]
-        cls.incoming, cls.notices = cls.parse_official_notice(cls.registry)
+        cls.historical_registry = json.loads(historical_bytes)
+        cls.historical = {
+            row["notice_id"]: row for row in cls.historical_registry["notices"]
+            if row["notice_id"] in cls.CURRENT_LISTINGS
+        }
+        cls.pdfs = {
+            notice_id: (FIXTURES / f"commission_{notice_id.split(':')[1]}_original.pdf").read_bytes()
+            for notice_id in cls.CURRENT_LISTINGS
+        }
+        cls.retained = {
+            event["event_id"]: event for event in cls.first
+            if event.get("official_notice_id") in cls.CURRENT_LISTINGS
+            or event["event_id"] == cls.EXTRA_ELABE_ID
+        }
+        assert len(cls.retained) == 23
+        assert hashlib.sha256(json.dumps(cls.retained, sort_keys=True).encode()).hexdigest() == (
+            "2e9c9dd9d0285ae706c75c04b3e97795ff1ebddf681599f9757f9f0397f1e1a2"
+        )
         fixture = gzip.decompress((FIXTURES / "fr_mediawiki_241955474.json.gz").read_bytes())
         assert hashlib.sha256(fixture).hexdigest() == (
             "ab6827ef55e8acbeaedd100513cd9a6833dc38c7991e6faf9b11630d0b540b6c"
         )
         cls.parsed = json.loads(fixture)["parse"]
-
-    @staticmethod
-    def notice(registry):
-        notice, = [row for row in registry["notices"] if row["notice_id"] == NOTICE_ID]
-        return notice
+        cls.incoming, cls.notices = cls.parse_notices(current=True)
 
     @classmethod
-    def parse_official_notice(cls, registry, *, pdf=None):
-        notice = copy.deepcopy(cls.notice(registry))
-        if notice["resolved_url"] not in (LEGACY_URL, CURRENT_URL):
-            raise ValueError("Unexpected notice 10211 registry URL")
-        if notice["content_sha256"] != DOCUMENT_SHA256:
-            raise ValueError("Unexpected notice 10211 registry digest")
-        response = FetchResult(cls.pdf if pdf is None else pdf, CURRENT_URL, "application/pdf")
-        with patch("fetch_polls.fetch_official_url", return_value=response) as fetch:
-            events, _, notices = fetch_official_events({**registry, "notices": [notice]})
-        fetch.assert_called_once_with(notice["listed_url"], "GET")
+    def parse_notices(cls, *, current, changed_pdf=None):
+        registry = {**cls.historical_registry, "notices": copy.deepcopy(list(cls.historical.values()))}
+        responses = {}
+        for notice in registry["notices"]:
+            notice_id = notice["notice_id"]
+            review = REVIEWED_RELOCATIONS[notice_id]
+            if current:
+                notice.update(resolved_url=review.current_url, listed_url=cls.CURRENT_LISTINGS[notice_id])
+            pdf = cls.pdfs[notice_id] + (b"\n" if notice_id == changed_pdf else b"")
+            responses[notice["listed_url"]] = FetchResult(pdf, review.current_url, "application/pdf")
+
+        def fetch_fixture(url, method):
+            assert method == "GET"
+            return responses[url]
+
+        with patch("fetch_polls.fetch_official_url", side_effect=fetch_fixture) as fetch:
+            events, counts, notices = fetch_official_events(registry)
+        assert fetch.call_count == len(responses)
+        assert counts == {"commission:10166": 6, "commission:10195": 8, "commission:10211": 8}
         return events, notices
 
     def integrate(self, first, second, incoming, notices):
@@ -358,77 +376,91 @@ class Notice10211ProvenanceTests(unittest.TestCase):
             retain_published_history=True, parsed_official_notices=notices,
         )[:2]
 
-    def test_authenticated_relocation_retains_all_eight_complete_objects_on_replay(self):
-        self.assertEqual(set(self.retained), EVENT_IDS)
-        registry = copy.deepcopy(self.registry)
-        notice = self.notice(registry)
-        for resolved_url, listed_url in (
-            (LEGACY_URL, self.legacy_listing),
-            (CURRENT_URL, "https://www.commission-des-sondages.fr/medias/fichiers/open/2216"),
-        ):
-            with self.subTest(registry_url=resolved_url):
-                notice.update(resolved_url=resolved_url, listed_url=listed_url)
-                with tempfile.TemporaryDirectory() as directory:
-                    path = Path(directory) / "commission_notice_registry.json"
-                    path.write_text(json.dumps(registry), encoding="utf-8")
-                    incoming, notices = self.parse_official_notice(json.loads(path.read_bytes()))
-                self.assertEqual(notices[0]["resolved_url"], CURRENT_URL)
-                self.assertEqual(notices[0]["content_sha256"], DOCUMENT_SHA256)
-                self.assertEqual(len(incoming), len(EVENT_IDS))
-                self.assertEqual({e["event_id"] for e in incoming}, EVENT_IDS)
+    def test_pinned_history_and_all_observations_from_both_registry_states(self):
+        self.assertEqual(set(REVIEWED_RELOCATIONS), set(self.CURRENT_LISTINGS))
+        self.assertEqual(
+            set().union(*(review.event_ids for review in REVIEWED_RELOCATIONS.values())),
+            self.retained.keys() - {self.EXTRA_ELABE_ID},
+        )
+        self.assertNotIn("official_notice_id", self.retained[self.EXTRA_ELABE_ID])
+        for notice_id, review in REVIEWED_RELOCATIONS.items():
+            with self.subTest(notice_id=notice_id):
+                historical = self.historical[notice_id]
+                self.assertEqual(historical["resolved_url"], review.legacy_url)
+                self.assertEqual(
+                    hashlib.sha256(self.pdfs[notice_id]).hexdigest(), historical["content_sha256"],
+                )
+                self.assertEqual(review.document_sha256, historical["content_sha256"])
+
+        for current in (False, True):
+            with self.subTest(current_registry=current):
+                incoming, notices = self.parse_notices(current=current)
+                self.assertEqual(len(incoming), 22)
+                for notice in notices:
+                    review = REVIEWED_RELOCATIONS[notice["notice_id"]]
+                    self.assertEqual(notice["resolved_url"], review.current_url)
+                    self.assertEqual(notice["content_sha256"], review.document_sha256)
                 for event in incoming:
-                    self.assertEqual(
-                        event, {**self.retained[event["event_id"]], "official_notice_url": CURRENT_URL},
-                    )
+                    review = REVIEWED_RELOCATIONS[event["official_notice_id"]]
+                    retained = self.retained[event["event_id"]]
+                    self.assertIn(event["event_id"], review.event_ids)
+                    self.assertEqual(event, {**retained, "official_notice_url": review.current_url})
+                    self.assertTrue(matches_reviewed_url_relocation(retained, event, notices))
                 first, second = self.integrate(self.first, self.second, incoming, notices)
                 self.assertEqual(
-                    {e["event_id"]: e for e in first if e.get("official_notice_id") == NOTICE_ID},
-                    self.retained,
+                    {e["event_id"]: e for e in first if e["event_id"] in self.retained}, self.retained,
                 )
                 self.assertEqual(self.integrate(first, second, incoming, notices), (first, second))
 
-    def test_rejects_unreviewed_url_polling_facts_and_unrelated_same_id_differences(self):
-        original = self.incoming[0]
-        retained = self.retained[original["event_id"]]
-        altered = copy.deepcopy(original)
-        altered["candidates"][0]["score"] += 1
-        cases = [
-            (retained, {**original, "official_notice_url": "https://example.test/10211.pdf"}, self.notices),
-            (retained, altered, self.notices),
-            (retained, {**original, "sample_size": 1416}, self.notices),
-            (retained, original, []),
-            (retained, original, [{**self.notices[0], "content_sha256": "0" * 64}]),
-            ({**retained, "event_id": "0" * 64}, {**original, "event_id": "0" * 64}, self.notices),
-            ({**retained, "official_notice_id": "commission:99999"},
-             {**original, "official_notice_id": "commission:99999"}, self.notices),
-        ]
-        for before, after, notices in cases:
-            with self.subTest(incoming=after["event_id"], url=after["official_notice_url"]):
-                self.assertFalse(matches_reviewed_url_relocation(before, after, notices))
-        for key, value, error in (
-            ("resolved_url", "https://example.test/10211.pdf", "registry URL"),
-            ("content_sha256", "0" * 64, "registry digest"),
-        ):
-            registry = copy.deepcopy(self.registry)
-            self.notice(registry)[key] = value
-            with self.subTest(registry_field=key), self.assertRaisesRegex(ValueError, error):
-                self.parse_official_notice(registry)
+    def test_exact_match_rejects_unreviewed_urls_authentication_and_fact_changes(self):
+        for incoming in self.incoming:
+            notice_id = incoming["official_notice_id"]
+            retained = self.retained[incoming["event_id"]]
+            attestation = next(n for n in self.notices if n["notice_id"] == notice_id)
+            other = next(n for n in self.notices if n["notice_id"] != notice_id)
+            other_id = next(e["event_id"] for e in self.incoming if e["official_notice_id"] != notice_id)
+            changed_score = copy.deepcopy(incoming)
+            changed_score["candidates"][0]["score"] += 1
+            unlisted = self.EXTRA_ELABE_ID if notice_id == "commission:10166" else "0" * 64
+            cases = [
+                ("unreviewed URL", retained, {**incoming, "official_notice_url": "https://example.test/notice.pdf"}, self.notices),
+                ("reversed pair", incoming, retained, self.notices),
+                ("other notice URL", retained, {**incoming, "official_notice_url": other["resolved_url"]}, self.notices),
+                ("other notice evidence", retained, incoming, [{**attestation, "notice_id": other["notice_id"]}]),
+                ("other notice digest", retained, incoming, [{**attestation, "content_sha256": other["content_sha256"]}]),
+                ("other notice event ID", {**retained, "event_id": other_id},
+                 {**incoming, "event_id": other_id}, self.notices),
+                ("unlisted ID", {**retained, "event_id": unlisted}, {**incoming, "event_id": unlisted}, self.notices),
+                ("missing attestation", retained, incoming, []),
+                ("missing digest", retained, incoming, [{k: v for k, v in attestation.items() if k != "content_sha256"}]),
+                ("wrong digest", retained, incoming, [{**attestation, "content_sha256": "0" * 64}]),
+                ("legacy attestation URL", retained, incoming, [{**attestation, "resolved_url": retained["official_notice_url"]}]),
+                ("altered score", retained, changed_score, self.notices),
+                ("altered sample", retained, {**incoming, "sample_size": incoming["sample_size"] + 1}, self.notices),
+                ("altered metadata", retained, {**incoming, "source_url": "https://example.test/source"}, self.notices),
+            ]
+            for label, before, after, notices in cases:
+                with self.subTest(event=incoming["event_id"], case=label):
+                    self.assertFalse(matches_reviewed_url_relocation(before, after, notices))
 
-        changed_pdf_events, changed_pdf_notices = self.parse_official_notice(
-            self.registry, pdf=self.pdf + b"\n",
-        )
-        self.assertEqual(changed_pdf_events, self.incoming)
-        self.assertNotEqual(changed_pdf_notices[0]["content_sha256"], DOCUMENT_SHA256)
-        for label, after, notices in (
-            ("changed score", altered, self.notices),
-            ("missing authentication", original, []),
-            ("unreviewed event URL", cases[0][1], self.notices),
-            ("changed fetched PDF", original, changed_pdf_notices),
-        ):
-            with self.subTest(label=label):
+    def test_ingestion_rejects_changed_pdf_even_with_identical_polling_output(self):
+        for notice_id in self.CURRENT_LISTINGS:
+            with self.subTest(notice_id=notice_id):
+                incoming, notices = self.parse_notices(current=True, changed_pdf=notice_id)
+                self.assertEqual(incoming, self.incoming)
+                changed = next(n for n in notices if n["notice_id"] == notice_id)
+                review = REVIEWED_RELOCATIONS[notice_id]
+                self.assertNotEqual(changed["content_sha256"], review.document_sha256)
                 with self.assertRaisesRegex(ValueError, "incoming observation changed a published event"):
-                    self.integrate(self.first, self.second, [after], notices)
+                    self.integrate(self.first, self.second, incoming, notices)
 
+    def test_ingestion_guard_still_rejects_unrelated_same_id_collisions(self):
+        unrelated = self.retained[self.EXTRA_ELABE_ID]
+        incoming = {**unrelated, "source_url": self.CURRENT_LISTINGS["commission:10166"]}
+        with self.assertRaisesRegex(
+            ValueError, f"incoming observation changed a published event: {self.EXTRA_ELABE_ID}",
+        ):
+            self.integrate(self.first, self.second, [incoming], self.notices)
 
 
 if __name__ == "__main__":
