@@ -14,7 +14,8 @@ from pathlib import Path
 
 from commission_notice_coverage import (
     coverage_summary, is_relevant_notice, unresolved_coverage,
-    validate_notice_coverage, matches_reviewed_yougov_identity_variant,
+    validate_notice_coverage, matches_reviewed_notice_relocation,
+    matches_reviewed_yougov_identity_variant,
 )
 from fetch_polls import normalize, validate_second_round_event
 from poll_contract import FIRST_ROUND, validate_poll_events
@@ -29,6 +30,9 @@ NOTICE_IDS = frozenset("commission:" + n for n in (
     "10323", "10305", "10277", "10273", "10270", "10264", "10263",
     "10260", "10251", "10250", "10242", "10205",
 ))
+
+
+_10205_FIELDWORK = {"fieldwork_start": "2026-06-10", "fieldwork_end": "2026-06-11"}
 
 
 def load_batch2_review(path: Path = REGISTRY) -> dict:
@@ -66,12 +70,43 @@ def load_batch2_review(path: Path = REGISTRY) -> dict:
     return review
 
 
-def _notice_matches(notice: dict, identity: dict) -> bool:
+def _exact_notice_matches(notice: dict, identity: dict) -> bool:
     return (
         all(notice.get(field) == value
             for field, value in identity.items() if field != "resolved_urls")
         and notice.get("resolved_url") in identity["resolved_urls"]
-    ) or matches_reviewed_yougov_identity_variant(notice, identity)
+    )
+
+
+def matches_relocated_batch2_notice(notice: dict, identity: dict) -> bool:
+    """Extend an authenticated identity by one exact, paired official relocation."""
+    notice_id = identity["notice_id"]
+    if notice_id == "commission:10205" and identity.get("survey_metadata") != _10205_FIELDWORK:
+        return False
+    return matches_reviewed_notice_relocation(notice, identity) and _exact_notice_matches(notice, {
+        **identity,
+        "listed_url": notice["listed_url"],
+        "resolved_urls": [notice["resolved_url"]],
+    })
+
+
+def _notice_matches(notice: dict, identity: dict) -> bool:
+    if _exact_notice_matches(notice, identity) or matches_reviewed_yougov_identity_variant(notice, identity):
+        return True
+    notice_id = identity["notice_id"]
+    if notice_id == "commission:10323":
+        # The reviewed YouGov variant above authenticates both the replacement
+        # PDF and its exact current URL pair. The original PDF did not move there.
+        return False
+    if notice_id == "commission:10205":
+        from reviewed_composite_rn import load_composite_review
+
+        review = load_composite_review()["notice_identity_review"]
+        return identity == review["previous_identity"] and any(
+            _exact_notice_matches(notice, accepted) or matches_relocated_batch2_notice(notice, accepted)
+            for accepted in review["accepted_identities"]
+        )
+    return matches_relocated_batch2_notice(notice, identity)
 
 
 def _notice(registry: dict, notice_id: str) -> dict | None:

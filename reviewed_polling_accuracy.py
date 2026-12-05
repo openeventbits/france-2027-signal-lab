@@ -346,8 +346,8 @@ def reconcile_batch1_notice_coverage(registry: dict, events: list[dict]) -> dict
     without a Batch 1 Elabe outcome retain their original coverage behavior.
     """
     from commission_notice_coverage import (
-        coverage_summary, is_relevant_notice, unresolved_coverage,
-        validate_notice_coverage,
+        coverage_summary, is_relevant_notice, matches_reviewed_notice_relocation,
+        unresolved_coverage, validate_notice_coverage,
     )
 
     if not any(e.get("reviewed_correction_id") in {"FR27-B1-A", "FR27-B1-B"}
@@ -363,7 +363,8 @@ def reconcile_batch1_notice_coverage(registry: dict, events: list[dict]) -> dict
             all(notice.get(field) == identity[field] for field in (
                 "notice_id", "content_sha256", "institute", "listed_date",
             ))
-            and notice.get("resolved_url") in identity["resolved_urls"]
+            and (notice.get("resolved_url") in identity["resolved_urls"]
+                 or matches_reviewed_notice_relocation(notice, identity))
             and FIRST_ROUND in notice.get("confirmed_rounds", [])
             and all(metadata.get(field) == identity[field]
                     for field in ("fieldwork_start", "fieldwork_end"))

@@ -24,6 +24,83 @@ RECONCILIATION_REVIEW = Path(__file__).with_name("fr27_commission_reconciliation
 RECONCILIATION_REVIEW_SHA256 = "fbf5f266752d44e59773d3485f8072219f90bee0ebadb9471b7b10e4eec97ff3"
 
 
+# Each exact URL pair was verified against the official listing and the
+# documentary digest in its authenticated predecessor identity.
+_REVIEWED_RELOCATED_PATHS = {
+    "commission:10205": (
+        "/medias/fichiers/open/2210",
+        "/files/notices/2026/juin/10205-pres-iv-opinionway-jdd-13-juin.pdf",
+    ),
+    "commission:10242": (
+        "/medias/fichiers/open/2250",
+        "/files/notices/2026/aout/10242-pres-barometre-election-pres-iv-v5-ifop-26-aout.pdf",
+    ),
+    "commission:10250": (
+        "/medias/fichiers/open/2262",
+        "/files/notices/2026/septembre/10250-pres-iv-ipsos-bva-le-parisien-5-septembre.pdf",
+    ),
+    "commission:10251": (
+        "/medias/fichiers/open/2263",
+        "/files/notices/2026/septembre/10251-pres-iv-cluster-17-le-point-5-septembre.pdf",
+    ),
+    "commission:10260": (
+        "/medias/fichiers/open/2273",
+        "/files/notices/2026/septembre/10260-pres-iv-opinionway-cnews-11-septembre.pdf",
+    ),
+    "commission:10263": (
+        "/medias/fichiers/open/2276",
+        "/files/notices/2026/septembre/10263-pres-iv-toluna-harris-interactive-rtl-14-septembre.pdf",
+    ),
+    "commission:10264": (
+        "/medias/fichiers/open/2277",
+        "/files/notices/2026/septembre/10264-pres-opinionway-facebook-15-septembre.pdf",
+    ),
+    "commission:10270": (
+        "/medias/fichiers/open/2293",
+        "/files/notices/2026/septembre/10270-pres-iv-yougov-huffpost-23-septembre.pdf",
+    ),
+    "commission:10273": (
+        "/medias/fichiers/open/2286",
+        "/files/notices/2026/septembre/10273-pres-iv-cluster17-politico-24-septembre.pdf",
+    ),
+    "commission:10277": (
+        "/medias/fichiers/open/2290",
+        "/files/notices/2026/septembre/10277-pres-toluna-harris-interactive-rtl-28-septembre.pdf",
+    ),
+    "commission:10305": (
+        "/medias/fichiers/open/2321",
+        "/files/notices/2026/octobre/10305-pres-iv-toluna-harris-interactive-12-octobre.pdf",
+    ),
+    "commission:10323": (
+        "/medias/fichiers/open/2346",
+        "/files/notices/2026/octobre/10323-pres-iv-yougov-le-huffpost-18-octobre.pdf",
+    ),
+    "commission:10284": (
+        "/medias/fichiers/open/2308",
+        "/files/notices/2026/septembre/10284-pres-barometre-election-v6-ifop-30-septembre.pdf",
+    ),
+    "commission:10319": (
+        "/medias/fichiers/open/2347",
+        "/files/notices/2026/octobre/10319-pres-iv-opinionway-cnews-15-octobre.pdf",
+    ),
+    "commission:10324": (
+        "/medias/fichiers/open/2339",
+        "/files/notices/2026/octobre/10324-pres-iv-elabe-17-octobre.pdf",
+    ),
+    "commission:10327": (
+        "/medias/fichiers/open/2343",
+        "/files/notices/2026/octobre/10327-pres-barometre-election-v7-ifop-20-octobre.pdf",
+    ),
+    "commission:10332": (
+        "/medias/fichiers/open/2351",
+        "/files/notices/2026/octobre/10332-pres-iv-toluna-harris-interactive-23-octobre.pdf",
+    ),
+}
+_COMMISSION_ORIGIN = "https://www.commission-des-sondages.fr"
+# The 10323 current pair belongs to the separately approved replacement PDF.
+_RELOCATED_YOUGOV_SHA256 = "8ed7e44d4db519c74672548bc8c107ccf4871cad2450d6416dc240faf9bde784"
+
+
 class CommissionCoverageError(ValueError):
     """Raised when Commission coverage metadata is invalid."""
 
@@ -269,8 +346,7 @@ def _reviewed_barometer_coverage(
     )
     if notice.get("classification") != "eligible" and not confirmed_without_parser:
         return unresolved_coverage("reviewed_barometer_document_not_confirmed")
-    if (any(notice.get(k) != value for k, value in identity.items() if k != "resolved_urls")
-            or notice.get("resolved_url") not in identity["resolved_urls"]):
+    if not _matches_reviewed_notice_identity(notice, identity):
         return unresolved_coverage("reviewed_barometer_notice_identity_mismatch")
     if record["outcome"] == "unresolved":
         return unresolved_coverage(record["unresolved_method"])
@@ -297,12 +373,29 @@ def load_notice_reconciliation_review(path: Path = RECONCILIATION_REVIEW) -> dic
     return review
 
 
-def _matches_reviewed_notice_identity(notice: dict[str, Any], identity: dict[str, Any]) -> bool:
+def matches_reviewed_notice_relocation(notice: dict[str, Any], identity: dict[str, Any]) -> bool:
+    """Match one authenticated listing/PDF pair; callers still check all other fields."""
+    notice_id = identity["notice_id"]
+    paths = _REVIEWED_RELOCATED_PATHS.get(notice_id)
     return (
-        all(notice.get(field) == value
-            for field, value in identity.items() if field != "resolved_urls")
-        and notice.get("resolved_url") in identity["resolved_urls"]
+        paths is not None
+        and notice.get("notice_id") == notice_id
+        and notice.get("content_sha256") == identity["content_sha256"]
+        and (notice_id != "commission:10323" or identity["content_sha256"] == _RELOCATED_YOUGOV_SHA256)
+        and (notice.get("listed_url"), notice.get("resolved_url"))
+        == (_COMMISSION_ORIGIN + paths[0], _COMMISSION_ORIGIN + paths[1])
     )
+
+
+def _matches_reviewed_notice_identity(notice: dict[str, Any], identity: dict[str, Any]) -> bool:
+    identity_fields = {
+        field: value for field, value in identity.items() if field != "resolved_urls"
+    }
+    if matches_reviewed_notice_relocation(notice, identity):
+        identity_fields["listed_url"] = notice["listed_url"]
+    elif notice.get("resolved_url") not in identity["resolved_urls"]:
+        return False
+    return all(notice.get(field) == value for field, value in identity_fields.items())
 
 
 def matches_reviewed_yougov_identity_variant(notice: dict, historical_identity: dict) -> bool:

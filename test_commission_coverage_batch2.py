@@ -9,12 +9,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from commission_notice_coverage import reconcile_commission_notices
+from commission_notice_coverage import (
+    BAROMETER_REVIEW, BAROMETER_REVIEW_SHA256,
+    load_notice_reconciliation_review, reconcile_commission_notices,
+)
 from fetch_polls import integrate_french_migration_source
 from poll_contract import make_event_id, validate_poll_events
 from poll_migration import candidate_identity, parse_french_frozen_fixture, reviewed_candidate_name
 from reviewed_commission_coverage import (
-    NOTICE_IDS, admit_batch2_configurations, load_batch2_review,
+    NOTICE_IDS, _notice_matches, admit_batch2_configurations, load_batch2_review,
     reconcile_batch2_notice_coverage,
 )
 
@@ -408,6 +411,192 @@ class CommissionCoverageBatch2Tests(unittest.TestCase):
         self.assertIn('if args.wikipedia_source == "french" and not args.french_fixture:', source)
         for decision in self.review["admissions"]:
             self.assertFalse({"candidacy_status", "declared", "status"} & set(decision["canonical_event"]))
+
+
+class Batch2RelocatedIdentityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.historical = fixture("batch2_pre_review_335_102.json.gz")
+        cls.live = fixture("batch2_relocated_identities.json")
+        if digest(cls.live) != "eef6ed91ca4b73d39f401d5aabfffcf472195819fc74ae4ed55d1a81ad00ffc7":
+            raise AssertionError("Authenticated Batch 2 discovery snapshot changed")
+        cls.identities = {
+            record["notice_identity"]["notice_id"]: record["notice_identity"]
+            for record in load_batch2_review()["notice_reviews"]
+        }
+
+    def registry(self, relocated=False):
+        registry = copy.deepcopy(self.historical["commission_registry"])
+        if relocated:
+            for notice in registry["notices"]:
+                notice.update(self.live.get(notice["notice_id"], {}))
+        return registry
+
+    def test_all_twelve_relocated_notices_preserve_admissions_and_coverage(self):
+        self.assertEqual(set(self.live), NOTICE_IDS)
+        def run(registry):
+            original = self.historical["first_round"]
+            first, report = admit_batch2_configurations(original, registry)
+            by_id = {event["event_id"]: event for event in first}
+            self.assertEqual([by_id[e["event_id"]] for e in original], original)
+            self.assertEqual((report["admitted"], report["already_applied"]), (2, 0))
+            replay, report = admit_batch2_configurations(first, registry)
+            self.assertEqual(replay, first)
+            self.assertEqual((report["admitted"], report["already_applied"]), (0, 2))
+            reconcile_batch2_notice_coverage(registry, first + self.historical["second_round"])
+            return first, {n["notice_id"]: n["coverage"] for n in registry["notices"]
+                           if n["notice_id"] in NOTICE_IDS}
+
+        first, historical = run(self.registry())
+        self.assertEqual(run(self.registry(relocated=True)), (first, historical))
+        self.assertEqual(sum(c["state"] == "reconciled" for c in historical.values()), 9)
+        review = next(r for r in load_notice_reconciliation_review()["notices"]
+                      if r["notice_id"] == "commission:10323")
+        registry = self.registry()
+        notice = next(n for n in registry["notices"] if n["notice_id"] == "commission:10323")
+        replacement = review["notice_identity"]
+        notice.update({k: v for k, v in replacement.items() if k != "resolved_urls"},
+                      resolved_url=replacement["resolved_urls"][0])
+        self.assertEqual(run(registry), (first, historical))
+
+    def test_relocated_identity_rejects_unreviewed_pairs_digests_and_metadata(self):
+        for notice_id, notice in self.live.items():
+            identity = self.identities[notice_id]
+            self.assertTrue(_notice_matches(notice, identity))
+            other = next(n for k, n in self.live.items() if k != notice_id)
+            changes = {
+                "listed_url": identity["listed_url"],
+                "resolved_url": identity["resolved_urls"][0],
+                "content_sha256": "0" * 64,
+                "title": "Unreviewed",
+                "survey_metadata": {"fieldwork_start": "2026-01-01", "fieldwork_end": "2026-01-02"},
+            }
+            for field, wrong in changes.items():
+                with self.subTest(notice_id=notice_id, field=field):
+                    self.assertFalse(_notice_matches({**notice, field: wrong}, identity))
+            with self.subTest(notice_id=notice_id, case="cross-notice URLs"):
+                self.assertFalse(_notice_matches({
+                    **notice, "listed_url": other["listed_url"], "resolved_url": other["resolved_url"],
+                }, identity))
+        yougov = "commission:10323"
+        self.assertFalse(_notice_matches({
+            **self.live[yougov], "content_sha256": self.identities[yougov]["content_sha256"],
+        }, self.identities[yougov]))
+        opinionway = "commission:10205"
+        self.assertFalse(_notice_matches({**self.live[opinionway], "survey_metadata": None},
+                                         self.identities[opinionway]))
+
+    def test_10205_composite_coverage_requires_exact_live_identity_and_objects(self):
+        from reviewed_composite_rn import load_composite_review, reconcile_composite_notice_coverage
+
+        notice_id = "commission:10205"
+        record = load_composite_review()
+        events = [d["canonical_event"] for d in record["decisions"]]
+        original = next(n for n in self.registry()["notices"] if n["notice_id"] == notice_id)
+        live = {**original, **self.live[notice_id]}
+        historical_enriched = {**original, "survey_metadata": live["survey_metadata"]}
+        for notice in (original, historical_enriched, live):
+            registry = {"notices": [copy.deepcopy(notice)]}
+            reconcile_composite_notice_coverage(registry, events)
+            outcome = registry["notices"][0]["coverage"]
+            self.assertEqual(outcome["state"], "reconciled")
+            self.assertEqual(set(outcome["matched_event_ids"]), {e["event_id"] for e in events})
+        registry = {"notices": [{**live, "survey_metadata": None}]}
+        reconcile_composite_notice_coverage(registry, events)
+        self.assertEqual(registry["notices"][0]["coverage"]["method"],
+                         "reviewed_10205_notice_identity_mismatch")
+        registry = {"notices": [copy.deepcopy(live)]}
+        reconcile_composite_notice_coverage(registry, events[1:])
+        self.assertEqual(registry["notices"][0]["coverage"]["method"],
+                         "reviewed_10205_incomplete_or_changed_configurations")
+
+
+class OtherReviewedRelocationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from reviewed_polling_accuracy import load_batch1_review
+
+        cls.live = fixture("reviewed_coverage_relocated_identities.json")
+        if digest(cls.live) != "5c86e1f0addb5294e77b81d6741583a550cbf0bcdb0fba25112308b557df6d4d":
+            raise AssertionError("Authenticated reviewed coverage discovery snapshot changed")
+        historic = fixture("batch2_pre_review_335_102.json.gz")
+        archived_events = historic["first_round"] + historic["second_round"]
+        barometers = json.loads(BAROMETER_REVIEW.read_bytes())
+        if digest(barometers) != BAROMETER_REVIEW_SHA256:
+            raise AssertionError("Historical barometer evidence changed")
+        cls.events = {
+            r["notice_id"]: [e for e in archived_events if e["event_id"] in r["published_event_ids"]]
+            for r in barometers["notices"]
+        }
+        reconciliation = [r for r in load_notice_reconciliation_review()["notices"]
+                          if r["notice_id"] in {"commission:10332", "commission:10319"}]
+        cls.events.update({r["notice_id"]: r.get("published_events", []) for r in reconciliation})
+        cls.historical = {
+            identity["notice_id"]: {
+                **cls.live[identity["notice_id"]],
+                **{k: v for k, v in identity.items() if k != "resolved_urls"},
+                "resolved_url": identity["resolved_urls"][0],
+            }
+            for identity in (r["notice_identity"] for r in barometers["notices"] + reconciliation)
+        }
+        batch1 = load_batch1_review()["notice_coverage_reviews"][0]
+        cls.events["commission:10324"] = batch1["configurations"]
+        cls.historical["commission:10324"] = {
+            **cls.live["commission:10324"],
+            "listed_url": "https://www.commission-des-sondages.fr/notices/medias/fichiers/add/2339",
+            "resolved_url": batch1["notice_identity"]["resolved_urls"][0],
+        }
+        cls.expected = {
+            "commission:10284": "reviewed_barometer_complete_configurations",
+            "commission:10327": "reviewed_barometer_unresolved_literal_score",
+            "commission:10332": "reviewed_10332_complete_configurations",
+            "commission:10319": "reviewed_cnews_incomplete_bounded_first_round",
+            "commission:10324": "reviewed_notice_complete_configurations",
+        }
+
+    def coverage_for(self, notice, events=None):
+        from reviewed_polling_accuracy import reconcile_batch1_notice_coverage
+
+        events = self.events[notice["notice_id"]] if events is None else events
+        registry = {"notices": [copy.deepcopy(notice)]}
+        if notice["notice_id"] == "commission:10324":
+            reconcile_batch1_notice_coverage(registry, events)
+        else:
+            reconcile_commission_notices(registry, events, reviewed_events=events)
+        return registry["notices"][0]["coverage"]
+
+    def test_five_current_url_pairs_preserve_historical_coverage_and_reasons(self):
+        self.assertEqual(set(self.live), set(self.expected))
+        for notice_id, method in self.expected.items():
+            with self.subTest(notice_id=notice_id):
+                old = self.coverage_for(self.historical[notice_id])
+                new = self.coverage_for(self.live[notice_id])
+                self.assertEqual(new, old)
+                self.assertEqual(new["method"], method)
+
+    def test_relocated_coverage_rejects_wrong_digest_and_mixed_urls(self):
+        for notice_id, notice in self.live.items():
+            for variation in (
+                {**notice, "content_sha256": "0" * 64},
+                {**notice, "listed_url": self.historical[notice_id]["listed_url"]},
+                {**notice, "resolved_url": "https://example.test/unreviewed.pdf"},
+                {**notice, "survey_metadata": {"fieldwork_start": "2026-01-01", "fieldwork_end": "2026-01-02"}},
+            ):
+                with self.subTest(notice_id=notice_id, variation=variation):
+                    coverage = self.coverage_for(variation)
+                    self.assertTrue(coverage["method"].endswith("notice_identity_mismatch"))
+                    self.assertEqual(coverage["matched_event_ids"], [])
+
+    def test_relocated_notice_cannot_reconcile_an_incomplete_or_changed_collection(self):
+        for notice_id in ("commission:10284", "commission:10332", "commission:10324"):
+            events = self.events[notice_id]
+            changed = copy.deepcopy(events)
+            changed[-1]["candidates"][0]["score"] += 1
+            for variation in (events[1:], changed, events + events[-1:]):
+                with self.subTest(notice_id=notice_id, event_count=len(variation)):
+                    coverage = self.coverage_for(self.live[notice_id], variation)
+                    self.assertEqual(coverage["state"], "unresolved")
+                    self.assertTrue(coverage["method"].endswith("incomplete_or_changed_configurations"))
 
 
 if __name__ == "__main__":
