@@ -2122,7 +2122,7 @@ def integrate_french_migration_source(
     events_by_id = {
         event["event_id"]: copy.deepcopy(event) for event in previous_first
     }
-    from reviewed_notice_10211 import matches_reviewed_url_relocation
+    from reviewed_commission_relocations import matches_reviewed_url_relocation
 
     parsed_official_notices = tuple(parsed_official_notices)
     for event in fresh_events:
