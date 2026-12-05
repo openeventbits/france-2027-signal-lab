@@ -219,6 +219,8 @@ def _scenario_projection(
         "reported_total": event["reported_total"],
         "candidates": candidates,
     }
+    if "respondent_bases" in event:
+        projection["respondent_bases"] = dict(event["respondent_bases"])
     member = reviewed_member(event)
     if member:
         projection.update(source_pollster=event["pollster"],
@@ -415,6 +417,11 @@ def build_poll_explorer(polls: Any) -> dict[str, Any]:
             "candidate_ids": candidate_ids,
             "scenarios": scenarios,
         }
+        if (
+            any("expressed_certain_voters" in scenario.get("respondent_bases", {}) for scenario in scenarios)
+            and all(event.get("sample_scope") == "registered_voters" for event in package["events"])
+        ):
+            wave["sample_scope"] = "registered_voters"
         if any(reviewed_member(event) for event in package["events"]):
             binding = load_binding()
             if wave_id != binding["canonical_wave_id"]:

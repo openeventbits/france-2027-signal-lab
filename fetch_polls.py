@@ -2604,7 +2604,9 @@ def main() -> None:
         )
         from reviewed_composite_rn import reconcile_composite_notice_coverage
 
-        coverage_counts = reconcile_composite_notice_coverage(
+        reconcile_composite_notice_coverage(discovery.registry, [*events, *second_round_events])
+        from reviewed_notice_10393 import reconcile_notice_coverage
+        coverage_counts = reconcile_notice_coverage(
             discovery.registry, [*events, *second_round_events],
         )
     closest_derivation = derive_closest_tested_runoff(second_round_events)

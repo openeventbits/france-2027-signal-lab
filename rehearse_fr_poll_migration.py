@@ -1685,6 +1685,17 @@ def reconcile_french_production_source(
         accuracy.report["canonical_first_round_ids"]
     )
     first_round_corrections.report["canonical_event_ids"].sort()
+    notice_10393_keys = {}
+    if retain_published_history:
+        from reviewed_notice_10393 import reconcile_sample_bases
+
+        (first_round_corrections.events, accuracy.second_round,
+         notice_10393_keys, corrected_first_ids) = reconcile_sample_bases(
+            source_records, parsed["revid"], first_round_corrections.events, accuracy.second_round,
+        )
+        first_round_corrections.report["canonical_event_ids"].extend(corrected_first_ids)
+        first_round_corrections.report["canonical_event_ids"].sort()
+
     previous_by_round[FIRST_ROUND] = first_round_corrections.events
     previous_by_round[SECOND_ROUND] = accuracy.second_round
     previous_ids = {
@@ -1988,6 +1999,13 @@ def reconcile_french_production_source(
             if raw_key in source_keys:
                 raise SourceDriftError("French source contains a duplicate factual row")
             source_keys.add(raw_key)
+            if raw_key in notice_10393_keys:
+                canonical = notice_10393_keys[raw_key]
+                if canonical in classified_canonical_keys:
+                    raise RehearsalError("duplicate Notice 10393 canonical factual identity")
+                classified_canonical_keys.add(canonical)
+                mapped["reviewed"][round_name] += 1
+                continue
             retained_key = source_retention.get((round_name, source_record["source_locator"]))
             if retained_key is not None:
                 if retained_key in classified_canonical_keys:

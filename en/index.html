@@ -14126,18 +14126,26 @@
       );
     }
 
+    function racePollSampleText(event, includeLabel = true) {
+      const ballotBase = event.respondent_bases?.expressed_certain_voters;
+      if (event.sample_scope === "registered_voters" && Number.isInteger(ballotBase)) {
+        const survey = racePollNumber(event.sample_size);
+        const ballot = racePollNumber(ballotBase);
+        return document.documentElement.lang.startsWith("fr")
+          ? `${survey} inscrits · ${ballot} votes exprimés pour ce scénario`
+          : `${survey} registered voters · ${ballot} expressed votes for this ballot`;
+      }
+      const sample = event.sample_size
+        ? racePollNumber(event.sample_size)
+        : translate("race_glance.not_stated", "not stated");
+      return includeLabel ? translate("race_glance.sample_value", "Sample {sample}", { sample }) : sample;
+    }
+
     function renderMeta(event) {
       const pollster = globalThis.FR27PollStudies?.pollster(event) ?? event.pollster;
       document
         .querySelectorAll('[data-fr27-semantic-race-source="extra"]')
         .forEach(sourceLink => sourceLink.remove());
-
-      const sample = event.sample_size
-        ? racePollNumber(event.sample_size)
-        : translate(
-            "race_glance.not_stated",
-            "not stated"
-          );
 
       const publication = event.publication_date
         ? fullRacePollDate(event.publication_date)
@@ -14179,11 +14187,7 @@
       const partialDisclosure = pollPartialDisclosure(event);
 
       $("#latest-sub").textContent =
-        translate(
-          "race_glance.sample_value",
-          "Sample {sample}",
-          { sample }
-        ) +
+        racePollSampleText(event) +
         (
           event.publication_date
             ? " · " + translate(
@@ -14225,7 +14229,7 @@
         "<div>" +
         escapeHtml(translate("race_glance.sample", "Sample")) +
         ": <b>" +
-        escapeHtml(sample) +
+        escapeHtml(racePollSampleText(event, false)) +
         "</b></div>" +
         "<div>" +
         escapeHtml(translate("race_glance.fieldwork_label", "Fieldwork")) +
@@ -14337,6 +14341,8 @@
           fieldworkStart: event.fieldwork_start || null,
           fieldworkEnd: event.fieldwork_end || null,
           sampleSize: Number.isFinite(Number(event.sample_size)) ? Number(event.sample_size) : null,
+          sampleScope: event.sample_scope,
+          ballotBase: event.respondent_bases?.expressed_certain_voters,
           scenarioKey: typeof event.scenario_key === "string" ? event.scenario_key : "",
           sourceUrl: safeSourceUrl(event.source_url),
           sourceKey: normalizeSourceKey(event.source_url),
@@ -14692,6 +14698,9 @@
         const source = sourceUrl
           ? `<a class="pe-source-link" href="${escapeAttribute(sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source ↗</a>`
           : '<span class="pe-source-link is-disabled">Source unavailable</span>';
+        const sampleUnit = wave.hypotheses.every(h => h.sampleScope === "registered_voters" && Number.isInteger(h.ballotBase))
+          ? (document.documentElement.lang.startsWith("fr") ? "inscrits" : "registered voters")
+          : "respondents";
         const metrics = [
           [facts.testedLineups, "tested lineups"],
           [facts.distinctFigures, "distinct figures"],
@@ -14706,7 +14715,7 @@
           <dl class="pe-fact-list">
             <div class="pe-fact-row"><dt>Pollster</dt><dd>${escapeHtml(wave.pollster)}</dd></div>
             <div class="pe-fact-row"><dt>Fieldwork</dt><dd>${escapeHtml(formatDateRange(wave.fieldworkStart, wave.fieldworkEnd))}</dd></div>
-            <div class="pe-fact-row"><dt>Sample</dt><dd>${wave.sampleSize === null ? "Not stated" : `${formatInteger(wave.sampleSize)} respondents`}</dd></div>
+            <div class="pe-fact-row"><dt>Sample</dt><dd>${wave.sampleSize === null ? "Not stated" : `${formatInteger(wave.sampleSize)} ${sampleUnit}`}</dd></div>
             <div class="pe-fact-row"><dt>Comparison</dt><dd>${comparison.a.hLabel} versus ${comparison.b.hLabel}</dd></div>
             <div class="pe-fact-row"><dt>Shared figures</dt><dd>${comparison.shared.length}</dd></div>
             <div class="pe-fact-row"><dt>Direct source</dt><dd>${source}</dd></div>
@@ -14722,6 +14731,10 @@
           const isB = hypothesis === comparison.b;
           const tone = isA ? " is-a" : isB ? " is-b" : "";
           const labelSuffix = isA ? " (A)" : isB ? " (B)" : "";
+          const ballotLabel = document.documentElement.lang.startsWith("fr")
+            ? "votes exprimés pour ce scénario" : "expressed votes for this ballot";
+          const ballotBase = Number.isInteger(hypothesis.ballotBase)
+            ? ` · ${formatInteger(hypothesis.ballotBase)} ${ballotLabel}` : "";
           const scores = hypothesis.candidates.map(figure => {
             const exclusiveA = isA && figure.name === comparison.aOnly.name;
             const exclusiveB = isB && figure.name === comparison.bOnly.name;
@@ -14735,7 +14748,7 @@
             <article class="pe-lineup-card${tone}">
               <div class="pe-lineup-card-head">
                 <div class="pe-lineup-label">${hypothesis.hLabel}${labelSuffix}</div>
-                <div class="pe-lineup-count">${hypothesis.candidates.length} tested figures</div>
+                <div class="pe-lineup-count">${hypothesis.candidates.length} tested figures${ballotBase}</div>
               </div>
               <ul class="pe-lineup-scores">${scores}</ul>
             </article>`;
