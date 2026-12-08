@@ -104,17 +104,31 @@
       "source_urls": []
     },
     "media_pulse": {
-      "evidence_state": "not_observed",
-      "record_count": null,
-      "share": null,
-      "publisher_count": null,
-      "active_day_count": null,
-      "headline_match_count": null,
-      "summary_only_match_count": null,
-      "scope_counts": null,
-      "scope_shares": null,
-      "story_cluster_count": null,
-      "concentration": null
+      "evidence_state": "reported",
+      "record_count": 3,
+      "share": 0.004,
+      "publisher_count": 3,
+      "active_day_count": 1,
+      "headline_match_count": 3,
+      "summary_only_match_count": 0,
+      "scope_counts": {
+        "election": 3,
+        "campaign": 0,
+        "general": 0
+      },
+      "scope_shares": {
+        "election": 1.0,
+        "campaign": 0.0,
+        "general": 0.0
+      },
+      "story_cluster_count": 3,
+      "concentration": {
+        "leading_publisher": "L'Aisne Nouvelle",
+        "leading_publisher_record_count": 1,
+        "leading_publisher_share": 0.333,
+        "leading_story_record_count": 1,
+        "leading_story_share": 0.333
+      }
     }
   },
   "now": {
@@ -257,29 +271,37 @@
   },
   "media": {
     "summary": {
-      "evidence_state": "not_observed",
-      "record_count": null,
-      "share": null,
-      "publisher_count": null,
-      "active_day_count": null,
-      "headline_match_count": null,
-      "summary_only_match_count": null,
-      "scope_counts": null,
-      "scope_shares": null,
-      "story_cluster_count": null,
-      "concentration": null
+      "evidence_state": "reported",
+      "record_count": 3,
+      "share": 0.004,
+      "publisher_count": 3,
+      "active_day_count": 1,
+      "headline_match_count": 3,
+      "summary_only_match_count": 0,
+      "scope_counts": {
+        "election": 3,
+        "campaign": 0,
+        "general": 0
+      },
+      "scope_shares": {
+        "election": 1.0,
+        "campaign": 0.0,
+        "general": 0.0
+      },
+      "story_cluster_count": 3,
+      "concentration": {
+        "leading_publisher": "L'Aisne Nouvelle",
+        "leading_publisher_record_count": 1,
+        "leading_publisher_share": 0.333,
+        "leading_story_record_count": 1,
+        "leading_story_share": 0.333
+      }
     },
     "period": {
-      "start_date": "2026-11-30",
-      "end_date": "2026-12-06"
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-07"
     },
     "recent_history": [
-      {
-        "date": "2026-11-08",
-        "record_count": 0,
-        "share": 0.0,
-        "publisher_count": 0
-      },
       {
         "date": "2026-11-09",
         "record_count": 0,
@@ -447,18 +469,90 @@
         "record_count": 0,
         "share": 0.0,
         "publisher_count": 0
+      },
+      {
+        "date": "2026-12-07",
+        "record_count": 3,
+        "share": 0.023,
+        "publisher_count": 3
       }
     ],
-    "top_publishers": [],
-    "top_story_clusters": [],
-    "latest_coverage": [],
-    "available_record_count": 0
+    "top_publishers": [
+      {
+        "publisher": "L'Aisne Nouvelle",
+        "record_count": 1,
+        "share": 0.333
+      },
+      {
+        "publisher": "L'Union",
+        "record_count": 1,
+        "share": 0.333
+      },
+      {
+        "publisher": "La Voix du Nord",
+        "record_count": 1,
+        "share": 0.333
+      }
+    ],
+    "top_story_clusters": [
+      {
+        "cluster_id": "bf9599e2a4c3",
+        "label": "Présidentielle 2027 : Xavier Bertrand attend encore avant de se déclarer candidat",
+        "record_count": 1,
+        "share": 0.333,
+        "publisher_count": 1,
+        "active_day_count": 1
+      },
+      {
+        "cluster_id": "3de3fb6eaa77",
+        "label": "Présidentielle : Xavier Bertrand attend finalement 2027 pour entrer dans la course, pourquoi ?",
+        "record_count": 1,
+        "share": 0.333,
+        "publisher_count": 1,
+        "active_day_count": 1
+      },
+      {
+        "cluster_id": "3890dc24a866",
+        "label": "Être le candidat de plus aujourd’hui, « ce serait une erreur » : pourquoi Xavier Bertrand attend son heure pour se déclarer à la présidentielle",
+        "record_count": 1,
+        "share": 0.333,
+        "publisher_count": 1,
+        "active_day_count": 1
+      }
+    ],
+    "latest_coverage": [
+      {
+        "id": "08fabc1dbd5eef4cd0a0",
+        "publisher": "L'Aisne Nouvelle",
+        "published_at": "2026-12-07T19:32:00Z",
+        "headline": "Présidentielle : Xavier Bertrand attend finalement 2027 pour entrer dans la course, pourquoi ?",
+        "url": "https://news.google.com/rss/articles/CBMi0wFBVV95cUxPcUxzMDFWSWw1bThPaE5xN1R0bGM4ZnQzc2xGSDJ3ZndrRmZlTjBUbm1CU3ZKTk5iTmVrOXJlMG0yQnBkMGRlczNyT3g0LV9IVUhud2tJSmNFbEN2UzkwUnVrN1FFUHF1Q2ozRGR4ZGd1UEpkelM4b1cyc05fXzhfcXRFWnE4LXBuMktNOXdVM2dfa2ktOTRDTTNCSnJNdlpnd0Z4UHNTMFM2WjBzRDFzRGlFOUVuR2xOM3BDODVFS0tCSVJndmFGMTBRbVpQelhfeldZ?oc=5",
+        "coverage_scope": "election"
+      },
+      {
+        "id": "526d3075f27847fac093",
+        "publisher": "L'Union",
+        "published_at": "2026-12-07T18:58:27Z",
+        "headline": "Présidentielle 2027 : Xavier Bertrand attend encore avant de se déclarer candidat",
+        "url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxQcWFTTzY0d2pvWVZFaWxPSUpHYnpENlg2QVo0ZXkwTjE0cXVKZ01LMjdrZ0c1V0VVLVdQUE1aUkV1SUd4aEFRT3dnQy1pai14NnhnbFkwNjFuVXJKX1VCdkhTOTFoUW1NeU9zRENMSHh0THBVS2FNb2xfRG85Z2daODZhZ1pQNE40QVl0clpzeE9Bd3BXM3NzR1ZoeEtZOVVoM01UQm9NN0pLZ3Rwc0pzLTN4d2xmRzJfTE5IaUZlWTZPeVZQbk5OZg?oc=5",
+        "coverage_scope": "election"
+      },
+      {
+        "id": "bedad43cf19758ba143c",
+        "publisher": "La Voix du Nord",
+        "published_at": "2026-12-07T17:43:01Z",
+        "headline": "Être le candidat de plus aujourd’hui, « ce serait une erreur » : pourquoi Xavier Bertrand attend son heure pour se déclarer à la présidentielle",
+        "url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxOT1k2Zld0WlZHMUNFSGxMblk5Q2lLZ3l2LXlmLUp6Zk1oSGFSY0VNMDBuTjJNM21uYjhVM29zY1RiSGpkM0Z1ek5udXktWm1SckFUWEoydy1wdVBDcV9fSHN5NlY5dVktVklRb0FIVVAyOEdhal9jLTJxNGF1cDI4WGJ5eERLUEllVEl6b3EzVTY1bnVvejBtak9CRGg2VzZrWmQwOHo3QXlsNEtuVjFWVjdZSWdrUnNpVjgtX2NVNXoyLXR4QlNV?oc=5",
+        "coverage_scope": "election"
+      }
+    ],
+    "available_record_count": 3
   },
   "agenda": {
     "current": {
       "profile_mode": "campaign",
-      "period_start": "2026-11-08",
-      "period_end": "2026-12-07",
+      "period_start": "2026-11-09",
+      "period_end": "2026-12-08",
       "day_count": 30,
       "association_count": 2,
       "topics": [
@@ -497,8 +591,8 @@
     "since_tracking": {
       "profile_mode": "campaign",
       "period_start": "2026-07-31",
-      "period_end": "2026-12-07",
-      "day_count": 130,
+      "period_end": "2026-12-08",
+      "day_count": 131,
       "association_count": 20,
       "topics": [
         {
@@ -1578,6 +1672,14 @@
           "selection_strategy": 0,
           "polls_race": 0
         }
+      },
+      {
+        "date": "2026-12-08",
+        "counts": {
+          "candidacies_endorsements": 0,
+          "selection_strategy": 0,
+          "polls_race": 0
+        }
       }
     ]
   },
@@ -2186,7 +2288,7 @@
   "freshness": {
     "candidate_signal_evidence_dates": {
       "polling": "2026-12-03",
-      "news": "2026-12-07",
+      "news": "2026-12-08",
       "scrutiny": "2026-12-07"
     },
     "source_generated_at": {
@@ -2195,13 +2297,13 @@
       "candidate_youtube": "2026-12-08T00:08:13.239241Z",
       "candidate_bluesky": "2026-12-08T00:09:02.966049Z",
       "claims_under_scrutiny": "2026-12-07T21:06:42Z",
-      "recent_changes": "2026-12-07T23:57:05.335581Z",
+      "recent_changes": "2026-12-08T11:06:43.387766Z",
       "campaign_events": "2026-12-05T14:45:25Z",
       "second_round_polls": "2026-12-06T07:43:19.367403Z",
-      "news_wire": "2026-12-07T23:56:19.532763Z"
+      "news_wire": "2026-12-08T11:05:46.746907Z"
     },
-    "media_period_end": "2026-12-06",
-    "agenda_data_as_of": "2026-12-07",
+    "media_period_end": "2026-12-07",
+    "agenda_data_as_of": "2026-12-08",
     "attention_period_end": "2026-12-06"
   },
   "bounds": {
