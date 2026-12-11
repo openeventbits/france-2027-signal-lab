@@ -1476,5 +1476,96 @@ class CnewsSourcePublicationTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b'<html>reviewed change</html>\n')
 
 
+class ReviewedPublicCitationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import public_poll_citations as citations
+        cls.citations = citations
+        cls.review, = citations.load_reviews()
+        cls.old = cls.review["historical_url"]
+        cls.new = cls.review["official_url"]
+
+    def test_notice_evidence_and_bytes_fail_closed(self):
+        c = self.citations
+        rows = json.loads((ROOT / "commission_notice_registry.json").read_bytes())["notices"]
+        row = next(r for r in rows if r["notice_id"] == self.review["notice_id"])
+        c.verify_notice(self.review, [row])
+        for invalid in ([], [row, row], [{**row, "notice_id": "commission:10035"}],
+                        [{**row, "resolved_url": self.old}], [{**row, "content_sha256": None}],
+                        [{**row, "content_sha256": self.review["historical_response_sha256"]}]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                c.verify_notice(self.review, invalid)
+        other_pdf = (ROOT / "test_fixtures/fr27_polling/commission_10166_original.pdf").read_bytes()
+        for invalid_bytes in (None, b"", other_pdf):
+            with self.assertRaisesRegex(ValueError, "PDF bytes"):
+                c.authenticate_pdf(self.review["notice_id"], invalid_bytes)
+        with self.assertRaisesRegex(ValueError, "no public citation review"):
+            c.authenticate_pdf("commission:10166", other_pdf)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "review.json"
+            with self.assertRaises(FileNotFoundError):
+                c.load_reviews(path)
+            for changed in ([], [{**self.review, "official_url": self.old}]):
+                path.write_text(json.dumps(changed), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "attestation changed"):
+                    c.load_reviews(path)
+
+    def test_only_reviewed_events_and_exact_source_are_projected(self):
+        c = self.citations
+        first = json.loads((ROOT / "polls.json").read_bytes())
+        second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
+        events = first + second
+        original = json.dumps(events, ensure_ascii=True)
+        changed = []
+        for event in events:
+            url = event["source_url"]
+            resolved = c.public_source(url, event["event_id"])
+            if resolved != url:
+                self.assertEqual((url, resolved), (self.old, self.new))
+                changed.append(event["event_id"])
+        self.assertEqual(sorted(changed), self.review["event_ids"])
+        self.assertEqual(json.dumps(events, ensure_ascii=True), original)
+        self.assertEqual(c.public_source(self.old, "commission:10035"), self.old)
+        self.assertEqual(c.public_source(self.old, self.review["ledger_id"]), self.old)
+        self.assertEqual(c.public_source(self.new + "?other", changed[0]), self.new + "?other")
+
+    def test_bilingual_citations_scenarios_and_machine_metadata(self):
+        from lxml import html
+        explorer = json.loads((ROOT / "poll_explorer.json").read_bytes())
+        for wave in explorer["waves"]:
+            target = wave["wave_id"] == self.review["wave_id"]
+            for language in ("fr", "en"):
+                path = ROOT / pages.page_file_from_url(wave[f"page_path_{language}"])
+                tree = html.fromstring(path.read_bytes())
+                metadata = json.loads(tree.xpath('//script[@type="application/ld+json"]/text()')[0])
+                links = tree.xpath("//a/@href")
+                if target:
+                    self.assertEqual(metadata["isBasedOn"], [self.new])
+                    self.assertEqual(links.count(self.new), 1 + len(wave["scenarios"]))
+                    self.assertNotIn(self.old, path.read_text(encoding="utf-8"))
+                    for scenario in tree.xpath("//details[contains(@class,'scenario')]"):
+                        self.assertIn(self.new, scenario.xpath(".//a/@href"))
+                else:
+                    self.assertNotIn(self.new, links)
+                    self.assertNotIn(self.new, metadata["isBasedOn"])
+
+    def test_browser_binding_parity_and_determinism(self):
+        import subprocess
+        c = self.citations
+        asset = ROOT / "assets/public-poll-citations.js"
+        self.assertEqual(asset.read_bytes().replace(b"\r\n", b"\n"), c.browser_asset())
+        cases = [(url, key, public) for url, public, keys in c.reviewed_citations() for key in keys]
+        cases.extend([(self.old, "unreviewed", self.old), (self.old, self.review["ledger_id"], self.old)])
+        script = """
+require('./assets/public-poll-citations.js');
+const cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+for (const [url, key, expected] of cases) {
+  if (globalThis.fr27PublicPollSource(url, key) !== expected) process.exit(1);
+}
+"""
+        subprocess.run(["node", "-e", script], input=json.dumps(cases), text=True, cwd=ROOT, check=True)
+        self.assertEqual(c.browser_asset(), c.browser_asset())
+
+
 if __name__ == "__main__":
     unittest.main()

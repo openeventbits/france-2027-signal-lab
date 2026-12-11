@@ -33,6 +33,7 @@
     <link rel="stylesheet" href="assets/fr27-ui.css">
     <script src="assets/fr27-ui.js"></script>
   <script src="assets/fr27-analytics.js"></script>
+  <script src="/assets/public-poll-citations.js"></script>
   <script src="assets/poll-study-bindings.js"></script>
   <script src="assets/poll-scope.js"></script>
   <link rel="stylesheet" href="assets/hybrid-dashboard.css">
@@ -9650,7 +9651,7 @@
       const pollState = dashboardState.polls;
       if (!pollState || !pollState.latestPackage.length) return null;
       const latest = pollState.latestPackage[0];
-      const sourceUrl = safeSourceUrl(latest.source_url);
+      const sourceUrl = safeSourceUrl(fr27PublicPollSource(latest.source_url, latest.event_id));
       if (!sourceUrl) return null;
       const count = pollState.latestPackage.length;
       const sample = latest.sample_size
@@ -9694,7 +9695,7 @@
       if (!matchup || !Array.isArray(matchup.results) || !matchup.results.length) return null;
       const ordered = [...matchup.results].sort((a, b) => a.margin - b.margin || a.pollster.localeCompare(b.pollster, "fr"));
       const closest = ordered[0];
-      const sourceUrl = safeSourceUrl(closest.source_url);
+      const sourceUrl = safeSourceUrl(fr27PublicPollSource(closest.source_url, closest.event_id));
       if (!sourceUrl) return null;
       const observations = ordered.length;
       return {
@@ -10355,7 +10356,7 @@
       }
       const entries = payload.items.flatMap(item => {
         const date = ledgerParseDate(item.trusted_change_at);
-        const sourceUrl = safeSourceUrl(item.primary_source?.url);
+        const sourceUrl = safeSourceUrl(fr27PublicPollSource(item.primary_source?.url, item.id));
         if (!date || !sourceUrl || ![
           "campaign", "polling", "runoff", "fact_check", "legal"
         ].includes(item.category)) return [];
@@ -11872,7 +11873,7 @@
     }
 
     function runoffSourceLink(result, candidates, className = "runoff-source") {
-      const safeUrl = safeSourceUrl(result.source_url);
+      const safeUrl = safeSourceUrl(fr27PublicPollSource(result.source_url, result.event_id));
       const matchup = candidates.join(" versus ");
       return `<a class="${className}" href="${escapeAttribute(safeUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeAttribute(result.pollster)} source for ${escapeAttribute(matchup)}">Source ↗</a>`;
     }
@@ -14344,7 +14345,7 @@
           sampleScope: event.sample_scope,
           ballotBase: event.respondent_bases?.expressed_certain_voters,
           scenarioKey: typeof event.scenario_key === "string" ? event.scenario_key : "",
-          sourceUrl: safeSourceUrl(event.source_url),
+          sourceUrl: safeSourceUrl(fr27PublicPollSource(event.source_url, event.event_id)),
           sourceKey: normalizeSourceKey(event.source_url),
           candidates,
           originalIndex
@@ -14882,7 +14883,7 @@
           }
 
           if (event.fieldwork_end === record.latestDate) {
-            record.latestSources.set(event.pollster, event.source_url);
+            record.latestSources.set(event.pollster, fr27PublicPollSource(event.source_url, event.event_id));
           }
         });
       });

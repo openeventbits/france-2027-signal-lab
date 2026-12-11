@@ -3782,6 +3782,10 @@
     );
   }
 
+  function runoffCitation(event) {
+    return fr27PublicPollSource(event.source_url, event.event_id);
+  }
+
   function runoffTextSourceLink(url) {
     const safe = safeSourceUrl(url);
     const label = translate("runoff_workspace.source", "SOURCE");
@@ -3912,7 +3916,7 @@
         ${runoffBalanceRail(observation, candidates)}
 
         ${runoffCompactSourceLink(
-          observation.source_url,
+          runoffCitation(observation),
           runoffSourceAccessibleLabel(observation.pollster, candidates)
         )}
       </div>
@@ -3983,7 +3987,7 @@
       return `<section class="hybrid-runoff-module hybrid-runoff-closest" aria-labelledby="hybrid-runoff-closest-title">
         <div class="hybrid-runoff-module-head"><div><span class="hybrid-runoff-step" aria-hidden="true">1</span><h3 id="hybrid-runoff-closest-title">${escapeHtml(translate("runoff_workspace.closest_tested_runoff", "CLOSEST TESTED RUNOFF"))}</h3></div><span>${escapeHtml(model.statusLabel)}</span></div>
         <p class="hybrid-runoff-local-state">${escapeHtml(explanation)}</p>
-        <div class="hybrid-runoff-unresolved-grid">${model.pollsters.map(pollster => `<section class="hybrid-runoff-unresolved-source"><h4>${escapeHtml(pollster.pollster)}</h4>${pollster.closest_matchups.map(matchup => `<div class="hybrid-runoff-unresolved-row"><strong>${escapeHtml(matchup.candidates.join(" vs "))}</strong><span>${escapeHtml(runoffScorePair(matchup.result, matchup.candidates))} · ${runoffDisplayNumber(matchup.result.margin)} pts</span>${runoffTextSourceLink(matchup.result.source_url)}</div>`).join("")}</section>`).join("")}</div>
+        <div class="hybrid-runoff-unresolved-grid">${model.pollsters.map(pollster => `<section class="hybrid-runoff-unresolved-source"><h4>${escapeHtml(pollster.pollster)}</h4>${pollster.closest_matchups.map(matchup => `<div class="hybrid-runoff-unresolved-row"><strong>${escapeHtml(matchup.candidates.join(" vs "))}</strong><span>${escapeHtml(runoffScorePair(matchup.result, matchup.candidates))} · ${runoffDisplayNumber(matchup.result.margin)} pts</span>${runoffTextSourceLink(runoffCitation(matchup.result))}</div>`).join("")}</section>`).join("")}</div>
       </section>`;
     }
 
@@ -4108,7 +4112,7 @@
               <div class="hybrid-runoff-history-group">
                 <article class="hybrid-runoff-history-entry" tabindex="0" data-fr27-tooltip="${escapeAttribute(`${runoffTitleCaseDate(exactRunoffWindowLabel(event))} · ${event.pollster} · ${runoffPercent(scores[0])}–${runoffPercent(scores[1])} · ${translate("runoff_workspace.margin_title", "Margin")} ${runoffDisplayNumber(event.margin)} pts · ${runoffSampleLabel(event.sample_size)}`)}" data-runoff-hover="RUNOFF_HOVER_METADATA">
                   <strong class="hybrid-runoff-history-pollster">${escapeHtml(event.pollster)}${runoffCompactSourceLink(
-                      event.source_url,
+                      runoffCitation(event),
                       runoffSourceAccessibleLabel(event.pollster, candidates)
                     )}</strong>
 
@@ -4146,7 +4150,7 @@
         const event = matchup.latest;
         const scores = runoffScoresForCandidates(event, matchup.candidates);
         const sourceLabel = runoffSourceAccessibleLabel(event.pollster, matchup.candidates);
-        return `<article class="hybrid-runoff-other-card" tabindex="0" data-fr27-tooltip="${escapeAttribute(`${event.pollster} · ${runoffTitleCaseDate(exactRunoffWindowLabel(event))} · ${translate("runoff_workspace.margin_title", "Margin")} ${runoffDisplayNumber(event.margin)} pts · ${runoffSampleLabel(event.sample_size)}`)}" data-runoff-hover="RUNOFF_HOVER_METADATA"><h4><span>${escapeHtml(matchup.candidates[0])}</span><small>vs ${escapeHtml(matchup.candidates[1])}</small></h4><span class="hybrid-runoff-other-meta">${escapeHtml(event.pollster)} · ${escapeHtml(runoffTitleCaseDate(exactRunoffWindowLabel(event)))}</span><div class="hybrid-runoff-other-score"><strong>${runoffPercent(scores[0])}</strong>${runoffCompactRail(event, matchup.candidates)}<strong>${runoffPercent(scores[1])}</strong></div><div class="hybrid-runoff-other-foot"><span>${escapeHtml(translate("runoff_workspace.margin", "MARGIN"))} · ${runoffDisplayNumber(event.margin)} PTS</span><span>${escapeHtml(runoffSampleLabel(event.sample_size))}</span>${runoffCompactSourceLink(event.source_url, sourceLabel)}</div></article>`;
+        return `<article class="hybrid-runoff-other-card" tabindex="0" data-fr27-tooltip="${escapeAttribute(`${event.pollster} · ${runoffTitleCaseDate(exactRunoffWindowLabel(event))} · ${translate("runoff_workspace.margin_title", "Margin")} ${runoffDisplayNumber(event.margin)} pts · ${runoffSampleLabel(event.sample_size)}`)}" data-runoff-hover="RUNOFF_HOVER_METADATA"><h4><span>${escapeHtml(matchup.candidates[0])}</span><small>vs ${escapeHtml(matchup.candidates[1])}</small></h4><span class="hybrid-runoff-other-meta">${escapeHtml(event.pollster)} · ${escapeHtml(runoffTitleCaseDate(exactRunoffWindowLabel(event)))}</span><div class="hybrid-runoff-other-score"><strong>${runoffPercent(scores[0])}</strong>${runoffCompactRail(event, matchup.candidates)}<strong>${runoffPercent(scores[1])}</strong></div><div class="hybrid-runoff-other-foot"><span>${escapeHtml(translate("runoff_workspace.margin", "MARGIN"))} · ${runoffDisplayNumber(event.margin)} PTS</span><span>${escapeHtml(runoffSampleLabel(event.sample_size))}</span>${runoffCompactSourceLink(runoffCitation(event), sourceLabel)}</div></article>`;
       }).join("")}</div>
     </section>`;
   }

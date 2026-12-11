@@ -343,6 +343,7 @@ const context = {
   formatRunoffFieldwork,
   safeSourceUrl
 };
+vm.runInNewContext(fs.readFileSync("assets/public-poll-citations.js", "utf8"), context);
 vm.runInNewContext(source, context);
 const api = context.window.hybridDashboard;
 Promise.resolve(eval(input.expression))
@@ -974,6 +975,10 @@ class RunoffFrontendContractTests(unittest.TestCase):
             {event["event_id"] for event in history},
             expected_history_ids,
         )
+        review, = json.loads((ROOT / "reviewed_public_poll_citations.json").read_bytes())
+        self.assertIn(f'href="{review["official_url"]}"', html)
+        self.assertNotIn(f'href="{review["historical_url"]}"', html)
+
         common_keys = {
             matchup["matchup_key"] for matchup in self.recomputed["common_matchups"]
         }
