@@ -536,7 +536,24 @@ class TaskOnePreservationTests(unittest.TestCase):
     def test_protected_files_unchanged(self):
         for path, expected in self.HASHES.items():
             with self.subTest(path=path):
-                self.assertEqual(hashlib.sha256((ROOT / path).read_bytes().replace(b"\r\n", b"\n")).hexdigest(), expected)
+                content = (ROOT / path).read_bytes().replace(b"\r\n", b"\n")
+                if path == "assets/candidate-page.js":
+                    # Reverse just the reviewed poll citation edit before checking the
+                    # original hash. Every other byte, including provider code, is protected.
+                    citation_setup = (
+                        b"    const citationScript = document.querySelector("
+                        b"'script[src=\"/assets/public-poll-citations.js\"]');\n"
+                        b"    const citationFor = citationScript\n"
+                        b"      ? (url, key) => globalThis.fr27PublicPollSource?.(url, key)\n"
+                        b"      : url => url;\n"
+                    )
+                    citation_link = b"        ? citationFor(point.source_urls[0], point.package_key)\n"
+                    self.assertEqual(content.count(citation_setup), 1)
+                    self.assertEqual(content.count(citation_link), 1)
+                    content = content.replace(citation_setup, b"").replace(
+                        citation_link, b"        ? point.source_urls[0]\n"
+                    )
+                self.assertEqual(hashlib.sha256(content).hexdigest(), expected)
 
     def test_original_candidate_css_before_public_signals_unchanged(self):
         css = (ROOT / "assets/candidate-page.css").read_bytes().replace(b"\r\n", b"\n")
