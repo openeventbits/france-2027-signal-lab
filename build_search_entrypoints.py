@@ -21,6 +21,7 @@ from build_candidate_signals import (
     CandidateSignalsError,
     validate_candidate_signals,
 )
+from public_poll_citations import public_source
 from generate_recent_changes import LedgerError, validate_recent_changes
 
 
@@ -297,7 +298,7 @@ def _render_change_item(item: dict[str, Any], language: str) -> str:
               <h3 class="changes-ledger-headline">{_escape(item["headline"])}</h3>
               <div class="changes-ledger-meta">
                 <span class="changes-ledger-meta-text">{_escape(trusted_label)} · {_escape(source["name"])}{_escape(preview)}{_escape(supporting)}</span>
-                <a class="changes-ledger-source" href="{_escape(source["url"])}" target="_blank" rel="noopener noreferrer">{_escape(COPY[language]["open_source"])}</a>
+                <a class="changes-ledger-source" href="{_escape(public_source(source["url"], item["id"]))}" target="_blank" rel="noopener noreferrer">{_escape(COPY[language]["open_source"])}</a>
               </div>{support_links}
             </div>
             <div class="changes-ledger-visual" aria-hidden="true"><span class="changes-ledger-wordmark">{_escape(source["name"])}</span></div>

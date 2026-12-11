@@ -26,6 +26,7 @@ from fr27_section_launcher import install_section_launcher
 from candidate_public_signal_trend import load_histories as load_signal_histories, render_movement, method_note
 
 from build_candidate_signals import validate_candidate_signals
+from public_poll_citations import public_source
 from build_poll_pages import PollPageError, validate_explorer
 from campaign_events_contract import validate_campaign_events_artifact
 from candidate_agenda_history_contract import validate_candidate_agenda_history
@@ -1948,6 +1949,9 @@ def _render_candidate_structure_html(
             f'{_fr_date(current_poll["fieldwork_end"])}'
         )
 
+        current_source_key = json.dumps(
+            _poll_history_wave_key(current_poll), ensure_ascii=False, separators=(",", ":")
+        )
         current_poll_body = (
             '<div class="candidate-poll-readout">'
             f'<strong>{poll_range}</strong>'
@@ -1967,7 +1971,7 @@ def _render_candidate_structure_html(
             f'{_fr_date(current_poll["fieldwork_end"])}</dd></div>'
             '</dl>'
             + _source_link(
-                current_poll["source_urls"][0],
+                public_source(current_poll["source_urls"][0], current_source_key),
                 "Voir la source du sondage ↗",
             )
         )
@@ -2205,7 +2209,7 @@ def _render_candidate_structure_html(
                 f'<span class="candidate-runoff-score candidate-runoff-score-opponent">'
                 f'{_number(opponent_score)}%</span>'
                 '</div>'
-                f'{_source_link(observation["source_url"])}'
+                f'{_source_link(public_source(observation["source_url"], observation["event_id"]))}'
                 '</article>'
             )
 
@@ -2478,6 +2482,15 @@ def _render_candidate_structure_html(
         + agenda_cumulative["period_end"]
     )
     poll_history = payload["polling"]["first_round_history"]
+    chart_has_reviewed_source = any(
+        public_source(url, point["package_key"]) != url
+        for point in poll_history.get("observations", [])
+        for url in point["source_urls"]
+    )
+    citation_script = (
+        '<script src="/assets/public-poll-citations.js" defer></script>\n  '
+        if chart_has_reviewed_source else ""
+    )
     poll_history_body = (
         '<div class="candidate-chart candidate-poll-history-chart" '
         'data-chart="poll-history" role="group" '
@@ -2533,7 +2546,7 @@ def _render_candidate_structure_html(
   <link rel="stylesheet" href="/assets/candidate-page-shell.css">
   <link rel="stylesheet" href="/assets/candidate-page.css">
   <script src="/assets/fr27-ui.js" defer></script>
-  <script src="/assets/candidate-page.js" defer></script>
+  {citation_script}<script src="/assets/candidate-page.js" defer></script>
   <script src="/assets/candidate-family-hud.js" defer></script>
 </head>
 <body class="candidate-page">

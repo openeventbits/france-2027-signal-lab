@@ -532,6 +532,7 @@ const source=fs.readFileSync(input.page,"utf8").replace(/\r\n/g,"\n");
 const context={polls:input.polls,URL, result:null,collator:new Intl.Collator("fr")};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync("assets/poll-study-bindings.js","utf8"),context);
+vm.runInContext(fs.readFileSync("assets/public-poll-citations.js","utf8"),context);
 let code="";
 for(const name of ["safeSourceUrl","normalizeSourceKey","recordSignature","normalizeEvent","compareHypotheses","pairKey","findComparisons","groupPollWaves"]){
  const pad=name==="safeSourceUrl"?"    ":"      ";

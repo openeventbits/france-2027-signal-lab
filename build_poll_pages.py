@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 from poll_ballot_labels import RN_CONDITIONAL_OPTION
 from poll_studies import compatibility_pages, load_binding
+from public_poll_citations import browser_asset, public_source
 from poll_scope import RETROSPECTIVE
 from poll_source_tables import (load_source_tables, published_source_pages,
                                 render_source_card, source_table_for_wave)
@@ -243,12 +244,12 @@ def wave_sources(wave: dict[str, Any]) -> list[str]:
     values: list[str] = []
 
     for value in wave.get("source_urls", []):
-        safe = _safe_source_url(value)
+        safe = _safe_source_url(public_source(value, wave.get("wave_id")))
         if safe and safe not in values:
             values.append(safe)
 
     for scenario in wave.get("scenarios", []):
-        safe = _safe_source_url(scenario.get("source_url"))
+        safe = _safe_source_url(public_source(scenario.get("source_url"), scenario.get("event_id")))
         if safe and safe not in values:
             values.append(safe)
 
@@ -524,7 +525,7 @@ def render_scenario(
             "</tr>"
         )
 
-    source = _safe_source_url(scenario.get("source_url"))
+    source = _safe_source_url(public_source(scenario.get("source_url"), scenario.get("event_id")))
 
     source_markup = ""
     if source:
@@ -1638,7 +1639,7 @@ def expected_artifacts(
     wave_count = len(waves)
     source_record = load_source_tables()
 
-    artifacts: dict[Path, bytes] = {}
+    artifacts: dict[Path, bytes] = {Path("assets/public-poll-citations.js"): browser_asset()}
 
     for index, wave in enumerate(waves):
         source_table = source_table_for_wave(wave, source_record)

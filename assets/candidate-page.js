@@ -324,6 +324,10 @@
       hideTimer = window.setTimeout(() => hideTooltip(trigger), 90);
     };
 
+    const citationScript = document.querySelector('script[src="/assets/public-poll-citations.js"]');
+    const citationFor = citationScript
+      ? (url, key) => globalThis.fr27PublicPollSource?.(url, key)
+      : url => url;
     points.forEach((point, index) => {
       const x = xForTime(fieldworkTimes[index]);
       const minimumY = frame.y(point.range_min);
@@ -332,7 +336,7 @@
         ? null
         : Number(point.selected_score);
       const primarySource = Array.isArray(point.source_urls) && point.source_urls.length
-        ? point.source_urls[0]
+        ? citationFor(point.source_urls[0], point.package_key)
         : null;
       const trigger = svgElement(primarySource ? "a" : "g", {
         class: `candidate-poll-observation${primarySource ? " has-source" : ""}`,

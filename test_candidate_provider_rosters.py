@@ -80,6 +80,30 @@ def install_historical_publication(root, bundle):
         (root / name).write_text(content, encoding="utf-8", newline="\n")
 
 
+def install_historical_citation_attestation(checkout):
+    from public_poll_citations import REVIEW_SHA256
+
+    # The authenticated October publication predates the first citation review.
+    # Give only this temporary checkout an explicit, pinned empty review set.
+    attestation = b"[]"
+    (checkout / "reviewed_public_poll_citations.json").write_bytes(attestation + b"\n")
+    module = checkout / "public_poll_citations.py"
+    source = module.read_bytes()
+    production_pin = f'REVIEW_SHA256 = "{REVIEW_SHA256}"'.encode()
+    if source.count(production_pin) != 1:
+        raise ValueError("expected one production citation pin in the copied module")
+    historical_pin = hashlib.sha256(attestation).hexdigest()
+    module.write_bytes(source.replace(production_pin, f'REVIEW_SHA256 = "{historical_pin}"'.encode()))
+
+    # Generate the historical asset with the same pin verification as production.
+    subprocess.run(
+        [sys.executable, "-B", "-c",
+         "from pathlib import Path; from public_poll_citations import browser_asset; "
+         "Path('assets/public-poll-citations.js').write_bytes(browser_asset())"],
+        cwd=checkout, check=True,
+    )
+
+
 def copy_current_python(root):
     # Run current validators/builders beside historical data, including the
     # module-relative polling scope and study-binding dependencies.
@@ -548,12 +572,14 @@ class ProviderRosterTests(unittest.TestCase):
             source, target = ROOT / name, checkout / name
             # Current code/templates are exercised, but root publication data
             # must come exclusively from the authenticated retained baseline.
-            if source.is_file() and not (source.parent == ROOT and source.suffix == ".json"):
+            if (source.is_file() and name != "assets/public-poll-citations.js"
+                    and not (source.parent == ROOT and source.suffix == ".json")):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
         shutil.copyfile(ROOT / "reconcile_candidate_provider_rosters.py",
                         checkout / "reconcile_candidate_provider_rosters.py")
         install_historical_publication(checkout, self.bundle)
+        install_historical_citation_attestation(checkout)
         if fail:
             history = json.loads(self.bundle["candidate_polymarket_history.json"])
             history["candidates"].pop()
