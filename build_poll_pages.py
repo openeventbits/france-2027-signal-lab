@@ -13,7 +13,7 @@ from poll_studies import compatibility_pages, load_binding
 from public_poll_citations import browser_asset, public_source
 from poll_scope import RETROSPECTIVE
 from poll_source_tables import (load_source_tables, published_source_pages,
-                                render_source_card, source_table_for_wave)
+                                public_source_pdf, render_source_card, source_table_for_wave)
 from urllib.parse import urlparse
 
 from fr27_section_launcher import ASSETS as SECTION_LAUNCHER_ASSETS, prepare_section_header
@@ -1386,7 +1386,7 @@ def render_published_source_page(notice, *, language, template_root=ROOT):
                   ("NUMERICAL_OBSERVATION_ABSENT", "First-round numerical observation absent")]
     attribution = ("Institut : OpinionWay · Commanditaire : CNEWS · Publication :" if fr
                    else "Pollster: OpinionWay · Commissioner: CNEWS · Published:") + " " + date_label
-    runoff_link = (f'<p><a href="{_escape(table["source"]["pdf_url"])}#page=13" target="_blank" rel="noopener noreferrer">'
+    runoff_link = (f'<p><a href="{_escape(public_source_pdf(table))}#page=13" target="_blank" rel="noopener noreferrer">'
                    + ("Second tour dans le document original (p. 13–15)" if fr else "Second round in the original document (pp. 13–15)") + ' ↗</a></p>')
     if notice == "10264":
         attribution = ("Institut : OpinionWay · Commanditaire : Sébastien Bonnal · Terrain :" if fr
@@ -1420,7 +1420,7 @@ def render_published_source_page(notice, *, language, template_root=ROOT):
         numeric_path = numeric_wave[f"page_path_{language}"]
         runoff_link = (f'<p><a href="{_escape(numeric_path)}">'
                        + ("H1 et H2 : configurations numériques déjà disponibles" if fr else "H1 and H2: existing numerical configurations") + ' →</a></p>'
-                       + f'<p><a href="{_escape(table["source"]["pdf_url"])}#page=15" target="_blank" rel="noopener noreferrer">'
+                       + f'<p><a href="{_escape(public_source_pdf(table))}#page=15" target="_blank" rel="noopener noreferrer">'
                        + ("Les deux seconds tours dans le PDF original (p. 15–16)" if fr else "Both runoffs in the original PDF (pp. 15–16)") + ' ↗</a></p>')
         paragraphs = ([
             "Troisième configuration du premier tour (H3) : Raphaël Glucksmann candidat socialiste. Les 13 lignes de la colonne « Publié », page 14, sont reproduites dans l’ordre du document. Nathalie Arthaud et Karim Bouamrane sont chacun publiés à <1% : deux bornes supérieures strictes, sans score exact déduit. Aucun résultat n’est remplacé ni normalisé.",

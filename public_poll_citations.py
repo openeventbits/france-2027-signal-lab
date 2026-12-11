@@ -2,12 +2,13 @@
 import argparse
 import hashlib
 import json
+import re
 from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REVIEW_PATH = ROOT / "reviewed_public_poll_citations.json"
-REVIEW_SHA256 = "60157d526e0d75b6a30dc373355804b2a341b947254fff7044897db64095ab87"
+REVIEW_SHA256 = "25c1d20e9be6cd8bd836594cf17f247b4ec92c06cd3e1a4198913229094f373b"
 
 
 def load_reviews(path=REVIEW_PATH):
@@ -15,6 +16,20 @@ def load_reviews(path=REVIEW_PATH):
     canonical = json.dumps(reviews, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
     if hashlib.sha256(canonical.encode()).hexdigest() != REVIEW_SHA256:
         raise ValueError("Public citation attestation changed; re-review required")
+    ids = [review["notice_id"] for review in reviews]
+    if len(ids) != len(set(ids)):
+        raise ValueError("Duplicate public citation review")
+    for review in reviews:
+        required_digests = {"document_sha256", "historical_response_sha256"}
+        if "packages" in review:
+            required_digests.add("historical_document_sha256")
+        if not required_digests <= review.keys() or any(
+            not isinstance(value, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", value)
+            for key, value in review.items() if key.endswith("_sha256")
+        ):
+            raise ValueError(f"{review['notice_id']}: invalid SHA-256 evidence")
+        if "packages" in review and review["historical_document_sha256"] != review["document_sha256"]:
+            raise ValueError(f"{review['notice_id']}: replacement is not the historical document")
     return reviews
 
 
@@ -23,10 +38,12 @@ def verify_notice(review, notices):
     if len(matches) != 1:
         raise ValueError(f"{review['notice_id']}: missing or ambiguous registry association")
     row = matches[0]
+    metadata = (review["registry_survey_metadata"] if "packages" in review
+                else {k: review[k] for k in ("fieldwork_start", "fieldwork_end")})
     if (row.get("resolved_url") != review["official_url"]
             or row.get("content_sha256") != review["document_sha256"]
             or row.get("institute") != review["institute"]
-            or row.get("survey_metadata") != {k: review[k] for k in ("fieldwork_start", "fieldwork_end")}):
+            or row.get("survey_metadata") != metadata):
         raise ValueError(f"{review['notice_id']}: Commission evidence differs from the attestation")
 
 
@@ -47,19 +64,39 @@ def reviewed_citations():
     first = json.loads((ROOT / "polls.json").read_bytes())
     second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
     records = []
-    # A chart point identifies its package, while numerical rows identify individual events.
     fields = ("pollster", "fieldwork_start", "fieldwork_end", "sample_size")
+    events = first + second
     for review in load_reviews():
         verify_notice(review, notices)
-        package = [review["institute"], review["fieldwork_start"], review["fieldwork_end"], review["sample_size"]]
-        members = [e for e in first + second if [e.get(key) for key in fields] == package]
-        if (sorted(e["event_id"] for e in members) != review["event_ids"]
-                or any(e["source_url"] != review["historical_url"] for e in members)):
-            raise ValueError(f"{review['notice_id']}: reviewed poll membership changed")
-        package_key = json.dumps(package, ensure_ascii=False, separators=(",", ":"))
-        identities = (*review["event_ids"], package_key, review["wave_id"])
-        records.append((review["historical_url"], review["official_url"], identities))
-        records.append((review["ledger_source_url"], review["official_url"], (review["ledger_id"],)))
+        legacy = review["historical_url"]
+        if "packages" in review:
+            packages = review["packages"]
+            wave_ids = review["wave_ids"]
+        else:
+            # Preserve the original 10405 attestation and its closed single package.
+            packages = [{
+                "key": [review["institute"], review["fieldwork_start"],
+                        review["fieldwork_end"], review["sample_size"]],
+                "event_ids": review["event_ids"],
+            }]
+            wave_ids = [review["wave_id"]]
+
+        linked_events = []
+        package_keys = []
+        for package in packages:
+            members = [event for event in events if [event.get(field) for field in fields] == package["key"]]
+            if sorted(event["event_id"] for event in members) != package["event_ids"]:
+                raise ValueError(f"{review['notice_id']}: reviewed poll membership changed")
+            linked_events.extend(event["event_id"] for event in members if event["source_url"] == legacy)
+            package_keys.append(json.dumps(package["key"], ensure_ascii=False, separators=(",", ":")))
+        # Verify all and only the reviewed events still carry the exact retained citation.
+        if (sorted(linked_events) != review["event_ids"]
+                or sorted(e["event_id"] for e in events if e["source_url"] == legacy) != review["event_ids"]):
+            raise ValueError(f"{review['notice_id']}: reviewed poll source association changed")
+        identities = (*review["event_ids"], *package_keys, *wave_ids, *review.get("source_table_ids", []))
+        records.append((legacy, review["official_url"], identities))
+        if "ledger_id" in review:
+            records.append((review["ledger_source_url"], review["official_url"], (review["ledger_id"],)))
     return tuple(records)
 
 

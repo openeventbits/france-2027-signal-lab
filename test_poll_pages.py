@@ -1227,7 +1227,7 @@ class ExceptionalSourceTableTests(unittest.TestCase):
                     self.assertEqual(card.get("id"), "source-table-" + notice)
                     self.assertIsNotNone(card.find("summary"))
                     self.assertTrue(card.xpath('.//th[@scope="row"]'))
-                    self.assertIn(table["source"]["pdf_url"] + "#page=" + str(table["source"]["pdf_page"]),
+                    self.assertIn(self.source.public_source_pdf(table) + "#page=" + str(table["source"]["pdf_page"]),
                                   card.xpath('.//a/@href'))
                     self.assertIn("SOURCE UNIQUEMENT" if language == "fr" else "SOURCE ONLY", card.text_content())
         self.assertEqual(self.record["tables"]["10327"]["table"]["rows"][0]["result"]["kind"], "source_dash")
@@ -1413,7 +1413,10 @@ class CnewsSourcePublicationTests(unittest.TestCase):
                 self.assertEqual(len(rows), len(table['rows']))
                 self.assertEqual(set(tree.xpath('//@data-coverage-state')), {'SOURCE_DOCUMENT_VERIFIED', 'DOCUMENTARY_COVERAGE_PUBLISHED', 'NUMERICAL_OBSERVATION_ABSENT'})
                 self.assertFalse(tree.xpath('//details[starts-with(@id,"scenario-")] | //script[@type="application/ld+json"]'))
-                self.assertIn(table['source']['pdf_url'] + '#page=' + str(table['source']['pdf_page']), tree.xpath('//a/@href'))
+                document_url = table["source"]["pdf_url"]
+                if n in {"10260", "10333"}:
+                    document_url = document_url.replace("/notices/files/", "/files/", 1)
+                self.assertIn(f'{document_url}#page={table["source"]["pdf_page"]}', tree.xpath("//a/@href"))
                 self.assertEqual(rendered, pages.render_published_source_page(n, language=language))
                 self.assertIn('candidate-app-hud', rendered.decode())
                 self.assertIn('candidate-masthead', rendered.decode())
@@ -1481,40 +1484,72 @@ class ReviewedPublicCitationTests(unittest.TestCase):
     def setUpClass(cls):
         import public_poll_citations as citations
         cls.citations = citations
-        cls.review, = citations.load_reviews()
-        cls.old = cls.review["historical_url"]
-        cls.new = cls.review["official_url"]
+        cls.reviews = citations.load_reviews()
+        cls.pilot = next(review for review in cls.reviews if review["notice_id"] == "commission:10405")
+        cls.event_sources = {
+            (review["historical_url"], event_id): review["official_url"]
+            for review in cls.reviews for event_id in review["event_ids"]
+        }
+        cls.wave_sources = {
+            (review["historical_url"], wave_id): review["official_url"]
+            for review in cls.reviews for wave_id in review.get("wave_ids", [review.get("wave_id")])
+        }
 
     def test_reviewed_evidence_sha256_fields_are_well_formed(self):
-        required_fields = {"document_sha256", "historical_response_sha256"}
-        for review in self.citations.load_reviews():
+        for review in self.reviews:
+            required_fields = {"document_sha256", "historical_response_sha256"}
+            if review is not self.pilot:
+                required_fields.add("historical_document_sha256")
+                self.assertEqual(review["historical_document_sha256"], review["document_sha256"])
             self.assertLessEqual(required_fields, review.keys())
             for field, value in review.items():
                 if field.endswith("_sha256"):
                     with self.subTest(notice=review["notice_id"], field=field):
                         self.assertIsNotNone(re.fullmatch(r"[0-9A-Fa-f]{64}", value))
 
+        # Structural checks must still run if an invalid review is accidentally repinned.
+        from hashlib import sha256
+        from unittest.mock import patch
+        for invalid in ("0" * 63, "0" * 65, "g" * 64, None):
+            review = [{**self.pilot, "document_sha256": invalid}]
+            canonical = json.dumps(review, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+            with tempfile.TemporaryDirectory() as temp:
+                path = Path(temp) / "review.json"
+                path.write_text(canonical, encoding="utf-8")
+                with patch.object(self.citations, "REVIEW_SHA256", sha256(canonical.encode()).hexdigest()):
+                    with self.assertRaisesRegex(ValueError, "invalid SHA-256"):
+                        self.citations.load_reviews(path)
+
     def test_notice_evidence_and_bytes_fail_closed(self):
         c = self.citations
         rows = json.loads((ROOT / "commission_notice_registry.json").read_bytes())["notices"]
-        row = next(r for r in rows if r["notice_id"] == self.review["notice_id"])
-        c.verify_notice(self.review, [row])
-        for invalid in ([], [row, row], [{**row, "notice_id": "commission:10035"}],
-                        [{**row, "resolved_url": self.old}], [{**row, "content_sha256": None}],
-                        [{**row, "content_sha256": self.review["historical_response_sha256"]}]):
-            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
-                c.verify_notice(self.review, invalid)
+        for review in self.reviews:
+            nid = review["notice_id"]
+            row = next(r for r in rows if r["notice_id"] == nid)
+            c.verify_notice(review, [row])
+            for invalid in ([], [row, row], [{**row, "notice_id": "commission:10035"}],
+                            [{**row, "resolved_url": review["historical_url"]}],
+                            [{**row, "content_sha256": None}], [{**row, "content_sha256": "0" * 64}]):
+                with self.subTest(notice=nid, invalid=invalid), self.assertRaises(ValueError):
+                    c.verify_notice(review, invalid)
+        pilot_row = next(r for r in rows if r["notice_id"] == self.pilot["notice_id"])
+        with self.assertRaises(ValueError):
+            c.verify_notice(self.pilot, [{**pilot_row, "content_sha256": self.pilot["historical_response_sha256"]}])
         other_pdf = (ROOT / "test_fixtures/fr27_polling/commission_10166_original.pdf").read_bytes()
         for invalid_bytes in (None, b"", other_pdf):
             with self.assertRaisesRegex(ValueError, "PDF bytes"):
-                c.authenticate_pdf(self.review["notice_id"], invalid_bytes)
+                c.authenticate_pdf(self.pilot["notice_id"], invalid_bytes)
         with self.assertRaisesRegex(ValueError, "no public citation review"):
-            c.authenticate_pdf("commission:10166", other_pdf)
+            c.authenticate_pdf("commission:10035", other_pdf)
+        retained = next(review for review in self.reviews if review["notice_id"] == "commission:10166")
+        self.assertEqual(c.authenticate_pdf(retained["notice_id"], other_pdf), retained["official_url"])
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "review.json"
             with self.assertRaises(FileNotFoundError):
                 c.load_reviews(path)
-            for changed in ([], [{**self.review, "official_url": self.old}]):
+            overwritten = [{**r, "official_url": r["historical_url"]} if r is self.pilot else r
+                           for r in self.reviews]
+            for changed in ([], overwritten):
                 path.write_text(json.dumps(changed), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "attestation changed"):
                     c.load_reviews(path)
@@ -1525,38 +1560,45 @@ class ReviewedPublicCitationTests(unittest.TestCase):
         second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
         events = first + second
         original = json.dumps(events, ensure_ascii=True)
-        changed = []
+        changed = {}
         for event in events:
             url = event["source_url"]
-            resolved = c.public_source(url, event["event_id"])
+            key = url, event["event_id"]
+            resolved = c.public_source(*key)
             if resolved != url:
-                self.assertEqual((url, resolved), (self.old, self.new))
-                changed.append(event["event_id"])
-        self.assertEqual(sorted(changed), self.review["event_ids"])
+                changed[key] = resolved
+        self.assertEqual(changed, self.event_sources)
         self.assertEqual(json.dumps(events, ensure_ascii=True), original)
-        self.assertEqual(c.public_source(self.old, "commission:10035"), self.old)
-        self.assertEqual(c.public_source(self.old, self.review["ledger_id"]), self.old)
-        self.assertEqual(c.public_source(self.new + "?other", changed[0]), self.new + "?other")
+        for review in self.reviews:
+            old, new = review["historical_url"], review["official_url"]
+            self.assertEqual(c.public_source(old, "commission:10035"), old)
+            self.assertEqual(c.public_source(new + "?other", review["event_ids"][0]), new + "?other")
+        self.assertEqual(c.public_source(self.pilot["historical_url"], self.pilot["ledger_id"]),
+                         self.pilot["historical_url"])
 
     def test_bilingual_citations_scenarios_and_machine_metadata(self):
         from lxml import html
         explorer = json.loads((ROOT / "poll_explorer.json").read_bytes())
         for wave in explorer["waves"]:
-            target = wave["wave_id"] == self.review["wave_id"]
+            preexisting = [url for url in wave["source_urls"] if pages._safe_source_url(url)]
+            expected = [self.wave_sources.get((url, wave["wave_id"]), url) for url in preexisting]
+            scenario_sources = {}
+            for index, scenario in enumerate(wave["scenarios"], 1):
+                url = pages._safe_source_url(scenario.get("source_url"))
+                if url:
+                    source = self.event_sources.get((url, scenario["event_id"]), url)
+                    expected.append(source)
+                    scenario_sources[index] = source
             for language in ("fr", "en"):
                 path = ROOT / pages.page_file_from_url(wave[f"page_path_{language}"])
                 tree = html.fromstring(path.read_bytes())
                 metadata = json.loads(tree.xpath('//script[@type="application/ld+json"]/text()')[0])
-                links = tree.xpath("//a/@href")
-                if target:
-                    self.assertEqual(metadata["isBasedOn"], [self.new])
-                    self.assertEqual(links.count(self.new), 1 + len(wave["scenarios"]))
-                    self.assertNotIn(self.old, path.read_text(encoding="utf-8"))
-                    for scenario in tree.xpath("//details[contains(@class,'scenario')]"):
-                        self.assertIn(self.new, scenario.xpath(".//a/@href"))
-                else:
-                    self.assertNotIn(self.new, links)
-                    self.assertNotIn(self.new, metadata["isBasedOn"])
+                self.assertEqual(metadata["isBasedOn"], list(dict.fromkeys(expected)), path)
+                for index, source in scenario_sources.items():
+                    self.assertIn(source, tree.xpath(f'//details[@id="scenario-{index}"]//a/@href'), path)
+                for url in preexisting:
+                    if (url, wave["wave_id"]) in self.wave_sources:
+                        self.assertNotIn(url, tree.xpath("//a/@href"), path)
 
     def test_browser_binding_parity_and_determinism(self):
         import subprocess
@@ -1564,7 +1606,9 @@ class ReviewedPublicCitationTests(unittest.TestCase):
         asset = ROOT / "assets/public-poll-citations.js"
         self.assertEqual(asset.read_bytes().replace(b"\r\n", b"\n"), c.browser_asset())
         cases = [(url, key, public) for url, public, keys in c.reviewed_citations() for key in keys]
-        cases.extend([(self.old, "unreviewed", self.old), (self.old, self.review["ledger_id"], self.old)])
+        cases.extend((r["historical_url"], "unreviewed", r["historical_url"]) for r in self.reviews)
+        old = self.pilot["historical_url"]
+        cases.append((old, self.pilot["ledger_id"], old))
         script = """
 require('./assets/public-poll-citations.js');
 const cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));

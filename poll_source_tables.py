@@ -9,6 +9,8 @@ from html import escape
 import json
 from pathlib import Path
 
+from public_poll_citations import public_source
+
 RECORD_PATH = Path(__file__).with_name("poll_source_tables.json")
 # Explicit 10260 H3 publication extension; all five individual table pins and
 # the prior collection are preserved. No runtime repinning or fetching.
@@ -75,6 +77,10 @@ def source_table_for_wave(wave, record):
     return None
 
 
+def public_source_pdf(table):
+    return public_source(table["source"]["pdf_url"], table["source_table_id"])
+
+
 def render_source_card(table, language, *, standalone=False):
     fr = language == "fr"
     notice = table["notice"]["notice_id"].split(":")[1]
@@ -124,7 +130,7 @@ def render_source_card(table, language, *, standalone=False):
         f'<tbody>{"".join(rows)}</tbody></table></div>'
         f'<p class="poll-source-context">{note}</p><div class="poll-detail-scenario-foot">'
         f'<span>{escape("Valeurs littérales ; tiret ≠ zéro, <1% ≠ score exact." if fr else "Literal values; a dash is not zero, <1% is not an exact score.")}</span>'
-        f'<a href="{escape(table["source"]["pdf_url"], quote=True)}#page={table["source"]["pdf_page"]}" '
+        f'<a href="{escape(public_source_pdf(table), quote=True)}#page={table["source"]["pdf_page"]}" '
         f'target="_blank" rel="noopener noreferrer">{"PDF ORIGINAL" if fr else "ORIGINAL PDF"} ↗</a>'
         '</div></div></details>'
     )
