@@ -16,6 +16,7 @@ from pypdf import PdfReader
 import commission_notice_coverage as coverage
 import commission_notice_discovery as discovery
 import test_commission_reconciliation_review as reconciliation
+from reviewed_notice_10393 import REVIEW as NOTICE_10393_REVIEW, reconcile_notice_coverage
 from test_commission_notice_coverage import _authenticate_historical_polling_corpus
 from test_commission_notice_discovery import index_html
 
@@ -26,14 +27,30 @@ CURRENT_PENDING_NOTICE_METHODS = {
     "commission:10362": "no_exact_published_wave",
     "commission:10371": "no_exact_published_wave",
     "commission:10382": "missing_structured_metadata",
-    "commission:10393": "no_exact_published_wave",
+    "commission:10404": "no_exact_published_wave",
+    "commission:10166a": "no_exact_published_wave",
 }
 CURRENT_PENDING_DOCUMENT_SHA256 = {
     "commission:10382": "b6f93bfa317307bb063f37b0baffe153d6fa4c48d0383c433a6cf6fe8b5de3a3",
-    "commission:10393": "1c2100e959efa837f898e4b2963c14494a34b3bacef4fa7ec115c33d246e2619",
+    # December 10 audit documentary checks found unresolved official configurations.
+    "commission:10404": "d19d43de0e1d714f591d539bdd091e030c86fbfbb69eef475d306efbad523acc",
+    "commission:10166a": "ad667d095614d16b6117574f54513d21f06c1b732aebf5c9d20bec9328f71e65",
 }
 TURNOUT_NOTICE_ID = "commission:10381"
+HARRIS_NOTICE_ID = "commission:10393"
+HARRIS_PDF_SHA256 = "1c2100e959efa837f898e4b2963c14494a34b3bacef4fa7ec115c33d246e2619"
 SUD_RADIO_NOTICE_ID = "commission:10392"
+# The turnout review and December 10 audit authenticated the same Sud Radio PDF.
+# Its four archived events keep the source URL from before the registry relocation.
+SUD_RADIO_EVENT_SOURCE = (
+    "https://www.commission-des-sondages.fr/notices/files/notices/2026/novembre/"
+    "10392-pres-iv-ifop-sud-radio-20-novembre.pdf"
+)
+SUD_RADIO_DOCUMENT_URL = (
+    "https://www.commission-des-sondages.fr/files/notices/2026/novembre/"
+    "10392-pres-iv-ifop-sud-radio-20-novembre.pdf"
+)
+SUD_RADIO_PDF_SHA256 = "176be3ccfd68b40df531e1812b28b9c5084dcb43c58ae36c687b84b930499c09"
 SUD_RADIO_EVENT_IDS = {
     "4b5284f46605201037bb1050cb726b3343975317018cbe03ced78a1a37fafdf3",
     "65a51508949d45be7c35d7aaa2ea0f87238f51d7c6c7cc9d95e3c18c323ab6ba",
@@ -206,18 +223,43 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
     def test_changed_current_10339_is_rejected_independently_of_10343(self):
         current = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
         changed = next(n for n in current["notices"] if n["notice_id"] == "commission:10339")
-        self.assertNotEqual(coverage._canonical_sha256(changed), reconciliation._REVIEWED_REGISTRY_ADDITIONS[changed["notice_id"]])
-        self.registry["notices"] = [copy.deepcopy(changed) if n["notice_id"] == changed["notice_id"] else n
-                                    for n in self.registry["notices"]]
-        with self.assertRaisesRegex(ValueError, "Reviewed Commission registry addition changed: commission:10339"):
-            reconciliation._authenticate_registry_baseline(self.registry)
+        original = next(n for n in self.registry["notices"] if n["notice_id"] == changed["notice_id"])
+        self.assertNotEqual(changed["content_sha256"], original["content_sha256"])
+        for label, successor in (
+            ("PDF digest alone", {**original, "content_sha256": changed["content_sha256"]}),
+            ("complete current successor", changed),
+        ):
+            isolated = dict(self.registry, notices=[
+                copy.deepcopy(successor) if n["notice_id"] == changed["notice_id"] else n
+                for n in self.registry["notices"]
+            ])
+            with self.subTest(label=label), self.assertRaisesRegex(
+                ValueError, "Reviewed Commission registry addition changed: commission:10339"
+            ):
+                reconciliation._authenticate_registry_baseline(isolated)
 
-    def test_current_production_registry_still_fails_its_10339_evidence_gate(self):
-        current = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
-        before = copy.deepcopy(current)
-        with self.assertRaisesRegex(ValueError, "Reviewed Commission registry addition changed: commission:10339"):
-            reconciliation._authenticate_registry_baseline(current)
-        self.assertEqual(current, before)
+    def test_current_10306_is_a_url_only_successor_and_fails_the_historical_gate(self):
+        notice_id = "commission:10306"
+        current, _ = self.current_publication_inputs()
+        old = next(n for n in self.registry["notices"] if n["notice_id"] == notice_id)
+        successor = next(n for n in current["notices"] if n["notice_id"] == notice_id)
+        # Commission listing 2360 resolves to the relocated PDF with the original
+        # pinned digest. No content, classification or coverage delta is authorized.
+        self.assertEqual(successor, {
+            **old,
+            "listed_url": "https://www.commission-des-sondages.fr/medias/fichiers/open/2360",
+            "resolved_url": (
+                "https://www.commission-des-sondages.fr/files/notices/2026/octobre/"
+                "10306-pres-evolutions-carrieres-ifop-13-octobre.pdf"
+            ),
+        })
+        isolated = dict(self.registry, notices=[
+            successor if n["notice_id"] == notice_id else n for n in self.registry["notices"]
+        ])
+        before = copy.deepcopy(isolated)
+        with self.assertRaisesRegex(ValueError, "Reviewed Commission registry addition changed: commission:10306"):
+            reconciliation._authenticate_registry_baseline(isolated)
+        self.assertEqual(isolated, before)
 
     def test_altered_review_sections_or_self_reported_hash_cannot_repin_evidence(self):
         changes = {
@@ -310,7 +352,15 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
     def assert_current_publication_coverage(self, current, lane):
         discovery.validate_registry(current)
         records = [n for n in current["notices"] if n["notice_id"] == NOTICE_ID]
-        self.assertEqual(records, [self.record])
+        # Commission listing 2362 still serves the original seven-page Elabe PDF.
+        self.assertEqual(records, [{
+            **self.record,
+            "listed_url": "https://www.commission-des-sondages.fr/medias/fichiers/open/2362",
+            "resolved_url": (
+                "https://www.commission-des-sondages.fr/files/notices/2026/octobre/"
+                "10342-pres-revendications-mobilisations-sociales-elabe-28-octobre.pdf"
+            ),
+        }])
         self.assertNotIn(NOTICE_ID, [n["notice_id"] for n in discovery.registry_event_notices(current)])
         turnout = next((n for n in current["notices"] if n["notice_id"] == TURNOUT_NOTICE_ID), None)
         self.assertIsNotNone(turnout)
@@ -329,12 +379,46 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             self.assertEqual(pending["coverage"], coverage.unresolved_coverage(method))
             if notice_id in CURRENT_PENDING_DOCUMENT_SHA256:
                 self.assertEqual(pending["content_sha256"], CURRENT_PENDING_DOCUMENT_SHA256[notice_id])
+        self.assert_current_10393_coverage(current)
         self.assertEqual(set(current_summary["unresolved_notice_ids"]),
                          {*CURRENT_PENDING_NOTICE_METHODS, *self.summary["unresolved_notice_ids"]})
         self.assertTrue(lane["valid"])
         self.assertEqual(lane["warnings"], coverage.coverage_warnings(current))
         # New reconciled notices may change current counts, never archival pins.
         self.assertEqual(lane["commission_notice_coverage"], current_summary)
+
+    def assert_current_10393_coverage(self, current):
+        review = json.loads(NOTICE_10393_REVIEW.read_bytes())
+        notice = next((n for n in current["notices"] if n["notice_id"] == HARRIS_NOTICE_ID), None)
+        self.assertIsNotNone(notice)
+        self.assertEqual(notice["listed_url"], "https://www.commission-des-sondages.fr/medias/fichiers/open/2417")
+        self.assertEqual(notice["resolved_url"], review["document_url"])
+        self.assertEqual(notice["content_sha256"], HARRIS_PDF_SHA256)
+        self.assertEqual(notice["classification"], "unsupported")
+        self.assertNotIn("parser", notice)
+        self.assertEqual(notice["coverage"], {
+            "state": "reconciled",
+            "method": "reviewed_10393_exact_ballot_bases",
+            "matched_event_ids": sorted(record["event_id"] for record in review["configurations"]),
+        })
+
+    def test_current_10393_replays_the_authenticated_successor_coverage(self):
+        current, _ = self.current_publication_inputs()
+        self.assert_current_10393_coverage(current)
+        review = json.loads(NOTICE_10393_REVIEW.read_bytes())
+        pdf = ROOT / "test_fixtures/fr27_polling/commission_10393_original.pdf"
+        self.assertEqual(hashlib.sha256(pdf.read_bytes()).hexdigest(), HARRIS_PDF_SHA256)
+        self.assertEqual(review["document_sha256"], HARRIS_PDF_SHA256)
+        first = json.loads((ROOT / "polls.json").read_bytes())
+        second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
+        events = first + second
+        before = copy.deepcopy(events)
+        self.assertFalse(any(event.get("official_notice_id") == HARRIS_NOTICE_ID for event in events))
+        notice = copy.deepcopy(next(n for n in current["notices"] if n["notice_id"] == HARRIS_NOTICE_ID))
+        expected_coverage = notice.pop("coverage")
+        self.assertEqual(reconcile_notice_coverage({"notices": [notice]}, events)["unresolved_notice_ids"], [])
+        self.assertEqual(notice["coverage"], expected_coverage)
+        self.assertEqual(events, before)
 
     def current_publication_inputs(self):
         current = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
@@ -411,8 +495,10 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         turnout = copy.deepcopy(next(n for n in current["notices"] if n["notice_id"] == TURNOUT_NOTICE_ID))
         sud_radio = copy.deepcopy(next(n for n in current["notices"] if n["notice_id"] == SUD_RADIO_NOTICE_ID))
         self.assertFalse(any(e.get("official_notice_id") == TURNOUT_NOTICE_ID for e in first + second))
-        source_url = sud_radio["resolved_url"].replace("http://", "https://", 1)
-        source_events = [event for event in first if event["source_url"] == source_url]
+        self.assertEqual(sud_radio["listed_url"], "https://www.commission-des-sondages.fr/medias/fichiers/open/2416")
+        self.assertEqual(sud_radio["resolved_url"], SUD_RADIO_DOCUMENT_URL)
+        self.assertEqual(sud_radio["content_sha256"], SUD_RADIO_PDF_SHA256)
+        source_events = [event for event in first if event["source_url"] == SUD_RADIO_EVENT_SOURCE]
         self.assertEqual({event["event_id"] for event in source_events}, SUD_RADIO_EVENT_IDS)
         expected_sud_radio_coverage = {
             "state": "reconciled",
@@ -483,6 +569,28 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
                 updated["commission_notice_coverage"] = coverage.coverage_summary(changed)
                 with self.subTest(notice_id=notice_id, mutation=mutation), self.assertRaises(AssertionError):
                     self.assert_current_publication_coverage(changed, updated)
+
+    def test_current_publication_rejects_unreviewed_successors_with_matching_manifest(self):
+        current, lane = self.current_publication_inputs()
+        mutations = (
+            (NOTICE_ID, "resolved_url", self.record["resolved_url"]),
+            (NOTICE_ID, "content_sha256", "0" * 64),
+            (HARRIS_NOTICE_ID, "coverage", coverage.unresolved_coverage("no_exact_published_wave")),
+            (HARRIS_NOTICE_ID, "coverage", {
+                "state": "reconciled",
+                "method": "reviewed_10393_exact_ballot_bases",
+                "matched_event_ids": ["f" * 64],
+            }),
+        )
+        for notice_id, field, value in mutations:
+            changed = copy.deepcopy(current)
+            record = next(n for n in changed["notices"] if n["notice_id"] == notice_id)
+            record[field] = value
+            discovery.validate_registry(changed)
+            updated = dict(lane, warnings=coverage.coverage_warnings(changed),
+                           commission_notice_coverage=coverage.coverage_summary(changed))
+            with self.subTest(notice=notice_id, field=field), self.assertRaises(AssertionError):
+                self.assert_current_publication_coverage(changed, updated)
 
     def test_current_publication_rejects_stale_or_invalid_manifest_coverage(self):
         current, lane = self.current_publication_inputs()
