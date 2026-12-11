@@ -975,7 +975,8 @@ class RunoffFrontendContractTests(unittest.TestCase):
             {event["event_id"] for event in history},
             expected_history_ids,
         )
-        review, = json.loads((ROOT / "reviewed_public_poll_citations.json").read_bytes())
+        reviews = json.loads((ROOT / "reviewed_public_poll_citations.json").read_bytes())
+        review = next(row for row in reviews if row["notice_id"] == "commission:10405")
         self.assertIn(f'href="{review["official_url"]}"', html)
         self.assertNotIn(f'href="{review["historical_url"]}"', html)
 

@@ -88,8 +88,10 @@ class Cnews10260PublicationTests(unittest.TestCase):
                 self.assertIn("9–10 septembre 2026" if lang=="fr" else "9–10 September 2026",raw)
                 self.assertIn("n’est pas confirmée indépendamment" if lang=="fr" else "not independently confirmed",raw)
                 self.assertIn("Non documentée" if lang=="fr" else "Not documented",raw)
-                self.assertIn(self.table["source"]["pdf_url"]+"#page=14",tree.xpath("//a/@href"))
-                self.assertIn(self.table["source"]["pdf_url"]+"#page=15",tree.xpath("//a/@href"))
+                self.assertIn("https://www.commission-des-sondages.fr/files/notices/2026/septembre/"
+                              "10260-pres-iv-opinionway-cnews-11-septembre.pdf#page=14",tree.xpath("//a/@href"))
+                self.assertIn("https://www.commission-des-sondages.fr/files/notices/2026/septembre/"
+                              "10260-pres-iv-opinionway-cnews-11-septembre.pdf#page=15",tree.xpath("//a/@href"))
                 self.assertIn(self.wave["page_path_"+lang],tree.xpath("//a/@href"))
                 self.assertIn("H3 : observation numérique absente" if lang=="fr" else "H3: numerical observation absent",raw)
 
