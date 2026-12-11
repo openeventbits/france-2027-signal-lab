@@ -1485,6 +1485,15 @@ class ReviewedPublicCitationTests(unittest.TestCase):
         cls.old = cls.review["historical_url"]
         cls.new = cls.review["official_url"]
 
+    def test_reviewed_evidence_sha256_fields_are_well_formed(self):
+        required_fields = {"document_sha256", "historical_response_sha256"}
+        for review in self.citations.load_reviews():
+            self.assertLessEqual(required_fields, review.keys())
+            for field, value in review.items():
+                if field.endswith("_sha256"):
+                    with self.subTest(notice=review["notice_id"], field=field):
+                        self.assertIsNotNone(re.fullmatch(r"[0-9A-Fa-f]{64}", value))
+
     def test_notice_evidence_and_bytes_fail_closed(self):
         c = self.citations
         rows = json.loads((ROOT / "commission_notice_registry.json").read_bytes())["notices"]

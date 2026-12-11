@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REVIEW_PATH = ROOT / "reviewed_public_poll_citations.json"
-REVIEW_SHA256 = "4578f17ce8f4601857fc40d12723a0931dacb4c0ab5000a894747aef68481485"
+REVIEW_SHA256 = "60157d526e0d75b6a30dc373355804b2a341b947254fff7044897db64095ab87"
 
 
 def load_reviews(path=REVIEW_PATH):
