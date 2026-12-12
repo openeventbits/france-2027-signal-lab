@@ -612,6 +612,70 @@ class FrozenFixtureTests(unittest.TestCase):
             "10292-pres-vote-blanc" in event["source_url"] for event in events
         ))
 
+    def test_relocated_10292_companion_leaves_the_parsed_rows_identical(self) -> None:
+        for attribution in ("", "<br><small><i>pour le Parti du vote blanc</i></small>"):
+            with self.subTest(attribution=attribution):
+                document, ordinary = self.autres_document()
+                companion = ordinary.getparent().getparent().getprevious().xpath(".//table")[0]
+                cell = companion.xpath("./tbody/tr")[-1][0]
+                link = cell[0]
+                link.set("href", link.get("href").replace("/notices/files/", "/files/", 1))
+                cell.extend(lxml_html.fragments_fromstring(attribution))
+                self.assertTrue(_reviewed_ineligible_first_round_table(companion))
+                self.assertNotIn(companion, _french_first_round_table_plan(document.xpath("//table")))
+                parsed = {**self.fr, "text": lxml_html.tostring(document, encoding="unicode")}
+                self.assertEqual(parse_french_frozen_fixture(parsed), self.fr_parsed)
+
+    def test_relocated_10292_companion_recognizes_only_the_observed_missing_portrait(self) -> None:
+        document, ordinary = self.autres_document()
+        companion = ordinary.getparent().getparent().getprevious().xpath(".//table")[0]
+        rows = companion.xpath("./tbody/tr")
+        link = rows[-1][0][0]
+        old = link.get("href")
+        relocated = old.replace("/notices/files/", "/files/", 1)
+        link.set("href", relocated)
+        portrait = lxml_html.fragment_fromstring(
+            '<span typeof="mw:Error mw:File"><a class="new" '
+            'href="//fr.wikipedia.org/wiki/Aide:Importer_un_fichier?'
+            'wpDestFile=Jean_Luc_en_mai_2026-_55261894422_(cropped).jpg">'
+            '<span class="mw-file-element mw-broken-media">'
+            'Fichier:Jean Luc en mai 2026- 55261894422 (cropped).jpg</span></a></span>'
+        )
+        rows[0][4].append(portrait)
+        self.assertTrue(_reviewed_ineligible_first_round_table(companion))
+        self.assertEqual(
+            parse_french_frozen_fixture({**self.fr, "text": lxml_html.tostring(document, encoding="unicode")}),
+            self.fr_parsed,
+        )
+        link.set("href", old)
+        self.assert_autres_multiplicity(document)
+        link.set("href", relocated)
+        portrait[0].set("href", "//fr.wikipedia.org/wiki/Aide:Importer_un_fichier?wpDestFile=other.jpg")
+        self.assert_autres_multiplicity(document)
+
+    def test_relocated_10292_companion_rejects_unreviewed_attribution_and_base(self) -> None:
+        for mutation in ("commissioner", "legacy_with_commissioner", "anchor", "base", "score", "third_table"):
+            with self.subTest(mutation=mutation):
+                document, ordinary = self.autres_document()
+                companion = ordinary.getparent().getparent().getprevious().xpath(".//table")[0]
+                row = companion.xpath("./tbody/tr")[-1]
+                cell = row[0]
+                link = cell[0]
+                if mutation != "legacy_with_commissioner":
+                    link.set("href", link.get("href").replace("/notices/files/", "/files/", 1))
+                commissioner = "un autre parti" if mutation == "commissioner" else "le Parti du vote blanc"
+                cell.extend(lxml_html.fragments_fromstring(f"<br><small><i>pour {commissioner}</i></small>"))
+                if mutation == "anchor":
+                    link.text = ""
+                    cell.text = "Ifop"
+                elif mutation == "base":
+                    row[2].text = "1 548 adultes"
+                elif mutation == "score":
+                    row[-1].text = "7"
+                elif mutation == "third_table":
+                    companion.addnext(copy.deepcopy(ordinary))
+                self.assert_autres_multiplicity(document)
+
     def test_reviewed_companion_preserves_ordinary_and_subsequent_locators(self) -> None:
         document, ordinary = self.autres_document(companion=False)
         wrapper = ordinary.getparent().getparent()
@@ -2199,6 +2263,104 @@ class FrozenFixtureTests(unittest.TestCase):
                 "source_url": NOTICE_10400_URL,
             }],
         )
+
+    def test_notice_10400_accepts_exact_relocation_and_mixed_links_without_rewriting(self):
+        from public_poll_citations import load_reviews
+
+        review = next(r for r in load_reviews() if r["notice_id"] == "commission:10400")
+        relocated = review["official_url"]
+        self.assertEqual(review["historical_url"], NOTICE_10400_URL)
+        self.assertEqual(review["document_sha256"],
+                         "0b74da87d845aa1320aacc32e455cf74b7a9e28b01b0c1401647ee29e370d943")
+        source = self.notice_10400_source()
+        baseline = _assert_production_source_structure(source)
+        for mixed in (False, True):
+            with self.subTest(mixed=mixed):
+                document = lxml_html.fromstring(source["text"])
+                anchors = document.xpath("//a[@href=$source]", source=NOTICE_10400_URL)
+                self.assertEqual(len(anchors), 5)
+                for index, anchor in enumerate(anchors):
+                    if not mixed or index % 2 == 0:
+                        anchor.set("href", relocated)
+                if not mixed:
+                    first_link = next(a for a in anchors if _section_heading(a) ==
+                                      "sondages concernant le premier tour")
+                    first_link.text = "OpinionWay"
+                    first_link.addnext(lxml_html.fragment_fromstring("<small> pour CNews</small>"))
+                parsed = {**source, "text": lxml_html.tostring(document, encoding="unicode")}
+                actual = _assert_production_source_structure(parsed)
+                expected = copy.deepcopy(baseline)
+                if not mixed:
+                    censored = next(row for row in expected["rejected"] if row["source_url"] == NOTICE_10400_URL)
+                    censored["pollster"] = "OpinionWay pour CNews"
+                for family in (SECOND_ROUND, "rejected"):
+                    for row in expected[family]:
+                        if row["source_url"] == NOTICE_10400_URL:
+                            corresponding = next(row2 for row2 in actual[family]
+                                                 if row2["source_locator"] == row["source_locator"])
+                            self.assertIn(corresponding["source_url"], (NOTICE_10400_URL, relocated))
+                            row["source_url"] = corresponding["source_url"]
+                links = [row["source_url"] for family in (SECOND_ROUND, "rejected") for row in actual[family]
+                         if row["source_url"] in (NOTICE_10400_URL, relocated)]
+                self.assertEqual(links.count(relocated), 3 if mixed else 5)
+                self.assertEqual(actual, expected)
+
+    def test_notice_10400_relocated_guards_remain_fail_closed(self):
+        from poll_migration import _review_opinionway_10400_wave
+        from public_poll_citations import load_reviews
+
+        review = next(r for r in load_reviews() if r["notice_id"] == "commission:10400")
+        source = self.notice_10400_source()
+        baseline = _assert_production_source_structure(source)
+        relocated = review["official_url"]
+        for mutation, error in (
+            ("duplicate across both URLs", "contradicts Commission notice 10400"),
+            ("unrelated URL", "lacks reviewed notice 10400 runoffs"),
+            ("altered scores", "contradicts Commission notice 10400"),
+            ("changed sample", "contradicts Commission notice 10400"),
+            ("changed dates", "contradicts Commission notice 10400"),
+            ("changed pollster", "contradicts Commission notice 10400"),
+            ("unreviewed commissioner", "lacks the reviewed censored"),
+            ("commissioner on legacy source", "lacks the reviewed censored"),
+            ("missing censored", "lacks the reviewed censored"),
+            ("duplicate censored", "lacks the reviewed censored"),
+            ("unrelated censored", "lacks the reviewed censored"),
+            ("numerical first round", "first-round score is censored"),
+        ):
+            with self.subTest(mutation=mutation):
+                runoff = [copy.deepcopy(row) for row in baseline[SECOND_ROUND]
+                          if row["source_url"] == NOTICE_10400_URL]
+                censored = [copy.deepcopy(row) for row in baseline["rejected"]
+                            if row["source_url"] == NOTICE_10400_URL]
+                for row in runoff + censored:
+                    row["source_url"] = relocated
+                first = []
+                if mutation == "duplicate across both URLs":
+                    runoff.append({**runoff[0], "source_url": NOTICE_10400_URL})
+                elif mutation == "unrelated URL":
+                    runoff[0]["source_url"] = relocated + "?unreviewed"
+                elif mutation == "altered scores":
+                    runoff[0]["candidates"][0]["score"] += 1
+                elif mutation == "changed sample":
+                    runoff[0]["sample_size"] += 1
+                elif mutation == "changed dates":
+                    runoff[0]["fieldwork_start"] = "2026-11-24"
+                elif mutation == "changed pollster":
+                    runoff[0]["pollster"] = "Ifop"
+                elif mutation == "unreviewed commissioner":
+                    censored[0]["pollster"] = "OpinionWay pour un autre média"
+                elif mutation == "commissioner on legacy source":
+                    censored[0].update(pollster="OpinionWay pour CNews", source_url=NOTICE_10400_URL)
+                elif mutation == "missing censored":
+                    censored.clear()
+                elif mutation == "duplicate censored":
+                    censored.append({**censored[0], "source_url": NOTICE_10400_URL})
+                elif mutation == "unrelated censored":
+                    censored[0]["source_url"] = "https://example.test/10400.pdf"
+                else:
+                    first = [censored[0].copy()]
+                with self.assertRaisesRegex(ValueError, error):
+                    _review_opinionway_10400_wave(source["revid"], first, runoff, censored)
 
     def test_notice_10400_replay_preserves_all_previous_objects_and_is_deterministic(self):
         source = self.notice_10400_source()

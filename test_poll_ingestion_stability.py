@@ -70,6 +70,67 @@ class PollIngestionStabilityTests(unittest.TestCase):
         self.assertEqual({e["event_id"]: e for e in second},
                          {e["event_id"]: e for e in self.second})
 
+    def test_unreviewed_attributions_and_changed_documents_cannot_become_new_events(self):
+        rows = copy.deepcopy(self.rows[REVISIONS[-1]])
+        template = rows["first_round"][0]
+        original = next(e for e in self.first if e["pollster"] == "Ifop"
+                        and e.get("sample_scope") == "reported")
+        rows["first_round"].extend([
+            {**original, "pollster": "Other Institute", "source_locator": "same-document"},
+            {**template, "pollster": "Ifop pour un commanditaire", "source_locator": "compound",
+             "fieldwork_start": "2026-12-15", "fieldwork_end": "2026-12-16",
+             "source_url": "https://example.test/unreviewed-presentation"},
+            {**template, "pollster": "Other Institute", "source_locator": "10318-relocated",
+             "source_url": "https://www.commission-des-sondages.fr/files/notices/2026/octobre/"
+                           "10318-pres-presitrack-v3-opinionway-15-octobre.pdf"},
+            {**template, "pollster": "Different Institute", "source_locator": "10339-relocated",
+             "source_url": "https://www.commission-des-sondages.fr/files/notices/2026/octobre/"
+                           "10339-pres-iv-cluster17-politico-26-octobre.pdf"},
+        ])
+        runoff = rows["second_round"][0]
+        rows["second_round"].append(
+            {**runoff, "pollster": "Ifop", "source_locator": "10423-pending",
+             "fieldwork_start": "2026-12-07", "fieldwork_end": "2026-12-09",
+             "source_url": "https://www.ifopgroup.com/article/"
+                           "les-intentions-de-vote-a-lelection-presidentielle-6/"}
+        )
+        first, second, report, _ = self.integrate(rows=rows)
+        self.assert_history(first, second)
+        held = {h["source_locator"]: h["reason"] for h in report["admission_holds"]}
+        self.assertEqual(held, {
+            "same-document": "exact source and facts under a different institute",
+            "compound": "institute and commissioners combined without a reviewed association",
+            "10318-relocated": "10318 changed document",
+            "10339-relocated": "10339 changed document",
+            "10423-pending": "10423 pending numerical review",
+        })
+        requirements = {
+            h["source_locator"]: h["required_evidence"] for h in report["admission_holds"]
+        }
+        self.assertIn("replacement PDF", requirements["10318-relocated"])
+        self.assertIn("respondent base", requirements["10423-pending"])
+        self.assertIn("documentary evidence", requirements["10423-pending"])
+        output = self.diagnostics(report)
+        self.assertIn("French numerical admissions held for review", output)
+        for locator, reason in held.items():
+            self.assertIn(json.dumps({reason: {
+                "count": 1, "required_evidence": requirements[locator],
+            }}, sort_keys=True)[1:-1], output)
+
+    def test_plain_institute_with_a_distinct_source_can_still_enter_ordinary_ingestion(self):
+        rows = copy.deepcopy(self.rows[REVISIONS[-1]])
+        template = rows["first_round"][0]
+        rows["first_round"].append(
+            {**template, "pollster": "Ifop", "source_locator": "new-plain-institute",
+             "fieldwork_start": "2026-12-15", "fieldwork_end": "2026-12-16",
+             "source_url": "https://example.test/distinct-release"}
+        )
+        first, second, report, _ = self.integrate(rows=rows)
+        addition, = [e for e in first if e.get("migration_source_locator") == "new-plain-institute"]
+        self.assert_history([event for event in first if event != addition], second)
+        self.assertEqual(addition["pollster"], "Ifop")
+        self.assertEqual(report["admission_holds"], [])
+
     def test_all_three_archived_revisions_preserve_complete_objects_and_repeat(self):
         self.assertEqual((len(self.first), len(self.second)), (326, 97))
         for revision in REVISIONS:

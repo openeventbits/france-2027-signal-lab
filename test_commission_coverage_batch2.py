@@ -459,6 +459,84 @@ class Batch2RelocatedIdentityTests(unittest.TestCase):
                       resolved_url=replacement["resolved_urls"][0])
         self.assertEqual(run(registry), (first, historical))
 
+    def test_10260_add_listing_requires_the_pinned_pdf_and_preserves_both_objects(self):
+        notice_id = "commission:10260"
+        identity = self.identities[notice_id]
+        source = self.live[notice_id]
+        new_listing = "https://www.commission-des-sondages.fr/medias/fichiers/add/2273"
+        fresh = {**source, "listed_url": new_listing}
+        registry = self.registry(relocated=True)
+        notice = next(n for n in registry["notices"] if n["notice_id"] == notice_id)
+        notice["listed_url"] = new_listing
+        expected, _ = admit_batch2_configurations(
+            self.historical["first_round"], self.registry(relocated=True),
+        )
+        actual, report = admit_batch2_configurations(self.historical["first_round"], registry)
+        self.assertEqual(actual, expected)
+        self.assertEqual(report["admitted"], 2)
+        self.assertEqual(admit_batch2_configurations(actual, registry)[0], expected)
+        self.assertEqual(notice["listed_url"], new_listing)
+        for field, value in (
+            ("listed_url", new_listing + "?unreviewed"),
+            ("listed_url", new_listing[:-1] + "4"),
+            ("resolved_url", identity["resolved_urls"][0]),
+            ("resolved_url", self.live["commission:10205"]["resolved_url"]),
+            ("content_sha256", "0" * 64),
+            ("notice_id", "commission:10264"),
+            ("survey_metadata", {"fieldwork_start": "2026-01-01"}),
+        ):
+            with self.subTest(field=field, value=value):
+                self.assertFalse(_notice_matches({**fresh, field: value}, identity))
+
+    def test_batch2_add_listings_keep_exact_coverage_and_require_complete_events(self):
+        listing_ids = {
+            "commission:10242": 2250,
+            "commission:10250": 2262,
+            "commission:10251": 2263,
+            "commission:10263": 2276,
+            "commission:10270": 2293,
+            "commission:10273": 2286,
+            "commission:10277": 2290,
+            "commission:10305": 2321,
+            "commission:10323": 2346,
+        }
+        registry = self.registry(relocated=True)
+        first, _ = admit_batch2_configurations(self.historical["first_round"], registry)
+        events = first + self.historical["second_round"]
+        for notice_id, listing_id in listing_ids.items():
+            with self.subTest(notice_id=notice_id):
+                old = copy.deepcopy(next(n for n in registry["notices"] if n["notice_id"] == notice_id))
+                reconcile_batch2_notice_coverage({"notices": [old]}, events)
+                expected = old["coverage"]
+                self.assertEqual(expected["state"], "reconciled")
+                url = f"https://www.commission-des-sondages.fr/medias/fichiers/add/{listing_id}"
+                moved = {**old, "listed_url": url}
+                reconcile_batch2_notice_coverage({"notices": [moved]}, events)
+                self.assertEqual(moved["coverage"], expected)
+                self.assertEqual(moved["listed_url"], url)
+                missing = [e for e in events if e["event_id"] != expected["matched_event_ids"][0]]
+                reconcile_batch2_notice_coverage({"notices": [moved]}, missing)
+                self.assertEqual(moved["coverage"]["method"], "reviewed_notice_incomplete_or_changed_configurations")
+                for change in (
+                    {"listed_url": url.rsplit("/", 1)[0] + "/2273"},
+                    {"resolved_url": self.live["commission:10260"]["resolved_url"]},
+                    {"content_sha256": "0" * 64},
+                    {"title": "Unreviewed title"},
+                    {"survey_metadata": {"fieldwork_start": "2026-01-01", "fieldwork_end": "2026-01-02"}},
+                ):
+                    with self.subTest(change=change):
+                        altered = {**moved, **change}
+                        reconcile_batch2_notice_coverage({"notices": [altered]}, events)
+                        self.assertEqual(altered["coverage"]["method"], "reviewed_notice_identity_mismatch")
+                        self.assertEqual(altered["coverage"]["matched_event_ids"], [])
+
+        bounded = "commission:10264"
+        no_review = {
+            **self.live[bounded],
+            "listed_url": "https://www.commission-des-sondages.fr/medias/fichiers/add/2277",
+        }
+        self.assertFalse(_notice_matches(no_review, self.identities[bounded]))
+
     def test_relocated_identity_rejects_unreviewed_pairs_digests_and_metadata(self):
         for notice_id, notice in self.live.items():
             identity = self.identities[notice_id]
@@ -495,17 +573,18 @@ class Batch2RelocatedIdentityTests(unittest.TestCase):
         original = next(n for n in self.registry()["notices"] if n["notice_id"] == notice_id)
         live = {**original, **self.live[notice_id]}
         historical_enriched = {**original, "survey_metadata": live["survey_metadata"]}
-        for notice in (original, historical_enriched, live):
+        live_add = {**live, "listed_url": "https://www.commission-des-sondages.fr/medias/fichiers/add/2210"}
+        for notice in (original, historical_enriched, live, live_add):
             registry = {"notices": [copy.deepcopy(notice)]}
             reconcile_composite_notice_coverage(registry, events)
             outcome = registry["notices"][0]["coverage"]
             self.assertEqual(outcome["state"], "reconciled")
             self.assertEqual(set(outcome["matched_event_ids"]), {e["event_id"] for e in events})
-        registry = {"notices": [{**live, "survey_metadata": None}]}
+        registry = {"notices": [{**live_add, "survey_metadata": None}]}
         reconcile_composite_notice_coverage(registry, events)
         self.assertEqual(registry["notices"][0]["coverage"]["method"],
                          "reviewed_10205_notice_identity_mismatch")
-        registry = {"notices": [copy.deepcopy(live)]}
+        registry = {"notices": [copy.deepcopy(live_add)]}
         reconcile_composite_notice_coverage(registry, events[1:])
         self.assertEqual(registry["notices"][0]["coverage"]["method"],
                          "reviewed_10205_incomplete_or_changed_configurations")
@@ -573,6 +652,34 @@ class OtherReviewedRelocationTests(unittest.TestCase):
                 new = self.coverage_for(self.live[notice_id])
                 self.assertEqual(new, old)
                 self.assertEqual(new["method"], method)
+
+    def test_add_listings_keep_barometer_elabe_and_harris_complete_coverage(self):
+        for notice_id, listing_id in (
+            ("commission:10284", 2308), ("commission:10324", 2339), ("commission:10332", 2351),
+        ):
+            with self.subTest(notice_id=notice_id):
+                notice = self.live[notice_id]
+                url = f"https://www.commission-des-sondages.fr/medias/fichiers/add/{listing_id}"
+                moved = {**notice, "listed_url": url}
+                self.assertEqual(self.coverage_for(moved), self.coverage_for(notice))
+                incomplete = self.coverage_for(moved, self.events[notice_id][1:])
+                self.assertTrue(incomplete["method"].endswith("incomplete_or_changed_configurations"))
+                for change in (
+                    {"listed_url": url.rsplit("/", 1)[0] + "/2273"},
+                    {"resolved_url": "https://www.commission-des-sondages.fr/files/unreviewed.pdf"},
+                    {"content_sha256": "0" * 64},
+                    {"survey_metadata": {"fieldwork_start": "2026-01-01", "fieldwork_end": "2026-01-02"}},
+                ):
+                    with self.subTest(change=change):
+                        outcome = self.coverage_for({**moved, **change})
+                        self.assertTrue(outcome["method"].endswith("notice_identity_mismatch"))
+                        self.assertEqual(outcome["matched_event_ids"], [])
+        for notice_id, listing_id in (("commission:10319", 2347), ("commission:10327", 2343)):
+            notice = {
+                **self.live[notice_id],
+                "listed_url": f"https://www.commission-des-sondages.fr/medias/fichiers/add/{listing_id}",
+            }
+            self.assertEqual(self.coverage_for(notice)["state"], "unresolved")
 
     def test_relocated_coverage_rejects_wrong_digest_and_mixed_urls(self):
         for notice_id, notice in self.live.items():

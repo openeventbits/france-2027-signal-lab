@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from lxml import html
+
 from build_candidate_signals import (
     build_poll_packages, project_candidate_poll_history, project_candidate_polling,
 )
@@ -190,6 +192,35 @@ class CompositeRnTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.apply(self.first, self.rows + [copy.deepcopy(row)])
 
+    def test_relocated_notice_attribution_requires_exact_facts_and_provenance(self):
+        legacy = self.review["evidence"]["source_url"]
+        relocated = legacy.replace("/notices/files/", "/files/", 1)
+        label = "OpinionWay pour Le Journal du dimanche"
+        rows = copy.deepcopy(self.rows)
+        row = next(r for r in rows if r["source_url"] == legacy)
+        original = dict(row)
+        row.update(pollster=label, source_url=relocated)
+        matched = self.apply(self.result.events, rows)
+        self.assertEqual(matched.events, self.result.events)
+        self.assertEqual(matched.handled, self.result.handled)
+        self.assertEqual(len(matched.relocated_source_keys), 1)
+        for change in (
+            {"source_url": legacy},
+            {"source_url": "https://example.test/10205.pdf"},
+            {"pollster": "OpinionWay pour un autre titre"},
+            {"sample_size": 901},
+            {"fieldwork_end": "2026-06-12"},
+            {"respondent_bases": {"registered_voters": 900}},
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "10205"):
+                self.apply(self.result.events, [{**r, **change} if r is row else r for r in rows])
+        tampered = copy.deepcopy(rows)
+        next(r for r in tampered if r["source_locator"] == row["source_locator"])["candidates"][0]["score"] += 1
+        with self.assertRaisesRegex(ValueError, "facts/provenance"):
+            self.apply(self.result.events, tampered)
+        with self.assertRaisesRegex(ValueError, "duplicate source configuration"):
+            self.apply(self.result.events, [*rows, {**original, "source_locator": "duplicate"}])
+
     def test_changed_source_scores_and_truncated_lineups_fail_closed(self):
         for truncate in (True, False):
             rows = copy.deepcopy(self.rows)
@@ -229,8 +260,14 @@ class CompositeRnTests(unittest.TestCase):
         previous_second = historical["second_round_polls.json"]["events"]
         first, second, report, _ = integrate_french_migration_source(
             self.parsed, previous, previous_second, [], retain_published_history=True)
+        document = html.fromstring(self.parsed["text"])
+        legacy = self.review["evidence"]["source_url"]
+        link, = document.xpath("//a[@href=$url]", url=legacy)
+        link.set("href", legacy.replace("/notices/files/", "/files/", 1))
+        link.text = "OpinionWay pour Le Journal du dimanche"
+        relocated = {**self.parsed, "text": html.tostring(document, encoding="unicode")}
         again, runoff, repeat, _ = integrate_french_migration_source(
-            self.parsed, first, second, [], retain_published_history=True)
+            relocated, first, second, [], retain_published_history=True)
         self.assertEqual(first, again)
         self.assertEqual(second, runoff)
         self.assertEqual(second, previous_second)

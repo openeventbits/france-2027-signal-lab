@@ -139,6 +139,66 @@ class PollingAccuracyBatch1Tests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "duplicate source representations"):
                     self.apply(rows)
 
+    def reviewed_10327_source(self, rows):
+        review = next(r for r in self.review["decisions"]
+                      if r["decision_id"] == "FR27-B1-D-Jean-Luc Mélenchon")
+        row = next(r for r in rows["second_round"]
+                   if r["fieldwork_start"] == "2026-10-17"
+                   and scores(r) == scores(review["previous_event"]))
+        variant = next(v for v in review["source_variants"] if "/10327-" in v["source_url"])
+        # The saved parser fixture predates the date correction and official link.
+        row.update(fieldwork_end=variant["factual_key"]["fieldwork_end"],
+                   source_url=variant["source_url"])
+        return row
+
+    def test_exact_batch1_document_relocations_preserve_reviewed_objects(self):
+        for notice in ("10324", "10327"):
+            with self.subTest(notice=notice):
+                rows = copy.deepcopy(self.rows)
+                if notice == "10327":
+                    reviewed = [self.reviewed_10327_source(rows)]
+                else:
+                    first_round_rows = {"FR-T0R11", "FR-T0R13"}
+                    reviewed = [r for r in rows["first_round"]
+                                if r["source_locator"] in first_round_rows]
+                    self.assertEqual({r["source_locator"] for r in reviewed}, first_round_rows)
+                prior = self.apply(rows, self.first, self.second)
+                for row in reviewed:
+                    self.assertIn(f"/{notice}-", row["source_url"])
+                    self.assertIn((row["round"], row["source_locator"]), prior.handled)
+                    row["source_url"] = row["source_url"].replace("/notices/files/", "/files/", 1)
+                source_before = copy.deepcopy(rows)
+                relocated = self.apply(rows, self.first, self.second)
+                self.assertEqual(relocated, prior)
+                self.assertEqual((relocated.first_round, relocated.second_round), (self.first, self.second))
+                self.assertEqual(rows, source_before)
+
+    def test_batch1_relocation_cannot_authorize_other_facts_sources_or_duplicates(self):
+        other = (
+            "https://www.commission-des-sondages.fr/files/notices/2026/octobre/"
+            "10324-pres-iv-elabe-17-octobre.pdf"
+        )
+        for mutation in ("wrong URL", "wrong reviewed document", "score", "sample", "mixed duplicate"):
+            with self.subTest(mutation=mutation):
+                rows = copy.deepcopy(self.rows)
+                row = self.reviewed_10327_source(rows)
+                legacy = row["source_url"]
+                row["source_url"] = legacy.replace("/notices/files/", "/files/", 1)
+                error = "source facts/provenance changed"
+                if mutation == "wrong URL":
+                    row["source_url"] += "?unreviewed"
+                elif mutation == "wrong reviewed document":
+                    row["source_url"] = other
+                elif mutation == "score":
+                    row["candidates"][0]["score"] += .25
+                elif mutation == "sample":
+                    row["sample_size"] += 1
+                else:
+                    rows["second_round"].append({**row, "source_url": legacy, "source_locator": "duplicate"})
+                    error = "duplicate source representations"
+                with self.assertRaisesRegex(ValueError, error):
+                    self.apply(rows, self.first, self.second)
+
     def test_missing_discovery_rows_and_older_snapshot_cannot_undo_review(self):
         rows = copy.deepcopy(self.rows)
         rows["first_round"] = []
