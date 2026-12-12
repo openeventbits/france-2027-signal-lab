@@ -1015,6 +1015,20 @@ def render_page(
     if source_table is not None:
         scenario_markup += "\n        " + render_source_card(source_table, language)
 
+    from reviewed_notice_10423 import documentary_h1_url
+
+    if h1_url := documentary_h1_url(wave["scenarios"]):
+        if language == "fr":
+            note = "L’hypothèse 1 reste documentaire. Le score publié pour Nathalie Arthaud est « - »."
+            label = "Voir l’hypothèse 1 dans le rapport Ifop"
+        else:
+            note = "Hypothesis 1 remains source-only. Nathalie Arthaud’s published result is “-”."
+            label = "See hypothesis 1 in the Ifop report"
+        scenario_markup += (
+            f'<p class="poll-detail-note">{_escape(note)} '
+            f'<a href="{_escape(h1_url)}">{_escape(label)}</a></p>'
+        )
+
     variation_rows = candidate_variation_rows(wave, language)
 
     if variation_rows:

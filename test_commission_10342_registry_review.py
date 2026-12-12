@@ -387,6 +387,13 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         mandatory = {*CURRENT_PENDING_NOTICE_METHODS, *self.summary["unresolved_notice_ids"], *projected}
         self.assertEqual(set(current_summary["unresolved_notice_ids"]), mandatory)
         pending_methods = {**CURRENT_PENDING_NOTICE_METHODS, **dict.fromkeys(projected, "no_exact_published_wave")}
+        if "commission:10423" in projected:
+            from reviewed_notice_10423 import coverage_method
+
+            first = json.loads((ROOT / "polls.json").read_bytes())
+            second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
+            notice = next(n for n in current["notices"] if n["notice_id"] == "commission:10423")
+            pending_methods["commission:10423"] = coverage_method(notice, first + second)
         for notice_id, method in pending_methods.items():
             pending_records = [n for n in current["notices"] if n["notice_id"] == notice_id]
             self.assertEqual(len(pending_records), 1)
@@ -505,7 +512,14 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             with self.subTest(notice_id=notice_id):
                 pending = copy.deepcopy(next(n for n in current["notices"] if n["notice_id"] == notice_id))
                 before = copy.deepcopy(pending)
-                self.assertFalse(any(e.get("official_notice_id") == notice_id for e in first + second))
+                official = [e for e in first + second if e.get("official_notice_id") == notice_id]
+                if notice_id == "commission:10423" and official:
+                    from reviewed_notice_10423 import DOCUMENTARY_METHOD
+
+                    self.assertEqual(len(official), 8)
+                    self.assertEqual(pending["coverage"], coverage.unresolved_coverage(DOCUMENTARY_METHOD))
+                else:
+                    self.assertFalse(official)
                 summary = coverage.reconcile_commission_notices(
                     {"notices": [pending]}, first, reviewed_events=first + second)
                 self.assertEqual(pending, before)
