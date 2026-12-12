@@ -105,13 +105,16 @@ _REVIEWED_ADD_LISTING_IDS = {
     "commission:10251": 2263,
     "commission:10260": 2273,
     "commission:10263": 2276,
+    "commission:10264": 2277,
     "commission:10270": 2293,
     "commission:10273": 2286,
     "commission:10277": 2290,
     "commission:10284": 2308,
     "commission:10305": 2321,
+    "commission:10319": 2347,
     "commission:10323": 2346,
     "commission:10324": 2339,
+    "commission:10327": 2343,
     "commission:10332": 2351,
 }
 _COMMISSION_ORIGIN = "https://www.commission-des-sondages.fr"
