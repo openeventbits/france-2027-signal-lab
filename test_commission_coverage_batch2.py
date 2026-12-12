@@ -531,11 +531,25 @@ class Batch2RelocatedIdentityTests(unittest.TestCase):
                         self.assertEqual(altered["coverage"]["matched_event_ids"], [])
 
         bounded = "commission:10264"
-        no_review = {
+        moved_bounded = {
             **self.live[bounded],
+            "classification": "unsupported",
             "listed_url": "https://www.commission-des-sondages.fr/medias/fichiers/add/2277",
         }
-        self.assertFalse(_notice_matches(no_review, self.identities[bounded]))
+        reconcile_batch2_notice_coverage({"notices": [moved_bounded]}, events)
+        self.assertEqual(moved_bounded["coverage"], {
+            "state": "unresolved",
+            "method": "reviewed_unrepresentable_bounded_score",
+            "matched_event_ids": [],
+        })
+        for change in (
+            {"listed_url": moved_bounded["listed_url"][:-1] + "8"},
+            {"resolved_url": self.live["commission:10260"]["resolved_url"]},
+            {"content_sha256": "0" * 64},
+            {"title": "Unreviewed title"},
+        ):
+            with self.subTest(notice_id=bounded, change=change):
+                self.assertFalse(_notice_matches({**moved_bounded, **change}, self.identities[bounded]))
 
     def test_relocated_identity_rejects_unreviewed_pairs_digests_and_metadata(self):
         for notice_id, notice in self.live.items():
@@ -679,7 +693,13 @@ class OtherReviewedRelocationTests(unittest.TestCase):
                 **self.live[notice_id],
                 "listed_url": f"https://www.commission-des-sondages.fr/medias/fichiers/add/{listing_id}",
             }
-            self.assertEqual(self.coverage_for(notice)["state"], "unresolved")
+            self.assertEqual(self.coverage_for(notice), {
+                "state": "unresolved",
+                "method": self.expected[notice_id],
+                "matched_event_ids": [],
+            })
+            wrong_listing = {**notice, "listed_url": notice["listed_url"] + "?unreviewed"}
+            self.assertTrue(self.coverage_for(wrong_listing)["method"].endswith("notice_identity_mismatch"))
 
     def test_relocated_coverage_rejects_wrong_digest_and_mixed_urls(self):
         for notice_id, notice in self.live.items():
