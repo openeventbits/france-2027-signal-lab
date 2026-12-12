@@ -3728,7 +3728,7 @@
       : `<span class="${className}">${escapeHtml(unavailableLabel)}</span>`;
   }
 
-  function runoffSampleLabel(value) {
+  function runoffSampleLabel(value, observation) {
     if (!Number.isInteger(value)) {
       return translate(
         "runoff_workspace.sample_unavailable",
@@ -3736,13 +3736,20 @@
       );
     }
     const localizer = globalThis.FR27I18N;
-    const formatted = localizer && typeof localizer.formatNumber === "function"
-      ? localizer.formatNumber(value, { maximumFractionDigits: 0 })
+    const formatNumber = (number) => localizer && typeof localizer.formatNumber === "function"
+      ? localizer.formatNumber(number, { maximumFractionDigits: 0 })
       : new Intl.NumberFormat(
           runoffLocaleTag(),
           { maximumFractionDigits: 0 }
-        ).format(value);
-    return `n=${formatted}`;
+        ).format(number);
+    const expressed = observation?.respondent_bases?.expressed_certain_voters;
+    if (observation?.official_notice_id === "commission:10423" && Number.isInteger(expressed)) {
+      const french = runoffLocaleTag().toLowerCase().startsWith("fr");
+      const registeredLabel = french ? "inscrits" : "registered voters";
+      const expressedLabel = french ? "votes exprimés" : "expressed votes";
+      return `${formatNumber(value)} ${registeredLabel} · ${formatNumber(expressed)} ${expressedLabel}`;
+    }
+    return `n=${formatNumber(value)}`;
   }
 
   function runoffScorePair(observation, candidates) {
@@ -3884,7 +3891,7 @@
       observation.sample_size;
 
     const sampleLabel = Number.isInteger(sampleSize)
-      ? runoffSampleLabel(sampleSize)
+      ? runoffSampleLabel(sampleSize, observation)
       : "";
 
     const tooltip = [
@@ -4110,7 +4117,7 @@
               <time datetime="${escapeAttribute(event.fieldwork_end)}">${escapeHtml(runoffTitleCaseDate(exactRunoffWindowLabel(event)))}</time>
 
               <div class="hybrid-runoff-history-group">
-                <article class="hybrid-runoff-history-entry" tabindex="0" data-fr27-tooltip="${escapeAttribute(`${runoffTitleCaseDate(exactRunoffWindowLabel(event))} · ${event.pollster} · ${runoffPercent(scores[0])}–${runoffPercent(scores[1])} · ${translate("runoff_workspace.margin_title", "Margin")} ${runoffDisplayNumber(event.margin)} pts · ${runoffSampleLabel(event.sample_size)}`)}" data-runoff-hover="RUNOFF_HOVER_METADATA">
+                <article class="hybrid-runoff-history-entry" tabindex="0" data-fr27-tooltip="${escapeAttribute(`${runoffTitleCaseDate(exactRunoffWindowLabel(event))} · ${event.pollster} · ${runoffPercent(scores[0])}–${runoffPercent(scores[1])} · ${translate("runoff_workspace.margin_title", "Margin")} ${runoffDisplayNumber(event.margin)} pts · ${runoffSampleLabel(event.sample_size, event)}`)}" data-runoff-hover="RUNOFF_HOVER_METADATA">
                   <strong class="hybrid-runoff-history-pollster">${escapeHtml(event.pollster)}${runoffCompactSourceLink(
                       runoffCitation(event),
                       runoffSourceAccessibleLabel(event.pollster, candidates)
@@ -4150,7 +4157,7 @@
         const event = matchup.latest;
         const scores = runoffScoresForCandidates(event, matchup.candidates);
         const sourceLabel = runoffSourceAccessibleLabel(event.pollster, matchup.candidates);
-        return `<article class="hybrid-runoff-other-card" tabindex="0" data-fr27-tooltip="${escapeAttribute(`${event.pollster} · ${runoffTitleCaseDate(exactRunoffWindowLabel(event))} · ${translate("runoff_workspace.margin_title", "Margin")} ${runoffDisplayNumber(event.margin)} pts · ${runoffSampleLabel(event.sample_size)}`)}" data-runoff-hover="RUNOFF_HOVER_METADATA"><h4><span>${escapeHtml(matchup.candidates[0])}</span><small>vs ${escapeHtml(matchup.candidates[1])}</small></h4><span class="hybrid-runoff-other-meta">${escapeHtml(event.pollster)} · ${escapeHtml(runoffTitleCaseDate(exactRunoffWindowLabel(event)))}</span><div class="hybrid-runoff-other-score"><strong>${runoffPercent(scores[0])}</strong>${runoffCompactRail(event, matchup.candidates)}<strong>${runoffPercent(scores[1])}</strong></div><div class="hybrid-runoff-other-foot"><span>${escapeHtml(translate("runoff_workspace.margin", "MARGIN"))} · ${runoffDisplayNumber(event.margin)} PTS</span><span>${escapeHtml(runoffSampleLabel(event.sample_size))}</span>${runoffCompactSourceLink(runoffCitation(event), sourceLabel)}</div></article>`;
+        return `<article class="hybrid-runoff-other-card" tabindex="0" data-fr27-tooltip="${escapeAttribute(`${event.pollster} · ${runoffTitleCaseDate(exactRunoffWindowLabel(event))} · ${translate("runoff_workspace.margin_title", "Margin")} ${runoffDisplayNumber(event.margin)} pts · ${runoffSampleLabel(event.sample_size, event)}`)}" data-runoff-hover="RUNOFF_HOVER_METADATA"><h4><span>${escapeHtml(matchup.candidates[0])}</span><small>vs ${escapeHtml(matchup.candidates[1])}</small></h4><span class="hybrid-runoff-other-meta">${escapeHtml(event.pollster)} · ${escapeHtml(runoffTitleCaseDate(exactRunoffWindowLabel(event)))}</span><div class="hybrid-runoff-other-score"><strong>${runoffPercent(scores[0])}</strong>${runoffCompactRail(event, matchup.candidates)}<strong>${runoffPercent(scores[1])}</strong></div><div class="hybrid-runoff-other-foot"><span>${escapeHtml(translate("runoff_workspace.margin", "MARGIN"))} · ${runoffDisplayNumber(event.margin)} PTS</span><span>${escapeHtml(runoffSampleLabel(event.sample_size, event))}</span>${runoffCompactSourceLink(runoffCitation(event), sourceLabel)}</div></article>`;
       }).join("")}</div>
     </section>`;
   }
