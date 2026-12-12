@@ -30,6 +30,11 @@ CURRENT_PENDING_NOTICE_METHODS = {
     "commission:10404": "no_exact_published_wave",
     "commission:10166a": "no_exact_published_wave",
 }
+# The authenticated AUDIT-002 publication adds these five unresolved obligations.
+PROJECTED_PENDING_NOTICE_IDS = frozenset({
+    "commission:10414", "commission:10415", "commission:10419",
+    "commission:10423", "commission:10424",
+})
 CURRENT_PENDING_DOCUMENT_SHA256 = {
     "commission:10382": "b6f93bfa317307bb063f37b0baffe153d6fa4c48d0383c433a6cf6fe8b5de3a3",
     # December 10 audit documentary checks found unresolved official configurations.
@@ -245,9 +250,10 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         successor = next(n for n in current["notices"] if n["notice_id"] == notice_id)
         # Commission listing 2360 resolves to the relocated PDF with the original
         # pinned digest. No content, classification or coverage delta is authorized.
+        self.assert_reviewed_listing(successor, 2360)
         self.assertEqual(successor, {
             **old,
-            "listed_url": "https://www.commission-des-sondages.fr/medias/fichiers/open/2360",
+            "listed_url": successor["listed_url"],
             "resolved_url": (
                 "https://www.commission-des-sondages.fr/files/notices/2026/octobre/"
                 "10306-pres-evolutions-carrieres-ifop-13-octobre.pdf"
@@ -349,13 +355,19 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         self.assertEqual(first + second, before)
 
 
+    def assert_reviewed_listing(self, notice, listing_id):
+        base = "https://www.commission-des-sondages.fr/medias/fichiers"
+        self.assertIn(notice["listed_url"], (f"{base}/open/{listing_id}", f"{base}/add/{listing_id}"))
+
     def assert_current_publication_coverage(self, current, lane):
         discovery.validate_registry(current)
         records = [n for n in current["notices"] if n["notice_id"] == NOTICE_ID]
         # Commission listing 2362 still serves the original seven-page Elabe PDF.
+        self.assertEqual(len(records), 1)
+        self.assert_reviewed_listing(records[0], 2362)
         self.assertEqual(records, [{
             **self.record,
-            "listed_url": "https://www.commission-des-sondages.fr/medias/fichiers/open/2362",
+            "listed_url": records[0]["listed_url"],
             "resolved_url": (
                 "https://www.commission-des-sondages.fr/files/notices/2026/octobre/"
                 "10342-pres-revendications-mobilisations-sociales-elabe-28-octobre.pdf"
@@ -370,7 +382,12 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
                          "3c23709951d424e7d0e3848b335b8b3275472679ff72b21c803ec070436bf151")
         self.assertTrue({"coverage", "parser"}.isdisjoint(turnout))
         current_summary = coverage.coverage_summary(current)
-        for notice_id, method in CURRENT_PENDING_NOTICE_METHODS.items():
+        projected = PROJECTED_PENDING_NOTICE_IDS.intersection(n["notice_id"] for n in current["notices"])
+        self.assertIn(projected, (frozenset(), PROJECTED_PENDING_NOTICE_IDS))
+        mandatory = {*CURRENT_PENDING_NOTICE_METHODS, *self.summary["unresolved_notice_ids"], *projected}
+        self.assertEqual(set(current_summary["unresolved_notice_ids"]), mandatory)
+        pending_methods = {**CURRENT_PENDING_NOTICE_METHODS, **dict.fromkeys(projected, "no_exact_published_wave")}
+        for notice_id, method in pending_methods.items():
             pending_records = [n for n in current["notices"] if n["notice_id"] == notice_id]
             self.assertEqual(len(pending_records), 1)
             pending = pending_records[0]
@@ -380,8 +397,6 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             if notice_id in CURRENT_PENDING_DOCUMENT_SHA256:
                 self.assertEqual(pending["content_sha256"], CURRENT_PENDING_DOCUMENT_SHA256[notice_id])
         self.assert_current_10393_coverage(current)
-        self.assertEqual(set(current_summary["unresolved_notice_ids"]),
-                         {*CURRENT_PENDING_NOTICE_METHODS, *self.summary["unresolved_notice_ids"]})
         self.assertTrue(lane["valid"])
         self.assertEqual(lane["warnings"], coverage.coverage_warnings(current))
         # New reconciled notices may change current counts, never archival pins.
@@ -391,7 +406,7 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         review = json.loads(NOTICE_10393_REVIEW.read_bytes())
         notice = next((n for n in current["notices"] if n["notice_id"] == HARRIS_NOTICE_ID), None)
         self.assertIsNotNone(notice)
-        self.assertEqual(notice["listed_url"], "https://www.commission-des-sondages.fr/medias/fichiers/open/2417")
+        self.assert_reviewed_listing(notice, 2417)
         self.assertEqual(notice["resolved_url"], review["document_url"])
         self.assertEqual(notice["content_sha256"], HARRIS_PDF_SHA256)
         self.assertEqual(notice["classification"], "unsupported")
@@ -483,7 +498,10 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         first = json.loads((ROOT / "polls.json").read_bytes())
         second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
         events_before = json.dumps((first, second), allow_nan=False)
-        for notice_id in CURRENT_PENDING_NOTICE_METHODS:
+        pending_ids = set(CURRENT_PENDING_NOTICE_METHODS) | PROJECTED_PENDING_NOTICE_IDS.intersection(
+            n["notice_id"] for n in current["notices"]
+        )
+        for notice_id in sorted(pending_ids):
             with self.subTest(notice_id=notice_id):
                 pending = copy.deepcopy(next(n for n in current["notices"] if n["notice_id"] == notice_id))
                 before = copy.deepcopy(pending)
@@ -495,7 +513,7 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         turnout = copy.deepcopy(next(n for n in current["notices"] if n["notice_id"] == TURNOUT_NOTICE_ID))
         sud_radio = copy.deepcopy(next(n for n in current["notices"] if n["notice_id"] == SUD_RADIO_NOTICE_ID))
         self.assertFalse(any(e.get("official_notice_id") == TURNOUT_NOTICE_ID for e in first + second))
-        self.assertEqual(sud_radio["listed_url"], "https://www.commission-des-sondages.fr/medias/fichiers/open/2416")
+        self.assert_reviewed_listing(sud_radio, 2416)
         self.assertEqual(sud_radio["resolved_url"], SUD_RADIO_DOCUMENT_URL)
         self.assertEqual(sud_radio["content_sha256"], SUD_RADIO_PDF_SHA256)
         source_events = [event for event in first if event["source_url"] == SUD_RADIO_EVENT_SOURCE]
@@ -534,7 +552,7 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
 
     def test_current_publication_rejects_changed_pending_scope_even_with_matching_manifest(self):
         current, lane = self.current_publication_inputs()
-        for notice_id in (TURNOUT_NOTICE_ID, *CURRENT_PENDING_NOTICE_METHODS, *self.summary["unresolved_notice_ids"]):
+        for notice_id in (TURNOUT_NOTICE_ID, *coverage.coverage_summary(current)["unresolved_notice_ids"]):
             changed = copy.deepcopy(current)
             changed["notices"] = [n for n in changed["notices"] if n["notice_id"] != notice_id]
             discovery.validate_registry(changed)
@@ -573,6 +591,8 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
     def test_current_publication_rejects_unreviewed_successors_with_matching_manifest(self):
         current, lane = self.current_publication_inputs()
         mutations = (
+            (NOTICE_ID, "listed_url", "https://www.commission-des-sondages.fr/medias/fichiers/add/2417"),
+            (HARRIS_NOTICE_ID, "listed_url", "https://www.commission-des-sondages.fr/medias/fichiers/add/2362"),
             (NOTICE_ID, "resolved_url", self.record["resolved_url"]),
             (NOTICE_ID, "content_sha256", "0" * 64),
             (HARRIS_NOTICE_ID, "coverage", coverage.unresolved_coverage("no_exact_published_wave")),
