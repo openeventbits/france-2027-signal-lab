@@ -26,6 +26,24 @@ REVIEWED_SOURCE_REVISION = 240562307
 # a new explicit review, rather than a more permissive matching rule.
 REVIEW_SHA256 = "9dce07d4ec704daa9805a61f31c756bc6731b82866e6811390588b62e45182e8"
 
+# Exact discovery URL successors for already pinned Batch 1 source variants.
+# The refreshed PDFs matched both the Batch 1 document pins and the Commission
+# registry. Notice 10327 also matched the independent frozen source-table pin.
+_BATCH1_DOCUMENT_RELOCATIONS = {
+    # Notice 10324 SHA-256: a8a95533cad304be016080af5960ec928c8a6d4c49089e6c11b851feb4f235d8
+    ("https://www.commission-des-sondages.fr/notices/files/notices/2026/"
+     "octobre/10324-pres-iv-elabe-17-octobre.pdf"): (
+        "https://www.commission-des-sondages.fr/files/notices/2026/"
+        "octobre/10324-pres-iv-elabe-17-octobre.pdf"
+    ),
+    # Notice 10327 SHA-256: 39b82377458a44db5c7de3ad95ca4f7938f87dd791163083206538c32795fac5
+    ("https://www.commission-des-sondages.fr/notices/files/notices/2026/"
+     "octobre/10327-pres-barometre-election-v7-ifop-20-octobre.pdf"): (
+        "https://www.commission-des-sondages.fr/files/notices/2026/"
+        "octobre/10327-pres-barometre-election-v7-ifop-20-octobre.pdf"
+    ),
+}
+
 SOURCE_RETENTION_REVIEW = Path(__file__).with_name("fr27_opinionway_10318_source_variants.json")
 SOURCE_RETENTION_SHA256 = "4c076f5bdc0027014c4e98418bdfa9e06992323c8703acbe00db8cb711bad349"
 
@@ -314,13 +332,18 @@ def reconcile_batch1_accuracy(
             (factual_key_from_dict(v["factual_key"], "Batch 1 source key"), v["source_url"])
             for v in record["source_variants"]
         ]
+        relocated = {
+            (key, _BATCH1_DOCUMENT_RELOCATIONS[url])
+            for key, url in variants if url in _BATCH1_DOCUMENT_RELOCATIONS
+        }
         anchors = {_anchor(key) for key, _ in variants}
         matches = []
         for row in rows[round_name]:
             key = exact_factual_key(row, sample_scope=row.get("sample_scope", "reported"))
             if _anchor(key) not in anchors:
                 continue
-            if (key, row["source_url"]) not in variants:
+            source = (key, row["source_url"])
+            if source not in variants and source not in relocated:
                 raise ValueError("Batch 1 reviewed source facts/provenance changed")
             matches.append(row)
         if len(matches) > 1:

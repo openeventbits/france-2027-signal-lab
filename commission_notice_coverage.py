@@ -96,6 +96,24 @@ _REVIEWED_RELOCATED_PATHS = {
         "/files/notices/2026/octobre/10332-pres-iv-toluna-harris-interactive-23-octobre.pdf",
     ),
 }
+# Live Commission discovery served the same pinned PDFs at these exact add endpoints.
+# Each entry extends only its existing notice/PDF pair.
+_REVIEWED_ADD_LISTING_IDS = {
+    "commission:10205": 2210,
+    "commission:10242": 2250,
+    "commission:10250": 2262,
+    "commission:10251": 2263,
+    "commission:10260": 2273,
+    "commission:10263": 2276,
+    "commission:10270": 2293,
+    "commission:10273": 2286,
+    "commission:10277": 2290,
+    "commission:10284": 2308,
+    "commission:10305": 2321,
+    "commission:10323": 2346,
+    "commission:10324": 2339,
+    "commission:10332": 2351,
+}
 _COMMISSION_ORIGIN = "https://www.commission-des-sondages.fr"
 # The 10323 current pair belongs to the separately approved replacement PDF.
 _RELOCATED_YOUGOV_SHA256 = "8ed7e44d4db519c74672548bc8c107ccf4871cad2450d6416dc240faf9bde784"
@@ -374,16 +392,21 @@ def load_notice_reconciliation_review(path: Path = RECONCILIATION_REVIEW) -> dic
 
 
 def matches_reviewed_notice_relocation(notice: dict[str, Any], identity: dict[str, Any]) -> bool:
-    """Match one authenticated listing/PDF pair; callers still check all other fields."""
+    """Match an individually reviewed listing endpoint and its pinned PDF."""
     notice_id = identity["notice_id"]
     paths = _REVIEWED_RELOCATED_PATHS.get(notice_id)
+    if paths is None:
+        return False
+    listing_paths = [_COMMISSION_ORIGIN + paths[0]]
+    add_id = _REVIEWED_ADD_LISTING_IDS.get(notice_id)
+    if add_id is not None:
+        listing_paths.append(f"{_COMMISSION_ORIGIN}/medias/fichiers/add/{add_id}")
     return (
-        paths is not None
-        and notice.get("notice_id") == notice_id
+        notice.get("notice_id") == notice_id
         and notice.get("content_sha256") == identity["content_sha256"]
         and (notice_id != "commission:10323" or identity["content_sha256"] == _RELOCATED_YOUGOV_SHA256)
-        and (notice.get("listed_url"), notice.get("resolved_url"))
-        == (_COMMISSION_ORIGIN + paths[0], _COMMISSION_ORIGIN + paths[1])
+        and notice.get("listed_url") in listing_paths
+        and notice.get("resolved_url") == _COMMISSION_ORIGIN + paths[1]
     )
 
 

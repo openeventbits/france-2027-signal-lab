@@ -13,7 +13,7 @@ import copy
 import hashlib
 import json
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -40,6 +40,7 @@ from poll_contract import (
 )
 from poll_migration import (
     FRENCH_FIXTURE,
+    FactualKey,
     POST_AUDIT_HOLLANDE_LE_PEN_HEADING,
     apply_wave_scoped_pollster_alias,
     candidate_identity,
@@ -102,6 +103,44 @@ REVIEWED_ACCEPTED_SOURCE_REFRESHES = {
         "septembre/10251-pres-iv-cluster-17-le-point-5-septembre.pdf",
     ),
 }
+# These exact references identify evidence that cannot authorize a new numerical row.
+_FRENCH_DOCUMENT_ADMISSION_HOLDS = {
+    ("https://www.commission-des-sondages.fr/files/notices/2026/octobre/"
+     "10318-pres-presitrack-v3-opinionway-15-octobre.pdf"): "10318 changed document",
+    ("https://www.commission-des-sondages.fr/files/notices/2026/octobre/"
+     "10339-pres-iv-cluster17-politico-26-octobre.pdf"): "10339 changed document",
+    ("https://www.commission-des-sondages.fr/files/notices/2026/decembre/"
+     "10423-pres-iv-ifop-lci-10-decembre.pdf"): "10423 pending numerical review",
+    ("https://www.ifopgroup.com/wp-content/uploads/2026/12/"
+     "123014-resultats-ensemble.pdf"): "10423 pending numerical review",
+    ("https://www.ifopgroup.com/article/"
+     "les-intentions-de-vote-a-lelection-presidentielle-6/"): "10423 pending numerical review",
+}
+_UNVERIFIED_ODOXA_RUNOFF_SOURCE = (
+    "https://www.odoxa.fr/sondage/aujourdhui-david-lisnard-battrait-marine-le-pen-au-second-tour/"
+)
+_UNVERIFIED_OPINIONWAY_SOURCE = (
+    "https://www.lesechos.fr/elections/presidentielle/"
+    "sondage-presidentielle-2027-tous-les-resultats-du-barometre-presitrack-2250959"
+)
+_CHANGED_DOCUMENT_REVIEW = (
+    "Authenticate the replacement PDF and independently review its exact notice, ballot and respondent base."
+)
+_FRENCH_ADMISSION_EVIDENCE = {
+    "10318 changed document": _CHANGED_DOCUMENT_REVIEW,
+    "10339 changed document": _CHANGED_DOCUMENT_REVIEW,
+    "10423 pending numerical review": (
+        "Review each exact published ballot and respondent base; retain the dash as documentary evidence."
+    ),
+    "Odoxa runoff bases unverified": "Authenticate the original matchup tables and their respondent bases.",
+    "OpinionWay source unverified": "Authenticate the original report, exact ballot scores and respondent base.",
+    "exact source and facts under a different institute": (
+        "Bind the source to an exact retained event or authenticate an independent observation."
+    ),
+    "institute and commissioners combined without a reviewed association": (
+        "Authenticate the institute, notice, exact scores and respondent base for a reviewed association."
+    ),
+}
 FRENCH_PAGE = "Liste de sondages sur l'élection présidentielle française de 2027"
 FRENCH_API_URL = "https://fr.wikipedia.org/w/api.php"
 PHASE4_PRODUCTION_MODIFICATION_FILES = (
@@ -137,19 +176,24 @@ POST_CUTOVER_LOGIC_REVIEWS = {
         },
     },
     "commission_notice_coverage.py": {
-        # The same source documents moved to individually authenticated URLs.
-        "review_id": "FR27-COMMISSION-REVIEWED-IDENTITY-RELOCATIONS",
+        # AUDIT-002 extends only independently verified Commission add endpoints.
+        "review_id": "FR27-COMMISSION-REVIEWED-ADD-ENDPOINTS",
         "historical_sha256": "0f467cccb64cb9bfc73ce58f4b874cf6d145233c8bad6736c8bd603a9b19c1b4",
-        "reviewed_sha256": "3767a0c70c9dc6c703e7513e9e6b9d59c23bbffccc91961a5ebbe4cfd116d69d",
+        "reviewed_sha256": "09b2f17f21c4c2c5232ff45c52dc60ed1d4cfb48d3a1cb58b11326a48e58b91e",
         "previous_review": {
-            "review_id": "FR27-COMMISSION-10381-TURNOUT",
-            "reviewed_sha256": "bc429488a56ad19fe77639f7c7e7c0a8291b8c09e88091d83ee45fec7d199412",
+            # The same source documents moved to individually authenticated URLs.
+            "review_id": "FR27-COMMISSION-REVIEWED-IDENTITY-RELOCATIONS",
+            "reviewed_sha256": "3767a0c70c9dc6c703e7513e9e6b9d59c23bbffccc91961a5ebbe4cfd116d69d",
             "previous_review": {
-                "review_id": "FR27-COMMISSION-RECONCILIATION-20261026",
-                "reviewed_sha256": "7a2b67e1508b21154b57e96ad7618e86c5805c48ef34fd202a0ae669d49ce9a2",
+                "review_id": "FR27-COMMISSION-10381-TURNOUT",
+                "reviewed_sha256": "bc429488a56ad19fe77639f7c7e7c0a8291b8c09e88091d83ee45fec7d199412",
                 "previous_review": {
-                    "review_id": "FR27-COMMISSION-ELECTION-BAROMETERS",
-                    "reviewed_sha256": "e49835baf78545eadffae2d3bc9a100fcaca8d93cc0624e3f85ff49ac2352984",
+                    "review_id": "FR27-COMMISSION-RECONCILIATION-20261026",
+                    "reviewed_sha256": "7a2b67e1508b21154b57e96ad7618e86c5805c48ef34fd202a0ae669d49ce9a2",
+                    "previous_review": {
+                        "review_id": "FR27-COMMISSION-ELECTION-BAROMETERS",
+                        "reviewed_sha256": "e49835baf78545eadffae2d3bc9a100fcaca8d93cc0624e3f85ff49ac2352984",
+                    },
                 },
             },
         },
@@ -586,6 +630,29 @@ def _make_second_addition(
     }
     validate_second_round_event(event)
     return event
+
+
+def _unreviewed_admission_reason(
+    row: dict[str, Any],
+    key: FactualKey,
+    retained_source_facts: set[tuple[str, FactualKey]],
+) -> str | None:
+    """Hold ordinary candidates without inferring an institute or selecting a prior event."""
+    url = row["source_url"]
+    if reason := _FRENCH_DOCUMENT_ADMISSION_HOLDS.get(url):
+        return reason
+    if key.round == SECOND_ROUND and url == _UNVERIFIED_ODOXA_RUNOFF_SOURCE:
+        return "Odoxa runoff bases unverified"
+    if (
+        url == _UNVERIFIED_OPINIONWAY_SOURCE
+        and (key.fieldwork_start, key.fieldwork_end) == ("2026-12-08", "2026-12-09")
+    ):
+        return "OpinionWay source unverified"
+    if (url, replace(key, pollster_identity="")) in retained_source_facts:
+        return "exact source and facts under a different institute"
+    if " pour " in row["pollster"].casefold():
+        return "institute and commissioners combined without a reviewed association"
+    return None
 
 
 def _make_normal_first_event(source_record: dict[str, Any]) -> dict[str, Any]:
@@ -1612,6 +1679,7 @@ def reconcile_french_production_source(
     *,
     registry: dict[str, Any] | None = None,
     retain_published_history: bool = False,
+    composite_source_keys: dict[tuple[FactualKey, str], FactualKey] | None = None,
 ) -> RehearsalResult:
     """Apply the one-time audit baseline, then admit new valid French rows.
 
@@ -1941,6 +2009,13 @@ def reconcile_french_production_source(
         for index in exact_indexes.values() for matches in index.values()
     ):
         raise RehearsalError("exact factual identity maps to multiple prior events")
+    retained_source_facts = set()
+    if retain_published_history:
+        retained_source_facts = {
+            (event["source_url"], replace(key, pollster_identity=""))
+            for index in exact_indexes.values() for key, events in index.items()
+            for event in events
+        }
     known_first_facts = set(exact_indexes[FIRST_ROUND])
     if retain_published_history:
         # Reviewed source representations can use a different sample base from
@@ -1974,6 +2049,7 @@ def reconcile_french_production_source(
     audited_additions_present = {FIRST_ROUND: 0, SECOND_ROUND: 0}
     audited_additions_introduced = {FIRST_ROUND: 0, SECOND_ROUND: 0}
     normal_additions = {FIRST_ROUND: 0, SECOND_ROUND: 0}
+    admission_holds = []
     reviewed_canonical_introduced = {FIRST_ROUND: 0, SECOND_ROUND: 0}
     ambiguous_skips = 0
     second_round_evidence_actions = {
@@ -2012,6 +2088,8 @@ def reconcile_french_production_source(
                 mapped["reviewed"][round_name] += 1
                 continue
             retained_key = source_retention.get((round_name, source_record["source_locator"]))
+            if retained_key is None and composite_source_keys:
+                retained_key = composite_source_keys.get((raw_key, source_record["source_url"]))
             if retained_key is not None:
                 if retained_key in classified_canonical_keys:
                     raise RehearsalError("duplicate retained source-variant factual identity")
@@ -2383,6 +2461,18 @@ def reconcile_french_production_source(
                 raise RehearsalError(
                     "unregistered source expands retained candidate facts; explicit correction required"
                 )
+            if retain_published_history and (
+                reason := _unreviewed_admission_reason(source_record, raw_key, retained_source_facts)
+            ):
+                admission_holds.append({
+                    "round": round_name,
+                    "source_locator": source_record["source_locator"],
+                    "pollster": source_record["pollster"],
+                    "source_url": source_record["source_url"],
+                    "reason": reason,
+                    "required_evidence": _FRENCH_ADMISSION_EVIDENCE[reason],
+                })
+                continue
             maker = (
                 _make_normal_first_event
                 if round_name == FIRST_ROUND
@@ -2497,6 +2587,7 @@ def reconcile_french_production_source(
         "source_structure_drift": [],
     }
     if retain_published_history:
+        report["admission_holds"] = admission_holds
         report["extraction_coverage"] = extraction_coverage
         report["historical_retention"] = {
             "missing_rejected_rows": len(missing_rejections),

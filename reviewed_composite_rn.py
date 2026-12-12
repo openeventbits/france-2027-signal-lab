@@ -10,15 +10,21 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from poll_contract import FIRST_ROUND, validate_poll_events
-from poll_migration import exact_factual_key, factual_key_from_dict, pollster_identity
+from poll_migration import FactualKey, exact_factual_key, factual_key_from_dict, pollster_identity
 
 REGISTRY = Path(__file__).with_name("fr27_commission_10205_composite_review.json")
 REVIEW_SHA256 = "63984973841b138a1c13ab88460e988e49cdf2acb32f0bdb7d28c477c34ed168"
 REVIEWED_REVISION = 240570516
+# The byte-identical 001B PDF matches the pinned document and names the institute and buyer on p. 2.
+_RELOCATED_DOCUMENT = (
+    "https://www.commission-des-sondages.fr/files/notices/2026/juin/"
+    "10205-pres-iv-opinionway-jdd-13-juin.pdf"
+)
+_WIKIPEDIA_ATTRIBUTION = "OpinionWay pour Le Journal du dimanche"
 
 
 def _object_json(value) -> str:
@@ -63,6 +69,7 @@ def _anchor(key) -> tuple:
 class CompositeResult:
     events: list[dict]
     handled: dict = field(default_factory=dict)
+    relocated_source_keys: dict[tuple[FactualKey, str], FactualKey] = field(default_factory=dict)
     canonical_ids: list[str] = field(default_factory=list)
     superseded_ids: list[str] = field(default_factory=list)
     covered_persistence_ids: list[str] = field(default_factory=list)
@@ -91,7 +98,11 @@ def reconcile_composite_rn(
                    for k in ("previous_event", "canonical_event")}
     if any(_wave(e) == wave and e["event_id"] not in allowed_ids for e in result.events):
         raise ValueError("10205 incompatible or duplicate prior configuration")
-    source_wave = [row for row in rows if _wave(row) == wave]
+    source_wave = [
+        row for row in rows
+        if _wave(row) == wave or row["source_url"] == _RELOCATED_DOCUMENT
+        or (row["pollster"] == _WIKIPEDIA_ATTRIBUTION and _wave(row)[1:] == wave[1:])
+    ]
     consumed = set()
     for decision in decisions:
         old, new = decision["previous_event"], decision["canonical_event"]
@@ -109,24 +120,35 @@ def reconcile_composite_rn(
             raise ValueError("10205 predecessor/successor missing or altered")
         variants = [(factual_key_from_dict(v["factual_key"], "10205 source key"),
                      v["source_url"]) for v in decision["source_variants"]]
+        relocated = {key for key, url in variants if url == review["evidence"]["source_url"]}
         anchors = {_anchor(key) for key, _url in variants}
         matches = []
         for row in source_wave:
-            key = exact_factual_key(row, sample_scope=row.get("sample_scope", "reported"))
+            raw_key = exact_factual_key(row, sample_scope=row.get("sample_scope", "reported"))
+            url = row["source_url"]
+            key = raw_key
+            if row["pollster"] == _WIKIPEDIA_ATTRIBUTION:
+                key = replace(raw_key, pollster_identity=wave[0])
             if _anchor(key) not in anchors:
                 continue
-            if (key, row["source_url"]) not in variants:
+            if url == _RELOCATED_DOCUMENT:
+                source_matches = key in relocated and "respondent_bases" not in row
+            else:
+                source_matches = (raw_key, url) in variants
+            if not source_matches:
                 raise ValueError("10205 reviewed source facts/provenance changed")
-            matches.append(row)
+            matches.append((row, raw_key))
         if len(matches) > 1:
             raise ValueError("10205 duplicate source configuration")
-        for row in matches:
+        for row, raw_key in matches:
             locator = row["source_locator"]
             if locator in consumed:
                 raise ValueError("10205 duplicate source locator")
             consumed.add(locator)
-            result.handled[locator] = exact_factual_key(
-                new, sample_scope=new.get("sample_scope", "reported"))
+            canonical_key = exact_factual_key(new, sample_scope=new.get("sample_scope", "reported"))
+            result.handled[locator] = canonical_key
+            if row["source_url"] == _RELOCATED_DOCUMENT:
+                result.relocated_source_keys[raw_key, row["source_url"]] = canonical_key
         result.canonical_ids.append(new_id)
         result.covered_persistence_ids.append(old_id)
     if len(consumed) != len(source_wave):
@@ -211,7 +233,9 @@ def prepare_composite_history(
               "canonical_event_ids": sorted(checked.canonical_ids),
               "superseded_event_ids": sorted(checked.superseded_ids),
               "decision_id": "FR27-10205-COMPOSITE-RN"}
-    return view, {"rows": rows, "report": report}
+    return view, {
+        "rows": rows, "report": report, "relocated_source_keys": checked.relocated_source_keys,
+    }
 
 
 def finalize_composite_history(state: dict, events: list[dict]) -> list[dict]:

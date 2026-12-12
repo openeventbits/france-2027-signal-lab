@@ -961,6 +961,7 @@ class Notice10393SampleBaseTests(unittest.TestCase):
         self.assertEqual(len(reader.pages), 66)
         method = reader.pages[2].extract_text()
         self.assertRegex(method, r"2 088 personnes\s+inscrites sur les listes")
+        self.assertRegex(method, r"Toluna Harris Interactive pour M6, RTL et\s+L’Express")
         self.assertRegex(method, r"18 au 19\s+novembre 2026")
         expected = [(38, 1460), (41, 1451), (44, 1453), (50, 1208)]
         bases = {
@@ -1026,6 +1027,54 @@ class Notice10393SampleBaseTests(unittest.TestCase):
             ),
             ([], second, {}, []),
         )
+
+    def test_commissioner_attribution_only_matches_the_reviewed_first_round(self):
+        old_first, old_second = self.prior[FIRST_ROUND], self.prior[SECOND_ROUND]
+        first, second, original_keys, _ = reconcile_sample_bases(
+            self.rows, self.revision, old_first, old_second,
+        )
+        label = "Harris pour M6, RTL et L'Express"
+        source_url = self.review["document_url"]
+        rows = {
+            **self.rows,
+            FIRST_ROUND: [{**row, "source_url": source_url, "pollster": label}
+                          for row in self.rows[FIRST_ROUND]],
+        }
+        before = copy.deepcopy(rows)
+        expected = {
+            exact_factual_key(row): original_keys[exact_factual_key(old)]
+            for row, old in zip(rows[FIRST_ROUND], self.rows[FIRST_ROUND], strict=True)
+        }
+        expected.update({exact_factual_key(row): original_keys[exact_factual_key(row)]
+                         for row in rows[SECOND_ROUND]})
+        self.assertEqual(
+            reconcile_sample_bases(rows, self.revision, first, second),
+            (first, second, expected, []),
+        )
+        self.assertEqual(rows, before)
+        for change in (
+            {"source_url": self.review["source_url"]},
+            {"source_url": "https://example.test/10393.pdf"},
+            {"pollster": label.lower()},
+            {"sample_size": 2089},
+            {"respondent_bases": {"expressed_certain_voters": 1460}},
+            {"fieldwork_start": "2026-11-17"},
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Notice 10393"):
+                altered = copy.deepcopy(rows)
+                altered[FIRST_ROUND][0].update(change)
+                reconcile_sample_bases(altered, self.revision, first, second)
+        altered = copy.deepcopy(rows)
+        altered[FIRST_ROUND][0]["candidates"][0]["score"] += 1
+        with self.assertRaisesRegex(ValueError, "Notice 10393"):
+            reconcile_sample_bases(altered, self.revision, first, second)
+        altered = copy.deepcopy(rows)
+        altered[SECOND_ROUND][0].update(pollster=label, source_url=source_url)
+        with self.assertRaisesRegex(ValueError, "Notice 10393"):
+            reconcile_sample_bases(altered, self.revision, first, second)
+        duplicate = {**rows, FIRST_ROUND: [*rows[FIRST_ROUND], self.rows[FIRST_ROUND][0]]}
+        with self.assertRaisesRegex(ValueError, "duplicate source representations"):
+            reconcile_sample_bases(duplicate, self.revision, first, second)
 
     def test_altered_rows_and_duplicates_cannot_enter_the_mapping(self):
         for mutation in ("score", "sample", "provenance", "duplicate", "missing"):

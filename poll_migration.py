@@ -92,6 +92,12 @@ _OPINIONWAY_10400_URL = (
     "https://www.commission-des-sondages.fr/notices/files/notices/2026/"
     "novembre/10400-pres-iv-vague-5-opinionway-26-novembre.pdf"
 )
+# The 001B review authenticated the same official PDF at this exact destination.
+_OPINIONWAY_10400_REVIEWED_URLS = frozenset({
+    _OPINIONWAY_10400_URL,
+    "https://www.commission-des-sondages.fr/files/notices/2026/"
+    "novembre/10400-pres-iv-vague-5-opinionway-26-novembre.pdf",
+})
 _OPINIONWAY_10400_RUNOFFS = {
     "FR-R2": ("Raphaël Glucksmann", 42, 58),
     "FR-R3": ("Jean-Luc Mélenchon", 31, 69),
@@ -1264,10 +1270,17 @@ def _reviewed_ineligible_first_round_table(table: object) -> bool:
         "Marine Le Pen": 34,
         "Éric Zemmour": 4,
     }
-    source_url = (
-        "https://www.commission-des-sondages.fr/notices/files/notices/"
-        "2026/octobre/10292-pres-vote-blanc-ifop-6-octobre.pdf"
-    )
+    # The relocated 10292 PDF is byte-identical to the pinned Commission document
+    # (AUDIT-001B). These exact pairs were observed in revisions 241991448,
+    # 242065178 and 242115201. The last renders <br> without a text separator.
+    pdf_path = "files/notices/2026/octobre/10292-pres-vote-blanc-ifop-6-octobre.pdf"
+    commission = "https://www.commission-des-sondages.fr/"
+    relocated_url = commission + pdf_path
+    source_attributions = {
+        (commission + "notices/" + pdf_path, "Ifop"),
+        (relocated_url, "Ifop"),
+        (relocated_url, "Ifoppour le Parti du vote blanc"),
+    }
 
     def text(cell: object) -> str:
         # Include hidden descendants: they must not conceal changed evidence.
@@ -1336,7 +1349,25 @@ def _reviewed_ineligible_first_round_table(table: object) -> bool:
         if (normalize_identity(text(metadata[-1])) != "vote blanc"
                 or metadata[-1].xpath(".//a")):
             return False
-        for cell in metadata[3:-1]:
+        for name, cell in zip(expected, metadata[3:-1]):
+            links = cell.xpath(".//a/@href")
+            # Revision 242065178 renders a missing portrait as a MediaWiki upload
+            # link. Only the exact placeholder in the Mélenchon column is reviewed.
+            if (
+                name == "Jean-Luc Mélenchon"
+                and text(polling[0]) == "Ifop"
+                and polling[0].xpath(".//a/@href") == [relocated_url]
+                and text(cell) == "Fichier:Jean Luc en mai 2026- 55261894422 (cropped).jpg"
+                and links == [
+                    "//fr.wikipedia.org/wiki/Aide:Importer_un_fichier?"
+                    "wpDestFile=Jean_Luc_en_mai_2026-_55261894422_(cropped).jpg"
+                ]
+                and len(cell.xpath(
+                    "./span[@typeof='mw:Error mw:File']/a[@class='new']"
+                    "/span[@class='mw-file-element mw-broken-media']"
+                )) == 1
+            ):
+                continue
             if text(cell) or any(
                 not link.startswith(
                     (
@@ -1344,7 +1375,7 @@ def _reviewed_ineligible_first_round_table(table: object) -> bool:
                         "https://fr.wikipedia.org/wiki/Fichier:",
                     )
                 )
-                for link in cell.xpath(".//a/@href")
+                for link in links
             ):
                 return False
         for cell, expected_name in zip(names, expected):
@@ -1357,10 +1388,11 @@ def _reviewed_ineligible_first_round_table(table: object) -> bool:
         if any(text(cell) or cell.xpath(".//a") for cell in decorative):
             return False
 
-        if (text(polling[0]) != "Ifop"
-                or polling[0].xpath(".//a/@href") != [source_url]
+        source_links = polling[0].xpath(".//a")
+        if (len(source_links) != 1 or text(source_links[0]) != "Ifop"
+                or (source_links[0].get("href"), text(polling[0])) not in source_attributions
                 or any(cell.xpath(".//a") for cell in polling[1:])
-                or parse_sample_size(text(polling[2])) != 1548
+                or text(polling[2]) not in {"1 548", "1548"}
                 or parse_french_fieldwork(text(polling[1]), default_year=None)
                 != ("2026-09-09", "2026-09-11")):
             return False
@@ -1913,9 +1945,15 @@ def _review_opinionway_10400_wave(
     revision: int, first_round: list[dict], second_round: list[dict], rejected: list[dict]
 ) -> None:
     """Check the published wave and correct its source-specific pollster typo."""
-    def matches_metadata(record: dict) -> bool:
+    def matches_metadata(record: dict, *, censored: bool = False) -> bool:
+        pollster = record["pollster"]
+        # The relocated censored row names the commissioner identified on PDF p. 2.
+        reviewed_attribution = (
+            censored and record["source_url"] != _OPINIONWAY_10400_URL
+            and pollster == "OpinionWay pour CNews"
+        )
         return (
-            record["pollster"] in {"OpinionWay", "OpinonWay"}
+            (pollster in {"OpinionWay", "OpinonWay"} or reviewed_attribution)
             and record["fieldwork_start"] == "2026-11-25"
             and record["fieldwork_end"] == "2026-11-26"
             and record["sample_size"] == 912
@@ -1923,7 +1961,7 @@ def _review_opinionway_10400_wave(
 
     matchups = set()
     for record in second_round:
-        if record["source_url"] != _OPINIONWAY_10400_URL:
+        if record["source_url"] not in _OPINIONWAY_10400_REVIEWED_URLS:
             continue
         locator = record["source_locator"]
         family = locator.rsplit("r", 1)[0]
@@ -1937,16 +1975,16 @@ def _review_opinionway_10400_wave(
         matchups.add(family)
         record["pollster"] = "OpinionWay"
 
-    if any(record["source_url"] == _OPINIONWAY_10400_URL for record in first_round):
+    if any(record["source_url"] in _OPINIONWAY_10400_REVIEWED_URLS for record in first_round):
         raise ValueError("Commission notice 10400 first-round score is censored")
     if revision >= _OPINIONWAY_10400_REVISION:
         missing = sorted(_OPINIONWAY_10400_RUNOFFS.keys() - matchups)
         if missing:
             raise ValueError(f"French source lacks reviewed notice 10400 runoffs: {missing}")
-        censored = [record for record in rejected if record["source_url"] == _OPINIONWAY_10400_URL]
+        censored = [record for record in rejected if record["source_url"] in _OPINIONWAY_10400_REVIEWED_URLS]
         if (
             len(censored) != 1
-            or not matches_metadata(censored[0])
+            or not matches_metadata(censored[0], censored=True)
             or censored[0]["reason_code"] != "censored_score"
         ):
             raise ValueError("French source lacks the reviewed censored notice 10400 first round")

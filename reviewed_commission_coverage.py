@@ -79,7 +79,7 @@ def _exact_notice_matches(notice: dict, identity: dict) -> bool:
 
 
 def matches_relocated_batch2_notice(notice: dict, identity: dict) -> bool:
-    """Extend an authenticated identity by one exact, paired official relocation."""
+    """Extend an authenticated identity by an exact, paired official relocation."""
     notice_id = identity["notice_id"]
     if notice_id == "commission:10205" and identity.get("survey_metadata") != _10205_FIELDWORK:
         return False

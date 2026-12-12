@@ -11,6 +11,7 @@ import math
 import os
 import re
 import tempfile
+from collections import Counter
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -2069,6 +2070,7 @@ def integrate_french_migration_source(
         previous_first,
         previous_second,
         retain_published_history=retain_published_history,
+        composite_source_keys=composite_state["relocated_source_keys"] if composite_state else None,
     )
     # Only explicitly reviewed corrections may replace retained first-round
     # facts. Keep them outside ordinary new-source/official-wave discovery.
@@ -2256,6 +2258,17 @@ def print_french_reconciliation_diagnostics(report: dict) -> None:
     print("French historical retention: " + json.dumps(
         report["historical_retention"], sort_keys=True,
     ))
+    holds = report.get("admission_holds", ())
+    if holds:
+        counts = Counter(item["reason"] for item in holds)
+        summary = {
+            item["reason"]: {
+                "count": counts[item["reason"]],
+                "required_evidence": item["required_evidence"],
+            }
+            for item in holds
+        }
+        print("WARNING: French numerical admissions held for review: " + json.dumps(summary, sort_keys=True))
     for round_name, coverage in report["extraction_coverage"].items():
         label = "first-round" if round_name == FIRST_ROUND else "runoff"
         message = (
