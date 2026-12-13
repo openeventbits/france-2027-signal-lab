@@ -395,6 +395,9 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             ipsos = next(n for n in current["notices"] if n["notice_id"] == "commission:10415")
             if self.assert_current_10415_coverage(ipsos, first + second):
                 del pending_methods["commission:10415"]
+            odoxa = next(n for n in current["notices"] if n["notice_id"] == "commission:10419")
+            if self.assert_current_10419_coverage(odoxa, first + second):
+                del pending_methods["commission:10419"]
         mandatory = {*self.summary["unresolved_notice_ids"], *pending_methods}
         self.assertEqual(set(current_summary["unresolved_notice_ids"]), mandatory)
         for notice_id, method in pending_methods.items():
@@ -411,6 +414,14 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         self.assertEqual(lane["warnings"], coverage.coverage_warnings(current))
         # New reconciled notices may change current counts, never archival pins.
         self.assertEqual(lane["commission_notice_coverage"], current_summary)
+
+    def assert_current_10419_coverage(self, notice, events):
+        from reviewed_notice_10419 import reconcile_coverage
+
+        expected = copy.deepcopy(notice)
+        expected["coverage"] = reconcile_coverage(expected, events)
+        self.assertEqual(notice, expected)
+        return expected["coverage"]["state"] == "reconciled"
 
     def assert_current_10415_coverage(self, notice, events):
         from reviewed_notice_10415 import reconcile_coverage
@@ -525,7 +536,13 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
                 before = copy.deepcopy(pending)
                 official = [e for e in first + second if e.get("official_notice_id") == notice_id]
                 unresolved = [notice_id]
-                if notice_id == "commission:10415":
+                if notice_id == "commission:10419":
+                    if self.assert_current_10419_coverage(pending, first + second):
+                        self.assertEqual(len(official), 7)
+                        unresolved = []
+                    else:
+                        self.assertFalse(official)
+                elif notice_id == "commission:10415":
                     if self.assert_current_10415_coverage(pending, first + second):
                         self.assertEqual(len(official), 5)
                         unresolved = []

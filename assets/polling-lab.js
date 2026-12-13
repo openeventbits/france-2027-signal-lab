@@ -63,6 +63,7 @@
       scenarios: "SCÉNARIOS",
       sample: "ÉCHANTILLON",
       registeredVoterSample: "ÉCHANTILLON · INSCRITS",
+      intendingVoteBase: "VOTES EXPRIMÉS PARMI LES INSCRITS AYANT L’INTENTION DE VOTER",
       expressedVoteBase: "BASE DU SCÉNARIO · VOTES EXPRIMÉS",
       candidates: "CANDIDATS",
       sourceLabel: "SOURCE",
@@ -165,6 +166,7 @@
       scenarios: "SCENARIOS",
       sample: "SAMPLE",
       registeredVoterSample: "SAMPLE · REGISTERED VOTERS",
+      intendingVoteBase: "EXPRESSED CHOICES AMONG REGISTERED VOTERS INTENDING TO VOTE",
       expressedVoteBase: "BALLOT BASE · EXPRESSED VOTES",
       candidates: "CANDIDATES",
       sourceLabel: "SOURCE",
@@ -896,12 +898,17 @@
 
     const metadata = document.createElement("dl");
     metadata.className = "polling-inspector-meta";
+    const intendingBase = scenario.respondent_bases?.expressed_intending_voters;
     const ballotBase = scenario.respondent_bases?.expressed_certain_voters;
     const sampleLabel = wave.sample_scope === "registered_voters" ? "registeredVoterSample" : "sample";
     const rows = [
       [uiText("pollster"), wave.pollster],
       [uiText("fieldwork"), `${formatDate(wave.fieldwork_start, { short: true })}–${formatDate(wave.fieldwork_end, { short: true })}`],
       [uiText(sampleLabel), wave.sample_size == null ? "—" : `n=${formatInteger(wave.sample_size)}`],
+      ...(Number.isInteger(intendingBase) ? [
+        [uiText("adults"), formatInteger(scenario.respondent_bases.adults)],
+        [uiText("intendingVoteBase"), formatInteger(intendingBase)],
+      ] : []),
       ...(Number.isInteger(ballotBase) ? [[uiText("expressedVoteBase"), formatInteger(ballotBase)]] : []),
       [uiText("publishedLabel"), candidate.published_candidate_name || candidate.candidate_name],
     ];

@@ -754,6 +754,7 @@ def project_candidate_poll_history(
         )
         public_package = _featured_package_public(package)
 
+        bases = package["selected_event"].get("respondent_bases", {})
         for candidate in candidates:
             identifier = candidate["candidate_id"]
             polling = package_projection[identifier]
@@ -768,6 +769,10 @@ def project_candidate_poll_history(
                     "fieldwork_start": public_package["fieldwork_start"],
                     "fieldwork_end": public_package["fieldwork_end"],
                     "sample_size": public_package["sample_size"],
+                    **({"respondent_bases": {
+                        key: value for key, value in bases.items()
+                        if key != "expressed_intending_voters" or polling["selected_hypothesis_score"] is not None
+                    }} if "expressed_intending_voters" in bases else {}),
                     "hypothesis_count": polling["hypothesis_count"],
                     "selected_score": polling[
                         "selected_hypothesis_score"
@@ -2992,7 +2997,7 @@ def _validate_poll_history(
             observation_context,
         )
 
-        if set(observation) != POLL_HISTORY_OBSERVATION_KEYS:
+        if set(observation) - {"respondent_bases"} != POLL_HISTORY_OBSERVATION_KEYS:
             raise CandidateSignalsError(
                 f"{observation_context} has unexpected fields"
             )
@@ -3026,6 +3031,17 @@ def _validate_poll_history(
                 sample_size,
                 f"{observation_context}.sample_size",
             )
+
+        if "respondent_bases" in observation:
+            from poll_respondent_bases import validate_intending_bases
+
+            try:
+                validate_intending_bases(
+                    observation["respondent_bases"], sample_size,
+                    require_ballot=observation["selected_score"] is not None,
+                )
+            except ValueError as error:
+                raise CandidateSignalsError(f"{observation_context}: {error}") from error
 
         try:
             parsed_package_key = json.loads(package_key)

@@ -548,9 +548,17 @@ def render_scenario(
             f"<span>{published_total_label} {_escape(total_value)}</span>"
         )
 
-    ballot_base = scenario.get("respondent_bases", {}).get("expressed_certain_voters")
+    bases = scenario.get("respondent_bases", {})
+    intending_base = bases.get("expressed_intending_voters")
+    ballot_base = bases.get("expressed_certain_voters")
     ballot_meta = ""
-    if ballot_base is not None:
+    if intending_base is not None:
+        ballot_label = (
+            "VOTES EXPRIMÉS PARMI LES INSCRITS AYANT L’INTENTION DE VOTER" if language == "fr"
+            else "EXPRESSED CHOICES AMONG REGISTERED VOTERS INTENDING TO VOTE"
+        )
+        ballot_meta = f"<span>{ballot_label} {_escape(format_integer(intending_base, language))}</span>"
+    elif ballot_base is not None:
         ballot_label = "BASE DU SCÉNARIO · VOTES EXPRIMÉS" if language == "fr" else "BALLOT BASE · EXPRESSED VOTES"
         ballot_meta = f"<span>{ballot_label} {_escape(format_integer(ballot_base, language))}</span>"
 
@@ -985,6 +993,14 @@ def render_page(
     if wave.get("sample_scope") == "registered_voters":
         metric_sample = "ÉCHANTILLON · INSCRITS" if language == "fr" else "SAMPLE · REGISTERED VOTERS"
 
+    adult_sample = ""
+    if wave.get("respondent_bases", {}).get("adults") is not None:
+        adult_label = "adultes" if language == "fr" else "adults"
+        adult_sample = (
+            f'<span>{_escape(format_integer(wave["respondent_bases"]["adults"], language))} '
+            f'{adult_label}</span>'
+        )
+
     first_source_cta = ""
     if sources:
         first_source_cta = (
@@ -1240,7 +1256,7 @@ def render_page(
             <strong>{_escape(fieldwork_range)}</strong>
           </div>
           <div class="poll-detail-metric">
-            <span>{metric_sample}</span>
+            <span>{metric_sample}</span>{adult_sample}
             <strong>n={_escape(sample)}</strong>
           </div>
           <div class="poll-detail-metric">

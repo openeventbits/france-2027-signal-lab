@@ -856,10 +856,16 @@ class RunoffFrontendContractTests(unittest.TestCase):
         html = output["html"]
         self.assertEqual(output["model"]["status"], "agree")
         self.assertEqual(len(output["model"]["selectedMatchup"]["observations"]), 2)
-        self.assertIn("49%", html)
-        self.assertIn("54%", html)
+        closest_panel = html.split('id="hybrid-runoff-closest-title"', 1)[1].split("</section>", 1)[0]
+        expected = self.derived["selected_matchup"]["results"]
+        rendered = output["model"]["selectedMatchup"]["observations"]
+        self.assertEqual([item["candidates"] for item in rendered], [item["candidates"] for item in expected])
+        for result in expected:
+            for candidate in result["candidates"]:
+                self.assertIn(f'<strong>{candidate["score"]:g}%</strong>', closest_panel)
+        self.assertTrue(all(item["sampleSize"] is None for item in rendered))
+        self.assertNotRegex(closest_panel, r"\bn=\d")
         self.assertIn("Archive coverage and history are locally unavailable", html)
-        self.assertNotIn("n=1,582", html)
 
     def test_current_common_matchups_and_selected_structure_are_exact(self):
         output = self.render_real()
