@@ -497,6 +497,7 @@
       fieldwork_start: raw?.fieldwork_start || result.fieldwork_start || "",
       fieldwork_end: raw?.fieldwork_end || result.fieldwork_end || "",
       sampleSize: raw && Number.isInteger(raw.sample_size) ? raw.sample_size : null,
+      ...(raw?.respondent_bases?.expressed_intending_voters ? { respondent_bases: raw.respondent_bases } : {}),
       archiveMatched: Boolean(raw)
     };
   }
@@ -3742,6 +3743,17 @@
           runoffLocaleTag(),
           { maximumFractionDigits: 0 }
         ).format(number);
+    const populations = observation?.respondent_bases;
+    if (Number.isInteger(populations?.expressed_intending_voters)) {
+      const french = runoffLocaleTag().toLowerCase().startsWith("fr");
+      const adults = french ? "adultes" : "adults";
+      const registered = french ? "inscrits" : "registered voters";
+      const expressedLabel = french
+        ? "votes exprimés parmi les inscrits ayant l’intention de voter"
+        : "expressed choices among registered voters intending to vote";
+      return [formatNumber(populations.adults) + " " + adults, formatNumber(value) + " " + registered,
+        formatNumber(populations.expressed_intending_voters) + " " + expressedLabel].join(" · ");
+    }
     const expressed = observation?.respondent_bases?.expressed_certain_voters;
     if (observation?.official_notice_id === "commission:10423" && Number.isInteger(expressed)) {
       const french = runoffLocaleTag().toLowerCase().startsWith("fr");

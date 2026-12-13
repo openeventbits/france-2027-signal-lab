@@ -220,7 +220,12 @@ def _scenario_projection(
         "candidates": candidates,
     }
     if "respondent_bases" in event:
-        projection["respondent_bases"] = dict(event["respondent_bases"])
+        bases = event["respondent_bases"]
+        if "expressed_intending_voters" in bases:
+            from poll_respondent_bases import validate_intending_bases
+
+            validate_intending_bases(bases, event["sample_size"])
+        projection["respondent_bases"] = dict(bases)
     member = reviewed_member(event)
     if member:
         projection.update(source_pollster=event["pollster"],
@@ -422,6 +427,17 @@ def build_poll_explorer(polls: Any) -> dict[str, Any]:
             and all(event.get("sample_scope") == "registered_voters" for event in package["events"])
         ):
             wave["sample_scope"] = "registered_voters"
+        intending_bases = [
+            {key: scenario["respondent_bases"][key] for key in ("adults", "registered_voters")}
+            for scenario in scenarios
+            if "expressed_intending_voters" in scenario.get("respondent_bases", {})
+        ]
+        if intending_bases:
+            if (len(intending_bases) != len(scenarios)
+                or any(bases != intending_bases[0] for bases in intending_bases)
+                or any(event.get("sample_scope") != "registered_voters" for event in package["events"])):
+                raise PollExplorerError("inconsistent expressed-intention wave sample")
+            wave.update(sample_scope="registered_voters", respondent_bases=intending_bases[0])
         if any(reviewed_member(event) for event in package["events"]):
             binding = load_binding()
             if wave_id != binding["canonical_wave_id"]:

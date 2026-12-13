@@ -259,7 +259,17 @@
         }
       }
       const evidence = [formatHypotheses(point.hypothesis_count)];
-      if (Number.isFinite(Number(point.sample_size))) {
+      const populations = point.respondent_bases;
+      if (Number.isInteger(populations?.registered_voters)) {
+        evidence.push(candidateText("adultes", "adults") + " " + formatNumber(populations.adults));
+        evidence.push(candidateText("inscrits", "registered voters") + " " + formatNumber(populations.registered_voters));
+        if (Number.isInteger(populations.expressed_intending_voters)) {
+          evidence.push(candidateText(
+            "votes exprimés parmi les inscrits ayant l’intention de voter",
+            "expressed choices among registered voters intending to vote"
+          ) + " " + formatNumber(populations.expressed_intending_voters));
+        }
+      } else if (Number.isFinite(Number(point.sample_size))) {
         evidence.push(`${candidateText("échantillon", "sample")} ${formatNumber(point.sample_size)}`);
       }
       lines.push(evidence.join(" · "));

@@ -540,6 +540,23 @@ class TaskOnePreservationTests(unittest.TestCase):
                 if path == "assets/candidate-page.js":
                     # Reverse just the reviewed poll citation edit before checking the
                     # original hash. Every other byte, including provider code, is protected.
+                    odoxa_tooltip = (
+                        '      const populations = point.respondent_bases;\n'
+                        '      if (Number.isInteger(populations?.registered_voters)) {\n'
+                        '        evidence.push(candidateText("adultes", "adults") + " " + formatNumber(populations.adults));\n'
+                        '        evidence.push(candidateText("inscrits", "registered voters") + " " + formatNumber(populations.registered_voters));\n'
+                        '        if (Number.isInteger(populations.expressed_intending_voters)) {\n'
+                        '          evidence.push(candidateText(\n'
+                        '            "votes exprimés parmi les inscrits ayant l’intention de voter",\n'
+                        '            "expressed choices among registered voters intending to vote"\n'
+                        '          ) + " " + formatNumber(populations.expressed_intending_voters));\n'
+                        '        }\n'
+                        '      } else if (Number.isFinite(Number(point.sample_size))) {'
+                    ).encode("utf-8")
+                    self.assertEqual(content.count(odoxa_tooltip), 1)
+                    content = content.replace(
+                        odoxa_tooltip, b"      if (Number.isFinite(Number(point.sample_size))) {"
+                    )
                     citation_setup = (
                         b"    const citationScript = document.querySelector("
                         b"'script[src=\"/assets/public-poll-citations.js\"]');\n"

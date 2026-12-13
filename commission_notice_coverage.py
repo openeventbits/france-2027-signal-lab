@@ -497,6 +497,12 @@ def reconcile_commission_notices(
             continue
 
         notice_id = notice["notice_id"]
+        if notice_id == "commission:10419":
+            from reviewed_notice_10419 import reconcile_coverage
+
+            notice["coverage"] = reconcile_coverage(notice, reviewed_published)
+            validate_notice_coverage(notice)
+            continue
         if notice_id == "commission:10415":
             from reviewed_notice_10415 import reconcile_coverage
 

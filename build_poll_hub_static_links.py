@@ -256,6 +256,8 @@ def render_table(
         sample_text = (format_number(wave["respondent_bases"]["adults"], language)
                        + (" adultes" if language == "fr" else " adults") if source
                        else "n=" + format_number(sample_size, language))
+        if not source and wave.get("respondent_bases", {}).get("adults") is not None:
+            sample_text = format_number(sample_size, language) + (" inscrits" if language == "fr" else " registered voters")
         row_attributes = f' data-source-scenario-id="{escape(wave["source_scenario_id"])}"' if source else ""
         link_class = "polling-source-open-link polling-wave-open-link" if source else "polling-wave-open-link"
 
