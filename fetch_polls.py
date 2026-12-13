@@ -2474,6 +2474,13 @@ def main() -> None:
                     events, second_round_events, discovery.registry,
                 )
                 french_report["ifop_10423_admitted"] = admitted_ifop
+
+                from reviewed_notice_10415 import admit_ipsos_10415
+
+                events, admitted_ipsos = admit_ipsos_10415(
+                    events, second_round_events, discovery.registry,
+                )
+                french_report["ipsos_10415_admitted"] = admitted_ipsos
             current_headings = {
                 canonical_french_runoff_heading(
                     normalize_identity(str(section.get("line", "")))

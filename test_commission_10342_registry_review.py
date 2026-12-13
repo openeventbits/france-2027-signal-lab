@@ -384,16 +384,19 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         current_summary = coverage.coverage_summary(current)
         projected = PROJECTED_PENDING_NOTICE_IDS.intersection(n["notice_id"] for n in current["notices"])
         self.assertIn(projected, (frozenset(), PROJECTED_PENDING_NOTICE_IDS))
-        mandatory = {*CURRENT_PENDING_NOTICE_METHODS, *self.summary["unresolved_notice_ids"], *projected}
-        self.assertEqual(set(current_summary["unresolved_notice_ids"]), mandatory)
         pending_methods = {**CURRENT_PENDING_NOTICE_METHODS, **dict.fromkeys(projected, "no_exact_published_wave")}
-        if "commission:10423" in projected:
+        if projected:
             from reviewed_notice_10423 import coverage_method
 
             first = json.loads((ROOT / "polls.json").read_bytes())
             second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
             notice = next(n for n in current["notices"] if n["notice_id"] == "commission:10423")
             pending_methods["commission:10423"] = coverage_method(notice, first + second)
+            ipsos = next(n for n in current["notices"] if n["notice_id"] == "commission:10415")
+            if self.assert_current_10415_coverage(ipsos, first + second):
+                del pending_methods["commission:10415"]
+        mandatory = {*self.summary["unresolved_notice_ids"], *pending_methods}
+        self.assertEqual(set(current_summary["unresolved_notice_ids"]), mandatory)
         for notice_id, method in pending_methods.items():
             pending_records = [n for n in current["notices"] if n["notice_id"] == notice_id]
             self.assertEqual(len(pending_records), 1)
@@ -408,6 +411,14 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         self.assertEqual(lane["warnings"], coverage.coverage_warnings(current))
         # New reconciled notices may change current counts, never archival pins.
         self.assertEqual(lane["commission_notice_coverage"], current_summary)
+
+    def assert_current_10415_coverage(self, notice, events):
+        from reviewed_notice_10415 import reconcile_coverage
+
+        expected = copy.deepcopy(notice)
+        expected["coverage"] = reconcile_coverage(expected, events)
+        self.assertEqual(notice, expected)
+        return expected["coverage"]["state"] == "reconciled"
 
     def assert_current_10393_coverage(self, current):
         review = json.loads(NOTICE_10393_REVIEW.read_bytes())
@@ -513,7 +524,14 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
                 pending = copy.deepcopy(next(n for n in current["notices"] if n["notice_id"] == notice_id))
                 before = copy.deepcopy(pending)
                 official = [e for e in first + second if e.get("official_notice_id") == notice_id]
-                if notice_id == "commission:10423" and official:
+                unresolved = [notice_id]
+                if notice_id == "commission:10415":
+                    if self.assert_current_10415_coverage(pending, first + second):
+                        self.assertEqual(len(official), 5)
+                        unresolved = []
+                    else:
+                        self.assertFalse(official)
+                elif notice_id == "commission:10423" and official:
                     from reviewed_notice_10423 import DOCUMENTARY_METHOD
 
                     self.assertEqual(len(official), 8)
@@ -523,7 +541,7 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
                 summary = coverage.reconcile_commission_notices(
                     {"notices": [pending]}, first, reviewed_events=first + second)
                 self.assertEqual(pending, before)
-                self.assertEqual(summary["unresolved_notice_ids"], [notice_id])
+                self.assertEqual(summary["unresolved_notice_ids"], unresolved)
         turnout = copy.deepcopy(next(n for n in current["notices"] if n["notice_id"] == TURNOUT_NOTICE_ID))
         sud_radio = copy.deepcopy(next(n for n in current["notices"] if n["notice_id"] == SUD_RADIO_NOTICE_ID))
         self.assertFalse(any(e.get("official_notice_id") == TURNOUT_NOTICE_ID for e in first + second))
