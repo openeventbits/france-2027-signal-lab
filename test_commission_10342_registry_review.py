@@ -447,6 +447,10 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         # of the candidate registry/manifest pair under test. The production
         # writer enforces continuity against its input registry before promotion.
         published = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
+        self.assertEqual(
+            {row["notice_id"] for row in current["notices"]},
+            {row["notice_id"] for row in published["notices"]},
+        )
         additional = {
             row["notice_id"]: row for row in published["notices"]
             if coverage.is_relevant_notice(row)
@@ -598,6 +602,10 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         first = json.loads((ROOT / "polls.json").read_bytes())
         second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
         events_before = json.dumps((first, second), allow_nan=False)
+        from reviewed_commission_waves import canonical_digest, load_review, reviewed_decision
+
+        wave_reviews = {record["identity"]["notice_id"]: record for record in load_review().values()}
+        by_event = {event["event_id"]: event for event in first + second}
         pending_ids = set(CURRENT_PENDING_NOTICE_METHODS) | PROJECTED_PENDING_NOTICE_IDS.intersection(
             n["notice_id"] for n in current["notices"]
         )
@@ -607,6 +615,20 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
                 before = copy.deepcopy(pending)
                 official = [e for e in first + second if e.get("official_notice_id") == notice_id]
                 unresolved = [notice_id]
+                reviewed = wave_reviews.get(notice_id)
+                if reviewed and pending["coverage"] == reviewed_decision(reviewed):
+                    # The live entry point applies these exact documentary
+                    # decisions after generic discovery and reconciliation.
+                    expected_official = {
+                        row["event_id"]: row["admission"]
+                        for row in reviewed["observations"] if "admission" in row
+                    }
+                    self.assertEqual(len(official), len(expected_official))
+                    self.assertEqual({event["event_id"]: event for event in official}, expected_official)
+                    for record in reviewed["observations"]:
+                        self.assertIn(record["event_id"], by_event)
+                        self.assertEqual(canonical_digest(by_event[record["event_id"]]), record["event_sha256"])
+                    continue
                 if notice_id == "commission:10414":
                     from reviewed_notice_10414 import reconcile_coverage
 
