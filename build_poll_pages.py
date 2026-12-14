@@ -881,6 +881,46 @@ def render_document(*, language, head, content, asset_prefix, header, footer,
     return ("\n".join(line.rstrip() for line in document.splitlines()) + "\n").encode("utf-8")
 
 
+def render_harris_documentary_evidence(review: dict[str, Any], language: str) -> str:
+    notice_url = review["notice_identity"]["resolved_url"]
+    questionnaire = review["questionnaire_only_runoffs"]
+    if language == "fr":
+        introduction = (
+            "La notice 10414 de Toluna Harris Interactive précise les bases des bulletins. "
+            "Elles comptent les inscrits certains de voter ayant exprimé un choix."
+        )
+        published_label = "Duels dont les résultats sont publiés"
+        questionnaire_label = "Duels du questionnaire sans scores publiés"
+        questionnaire_link = "Voir le questionnaire"
+        notice_label = "Consulter la notice 10414"
+    else:
+        introduction = (
+            "Toluna Harris Interactive notice 10414 gives the ballot bases. "
+            "They count registered voters certain to vote who expressed a choice."
+        )
+        published_label = "Matchups with published results"
+        questionnaire_label = "Questionnaire matchups with no published scores"
+        questionnaire_link = "See the questionnaire"
+        notice_label = "Read notice 10414"
+    published = []
+    for record in review["observations"].values():
+        if record["round"] != "second_round":
+            continue
+        names = _escape(" – ".join(record["matchup"]))
+        base = _escape(format_integer(record["expressed_certain_voters"], language))
+        url = _escape(f"{notice_url}#page={record['commission_page']}")
+        published.append(f'<li><a href="{url}">{names}</a> · n={base}</li>')
+    unpublished = _escape(", ".join(" – ".join(pair) for pair in questionnaire["matchups"]))
+    questionnaire_url = _escape(f"{notice_url}#page={questionnaire['commission_pages'][0]}")
+    return (
+        '<aside class="poll-detail-note">'
+        f'<p>{_escape(introduction)} <a href="{_escape(notice_url)}">{_escape(notice_label)}</a></p>'
+        f'<p><strong>{_escape(published_label)}</strong></p><ul>{"".join(published)}</ul>'
+        f'<p><strong>{_escape(questionnaire_label)}</strong> · {unpublished}. '
+        f'<a href="{questionnaire_url}">{_escape(questionnaire_link)}</a></p></aside>'
+    )
+
+
 def render_page(
     wave: dict[str, Any],
     *,
@@ -921,6 +961,14 @@ def render_page(
     scenarios = int(wave["scenario_count"])
     candidate_count = len(wave.get("candidate_ids", []))
     sources = wave_sources(wave)
+    from reviewed_notice_10414 import NOTICE_ID as HARRIS_NOTICE_ID, load_review as load_harris_review
+
+    harris_documentary = ""
+    harris_notice_url = None
+    if wave.get("documentary_notice_id") == HARRIS_NOTICE_ID:
+        harris_review = load_harris_review()
+        harris_notice_url = harris_review["notice_identity"]["resolved_url"]
+        harris_documentary = render_harris_documentary_evidence(harris_review, language)
 
     prepared_header = prepare_header(header, language, wave)
     prepared_footer = prepare_footer(footer, wave_count)
@@ -1135,6 +1183,8 @@ def render_page(
         },
         "isBasedOn": sources,
     }
+    if harris_notice_url:
+        structured["citation"] = harris_notice_url
 
     structured_json = json.dumps(
         structured,
@@ -1274,7 +1324,7 @@ def render_page(
         </div>
       </section>
 
-      {scope_note}{variation_panel_markup}
+      {scope_note}{variation_panel_markup}{harris_documentary}
 
       <section
         class="poll-detail-panel poll-detail-results"

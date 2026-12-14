@@ -493,10 +493,17 @@ def reconcile_commission_notices(
     reviewed_published = published if reviewed_events is None else list(reviewed_events)
     for notice in registry.get("notices", []):
         synchronize_notice_coverage(notice)
+        notice_id = notice["notice_id"]
+        if notice_id == "commission:10414":
+            from reviewed_notice_10414 import reconcile_coverage
+
+            notice["coverage"] = reconcile_coverage(
+                notice, reviewed_published, complete=reviewed_events is not None,
+            )
+            validate_notice_coverage(notice)
+            continue
         if not is_relevant_notice(notice):
             continue
-
-        notice_id = notice["notice_id"]
         if notice_id == "commission:10419":
             from reviewed_notice_10419 import reconcile_coverage
 

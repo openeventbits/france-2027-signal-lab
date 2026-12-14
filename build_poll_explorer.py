@@ -445,6 +445,20 @@ def build_poll_explorer(polls: Any) -> dict[str, Any]:
             wave.update(study_id=binding["study_id"],
                         source_pollster_labels=sorted({event["pollster"] for event in package["events"]}),
                         source_document=dict(binding["source_document"]))
+        from reviewed_notice_10414 import NOTICE_ID as HARRIS_NOTICE_ID, first_round_publication_review
+
+        if harris_review := first_round_publication_review(package["events"]):
+            wave.update(
+                documentary_notice_id=HARRIS_NOTICE_ID,
+                sample_scope="registered_voters",
+                respondent_bases={
+                    "adults": harris_review["adults"],
+                    "registered_voters": harris_review["registered_voters"],
+                },
+            )
+            for scenario in scenarios:
+                evidence = harris_review["observations"][scenario["event_id"]]
+                scenario["respondent_bases"] = {"expressed_certain_voters": evidence["expressed_certain_voters"]}
         waves.append(wave)
 
         for scenario in scenarios:

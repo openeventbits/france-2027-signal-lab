@@ -23,7 +23,23 @@ from test_commission_notice_discovery import index_html
 
 ROOT = Path(__file__).parent
 NOTICE_ID = "commission:10342"
+ELABE_10430_ID = "commission:10430"
+ELABE_10430_IDENTITY = {
+    "listed_date": "2026-12-12",
+    "category": "Pres",
+    "title": "10430 Pres Les Français et l'élection présidentielle ELABE 12 décembre",
+    "institute": "Elabe",
+    "commissioner": None,
+    "listed_url": "https://www.commission-des-sondages.fr/medias/fichiers/add/2459",
+    "resolved_url": (
+        "https://www.commission-des-sondages.fr/files/notices/2026/decembre/"
+        "10430-pres-les-francais-et-l-election-presidentielle-elabe-12-decembre.pdf"
+    ),
+    "confirmed_rounds": ["first_round", "second_round"],
+    "survey_metadata": {"fieldwork_start": "2026-12-10", "fieldwork_end": "2026-12-11"},
+}
 CURRENT_PENDING_NOTICE_METHODS = {
+    ELABE_10430_ID: "no_exact_published_wave",
     "commission:10362": "no_exact_published_wave",
     "commission:10371": "no_exact_published_wave",
     "commission:10382": "missing_structured_metadata",
@@ -36,6 +52,7 @@ PROJECTED_PENDING_NOTICE_IDS = frozenset({
     "commission:10423", "commission:10424",
 })
 CURRENT_PENDING_DOCUMENT_SHA256 = {
+    ELABE_10430_ID: "e335efbd0dceb9a1df12a57f0dc7cff541f8d877a63a5bde781cf08ff867d4b9",
     "commission:10382": "b6f93bfa317307bb063f37b0baffe153d6fa4c48d0383c433a6cf6fe8b5de3a3",
     # December 10 audit documentary checks found unresolved official configurations.
     "commission:10404": "d19d43de0e1d714f591d539bdd091e030c86fbfbb69eef475d306efbad523acc",
@@ -390,6 +407,8 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
 
             first = json.loads((ROOT / "polls.json").read_bytes())
             second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
+            harris = next(n for n in current["notices"] if n["notice_id"] == "commission:10414")
+            pending_methods["commission:10414"] = self.assert_current_10414_coverage(harris, first + second)["method"]
             notice = next(n for n in current["notices"] if n["notice_id"] == "commission:10423")
             pending_methods["commission:10423"] = coverage_method(notice, first + second)
             ipsos = next(n for n in current["notices"] if n["notice_id"] == "commission:10415")
@@ -407,6 +426,11 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             self.assertEqual(pending["classification"], "unsupported")
             self.assertNotIn("parser", pending)
             self.assertEqual(pending["coverage"], coverage.unresolved_coverage(method))
+            if notice_id == ELABE_10430_ID:
+                self.assertEqual(
+                    {field: pending[field] for field in ELABE_10430_IDENTITY},
+                    ELABE_10430_IDENTITY,
+                )
             if notice_id in CURRENT_PENDING_DOCUMENT_SHA256:
                 self.assertEqual(pending["content_sha256"], CURRENT_PENDING_DOCUMENT_SHA256[notice_id])
         self.assert_current_10393_coverage(current)
@@ -414,6 +438,14 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         self.assertEqual(lane["warnings"], coverage.coverage_warnings(current))
         # New reconciled notices may change current counts, never archival pins.
         self.assertEqual(lane["commission_notice_coverage"], current_summary)
+
+    def assert_current_10414_coverage(self, notice, events):
+        from reviewed_notice_10414 import reconcile_coverage
+
+        reviewed = reconcile_coverage(notice, events)
+        # The published baseline still has no association before this repair runs.
+        self.assertIn(notice["coverage"], (coverage.unresolved_coverage("no_exact_published_wave"), reviewed))
+        return notice["coverage"]
 
     def assert_current_10419_coverage(self, notice, events):
         from reviewed_notice_10419 import reconcile_coverage
@@ -536,7 +568,13 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
                 before = copy.deepcopy(pending)
                 official = [e for e in first + second if e.get("official_notice_id") == notice_id]
                 unresolved = [notice_id]
-                if notice_id == "commission:10419":
+                if notice_id == "commission:10414":
+                    from reviewed_notice_10414 import reconcile_coverage
+
+                    self.assertFalse(official)
+                    self.assert_current_10414_coverage(pending, first + second)
+                    before["coverage"] = reconcile_coverage(pending, first + second)
+                elif notice_id == "commission:10419":
                     if self.assert_current_10419_coverage(pending, first + second):
                         self.assertEqual(len(official), 7)
                         unresolved = []
