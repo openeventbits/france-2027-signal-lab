@@ -2280,6 +2280,24 @@ def print_french_reconciliation_diagnostics(report: dict) -> None:
         print(("WARNING: " if coverage["shortfall"] else "") + message)
 
 
+def validate_registry_retention(previous, successor):
+    """Keep every discovered notice visible across production transactions."""
+    from commission_notice_coverage import is_relevant_notice
+
+    before = {notice["notice_id"]: notice for notice in previous["notices"]}
+    after = {notice["notice_id"]: notice for notice in successor["notices"]}
+    missing = before.keys() - after.keys()
+    lost_relevance = {
+        key for key in before.keys() & after.keys()
+        if is_relevant_notice(before[key]) and not is_relevant_notice(after[key])
+    }
+    if missing or lost_relevance:
+        raise ValueError(
+            f"Commission registry continuity requires review: missing {sorted(missing)}, "
+            f"lost relevance {sorted(lost_relevance)}"
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -2372,8 +2390,10 @@ def main() -> None:
         args.commission_registry_output or args.commission_registry
     )
     try:
-        discovery = discover_registry(load_registry(registry_path))
-    except (OSError, CommissionNoticeError) as error:
+        previous_registry = load_registry(registry_path)
+        discovery = discover_registry(previous_registry)
+        validate_registry_retention(previous_registry, discovery.registry)
+    except (OSError, ValueError, CommissionNoticeError) as error:
         parser.error(f"Commission notice discovery failed: {error}")
 
     if args.discover_commission_notices:
@@ -2652,6 +2672,7 @@ def main() -> None:
         coverage_counts = reconcile_notice_coverage(
             discovery.registry, [*events, *second_round_events],
         )
+    validate_registry_retention(previous_registry, discovery.registry)
     closest_derivation = derive_closest_tested_runoff(second_round_events)
 
     generated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")

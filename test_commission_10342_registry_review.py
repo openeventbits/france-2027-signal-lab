@@ -418,7 +418,21 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             if self.assert_current_10419_coverage(odoxa, first + second):
                 del pending_methods["commission:10419"]
         mandatory = {*self.summary["unresolved_notice_ids"], *pending_methods}
-        self.assertEqual(set(current_summary["unresolved_notice_ids"]), mandatory)
+        # Additional discoveries come from the published registry, independently
+        # of the candidate registry/manifest pair under test. The production
+        # writer enforces continuity against its input registry before promotion.
+        published = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
+        additional = {
+            row["notice_id"]: row for row in published["notices"]
+            if coverage.is_relevant_notice(row)
+            and row.get("coverage", {}).get("state") == "unresolved"
+            and row["notice_id"] not in mandatory
+        }
+        self.assertEqual(set(current_summary["unresolved_notice_ids"]), mandatory | additional.keys())
+        self.assertEqual(
+            {row["notice_id"]: row for row in current["notices"] if row["notice_id"] in additional},
+            additional,
+        )
         for notice_id, method in pending_methods.items():
             pending_records = [n for n in current["notices"] if n["notice_id"] == notice_id]
             self.assertEqual(len(pending_records), 1)
@@ -636,6 +650,25 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             changed["warnings"] = warnings
             with self.subTest(warnings=warnings), self.assertRaises(AssertionError):
                 self.assert_current_publication_coverage(current, changed)
+
+    def test_production_notice_continuity_is_independent_of_the_dashboard_inventory(self):
+        from fetch_polls import validate_registry_retention
+
+        new = {
+            "notice_id": "commission:99999",
+            "classification": "unsupported",
+            "coverage": coverage.unresolved_coverage("no_exact_published_wave"),
+        }
+        empty = {"notices": []}
+        published = {"notices": [new]}
+        validate_registry_retention(empty, published)
+        validate_registry_retention(published, published)
+        with self.assertRaisesRegex(ValueError, "missing.*commission:99999"):
+            validate_registry_retention(published, empty)
+        with self.assertRaisesRegex(ValueError, "lost relevance.*commission:99999"):
+            validate_registry_retention(
+                published, {"notices": [{**new, "classification": "excluded_non_voting"}]},
+            )
 
     def test_current_publication_rejects_changed_pending_scope_even_with_matching_manifest(self):
         current, lane = self.current_publication_inputs()
