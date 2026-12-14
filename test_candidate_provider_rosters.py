@@ -687,7 +687,7 @@ class ProviderRosterTests(unittest.TestCase):
             self.assertEqual(changed, {*repair.OUTPUTS, "candidate_candidacy_status.json",
                 "candidate_signals.json", "candidate_visibility_history.json", "candidate_agenda_history.json",
                 "index.html", "en/index.html", "publication_manifest.json",
-                "route_registry.json", "sitemap-core.xml", "sitemap-candidates.xml", "sitemap.xml"})
+                "route_registry.json", "sitemap-core.xml", "sitemap.xml"})
 
     def test_actual_workflow_post_rebase_regeneration_and_exact_generated_scope(self):
         self.workflow_transaction()
