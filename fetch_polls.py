@@ -23,6 +23,7 @@ import pandas as pd
 from lxml import html as lxml_html
 from pypdf import PdfReader
 
+from build_runoff_projection import build_runoff_projection
 from commission_notice_discovery import (
     CommissionNoticeError,
     atomic_write_registry,
@@ -1395,180 +1396,6 @@ def fetch_second_round_events() -> tuple[list[dict], dict]:
     return events, audit
 
 
-def derive_closest_tested_runoff(events: list[dict]) -> dict:
-    """Derive agreement from exact common matchups in the newest valid window."""
-    current_events = [
-        event for event in events if event["source_scope"] == "current_tested"
-    ]
-    windows: dict[tuple[str, str], list[dict]] = {}
-    for event in current_events:
-        window = (event["fieldwork_start"], event["fieldwork_end"])
-        windows.setdefault(window, []).append(event)
-
-    selected_window: tuple[str, str] | None = None
-    selected_by_pollster: dict[str, dict[str, dict]] = {}
-    common_keys: set[str] = set()
-    for window in sorted(windows, key=lambda item: (item[1], item[0]), reverse=True):
-        by_pollster: dict[str, dict[str, dict]] = {}
-        duplicate = False
-        for event in windows[window]:
-            pollster_events = by_pollster.setdefault(event["pollster"], {})
-            if event["matchup_key"] in pollster_events:
-                duplicate = True
-                break
-            pollster_events[event["matchup_key"]] = event
-        if duplicate:
-            raise ValueError(
-                f"duplicate pollster/matchup record in fieldwork window {window}"
-            )
-        if len(by_pollster) < 2:
-            continue
-        if any(len(pollster_events) < 2 for pollster_events in by_pollster.values()):
-            continue
-        intersection = set.intersection(
-            *(set(pollster_events) for pollster_events in by_pollster.values())
-        )
-        if len(intersection) < 2:
-            continue
-        selected_window = window
-        selected_by_pollster = by_pollster
-        common_keys = intersection
-        break
-
-    if selected_window is None:
-        return {
-            "status": "insufficient",
-            "message": (
-                "No recent common testing window has enough pollsters and "
-                "matchups."
-            ),
-            "secondary_message": None,
-            "fieldwork_window": None,
-            "pollster_count": 0,
-            "common_matchup_count": 0,
-            "selected_matchup": None,
-            "pollsters": [],
-            "common_matchups": [],
-        }
-
-    pollster_names = sorted(selected_by_pollster, key=normalize)
-    closest_keys: dict[str, list[str]] = {}
-    for pollster in pollster_names:
-        common_events = selected_by_pollster[pollster]
-        minimum = min(common_events[key]["margin"] for key in common_keys)
-        closest_keys[pollster] = sorted(
-            key
-            for key in common_keys
-            if common_events[key]["margin"] == minimum
-        )
-
-    if any(len(keys) > 1 for keys in closest_keys.values()):
-        status = "ambiguous"
-    elif len({keys[0] for keys in closest_keys.values()}) == 1:
-        status = "agree"
-    else:
-        status = "split"
-
-    selected_key = closest_keys[pollster_names[0]][0] if status == "agree" else None
-    if status == "agree" and len(pollster_names) == 2:
-        message = "Both pollsters agree this is the closest tested runoff"
-    elif status == "agree":
-        message = (
-            f"All {len(pollster_names)} pollsters agree this is the closest "
-            "tested runoff"
-        )
-    elif status == "split":
-        message = "Pollsters identify different closest tested runoffs"
-    else:
-        message = "At least one pollster has a tie for the closest tested runoff"
-
-    secondary_message = None
-    if status == "agree" and selected_key is not None:
-        selected_margins = {
-            selected_by_pollster[pollster][selected_key]["margin"]
-            for pollster in pollster_names
-        }
-        if len(selected_margins) > 1:
-            secondary_message = "Same closest matchup, different distance."
-
-    def result_record(event: dict) -> dict:
-        return {
-            "event_id": event["event_id"],
-            "pollster": event["pollster"],
-            "candidates": event["candidates"],
-            "margin": event["margin"],
-            "source_url": event["source_url"],
-        }
-
-    common_matchups: list[dict] = []
-    for matchup_key in sorted(common_keys):
-        representative = selected_by_pollster[pollster_names[0]][matchup_key]
-        common_matchups.append(
-            {
-                "matchup_key": matchup_key,
-                "candidates": [
-                    candidate["name"] for candidate in representative["candidates"]
-                ],
-                "results": [
-                    result_record(selected_by_pollster[pollster][matchup_key])
-                    for pollster in pollster_names
-                ],
-            }
-        )
-
-    pollsters = []
-    for pollster in pollster_names:
-        pollsters.append(
-            {
-                "pollster": pollster,
-                "closest_matchups": [
-                    {
-                        "matchup_key": key,
-                        "candidates": [
-                            candidate["name"]
-                            for candidate in selected_by_pollster[pollster][key][
-                                "candidates"
-                            ]
-                        ],
-                        "result": result_record(
-                            selected_by_pollster[pollster][key]
-                        ),
-                    }
-                    for key in closest_keys[pollster]
-                ],
-            }
-        )
-
-    selected_matchup = None
-    if selected_key is not None:
-        representative = selected_by_pollster[pollster_names[0]][selected_key]
-        selected_matchup = {
-            "matchup_key": selected_key,
-            "candidates": [
-                candidate["name"] for candidate in representative["candidates"]
-            ],
-            "results": [
-                result_record(selected_by_pollster[pollster][selected_key])
-                for pollster in pollster_names
-            ],
-        }
-
-    return {
-        "status": status,
-        "message": message,
-        "secondary_message": secondary_message,
-        "fieldwork_window": {
-            "start": selected_window[0],
-            "end": selected_window[1],
-        },
-        "pollster_count": len(pollster_names),
-        "common_matchup_count": len(common_keys),
-        "selected_matchup": selected_matchup,
-        "pollsters": pollsters,
-        "common_matchups": common_matchups,
-    }
-
-
 def fetch_pdf(notice: dict) -> PdfReader:
     """Fetch a registry notice and retain its resolved URL and digest."""
     document = fetch_official_url(notice["listed_url"], "GET")
@@ -2681,7 +2508,6 @@ def main() -> None:
         from reviewed_commission_waves import reconcile_reviewed_waves
         coverage_counts = reconcile_reviewed_waves(discovery.registry, [*events, *second_round_events])
     validate_registry_retention(previous_registry, discovery.registry)
-    closest_derivation = derive_closest_tested_runoff(second_round_events)
 
     generated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     source_metadata = {
@@ -2701,17 +2527,7 @@ def main() -> None:
         "source": source_metadata,
         "events": second_round_events,
     }
-    closest_output_data = {
-        "schema_version": "1.0",
-        "generated_at": generated_at,
-        **closest_derivation,
-        "source": source_metadata,
-        "disclosure": (
-            "Uses exact reported scores and margins for common matchups in one "
-            "shared fieldwork window. No averages, combined scores, synthetic "
-            "margins, win probabilities, or forecasts are calculated."
-        ),
-    }
+    closest_output_data = build_runoff_projection(second_round_output_data)
 
     # All network parsing and validation completes before any output is written.
     output = Path(args.output)
@@ -2809,7 +2625,7 @@ def main() -> None:
         f"{second_round_audit['excluded_comparison_rows']}"
     )
     print(f"Wrote second-round events to {second_round_output}")
-    print(f"Closest tested runoff status: {closest_derivation['status']}")
+    print(f"Closest tested runoff status: {closest_output_data['status']}")
     print(f"Wrote closest tested runoff to {closest_runoff_output}")
 
 

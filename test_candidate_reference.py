@@ -7,7 +7,7 @@ import copy
 import json
 import re
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1990,182 +1990,56 @@ class CandidateReferenceTests(unittest.TestCase):
                     self.assertNotRegex(visible, r"\b(?:None|null)\b")
 
     def test_related_profiles_use_declared_candidacy_rotation(self):
-        page_index = reference.project_candidate_page_index(
-            self.sources["candidate_candidacy_status"]
-        )
-
-        ordered = page_index["candidates"]
-
-        current_index = next(
-            index
-            for index, item in enumerate(ordered)
-            if item["candidate_id"] == "marine-le-pen"
-        )
-
-        rotated = (
-            ordered[current_index + 1:]
-            + ordered[:current_index]
-        )
-
-        expected = [
-            item["candidate_id"]
-            for item in rotated
-            if item["status"] == "declared"
-        ][:8]
-
-        actual = [
-            item["candidate_id"]
-            for item in self.projection["related_candidates"]
+        candidate_id = "maya-fixture"
+        later_ids = [f"zoe-fixture-{number}" for number in range(7)]
+        fixture_order = [
+            ("alice-fixture", "declared"),
+            ("bruno-fixture", "declared"),
+            (candidate_id, "declared"),
+            ("nora-fixture", "primary_contender"),
+            *((identifier, "declared") for identifier in later_ids),
         ]
+        page_index = {"candidates": [
+            {
+                "candidate_id": identifier,
+                "candidate_name": identifier.replace("-", " ").title(),
+                "status": status,
+                "routes": {"fr": f"/candidates/{identifier}/", "en": f"/en/candidates/{identifier}/"},
+            }
+            for identifier, status in fixture_order
+        ]}
+        with patch.object(reference, "project_candidate_page_index", return_value=page_index):
+            related = reference._related_candidate_projection({}, candidate_id, ROOT)
 
-        self.assertEqual(actual, expected)
-        self.assertLessEqual(len(actual), 8)
-        self.assertEqual(len(actual), len(set(actual)))
-        self.assertNotIn("marine-le-pen", actual)
+        self.assertEqual([item["candidate_id"] for item in related], [*later_ids, "alice-fixture"])
+        self.assertTrue(all(item["status"] == "declared" for item in related))
 
-        self.assertTrue(
-            all(
-                item["status"] == "declared"
-                for item in self.projection["related_candidates"]
-            )
-        )
-
+        projection = {**self.projection, "related_candidates": related}
         hud = reference.derive_hud_metrics(self.sources)
+        for lang, title, prefix, link_label in (
+            ("fr", "AUTRES CANDIDATURES DÉCLARÉES", "", "VOIR TOUS LES CANDIDATS →"),
+            ("en", "OTHER DECLARED CANDIDATES", "/en", "VIEW ALL CANDIDATES →"),
+        ):
+            with self.subTest(lang=lang):
+                rendered = reference.render_html(projection, hud, lang=lang).decode("utf-8")
+                self.assertIn(f'<h2 id="related-candidates-title">{title}</h2>', rendered)
+                self.assertIn(f'href="{prefix}/candidates/">{link_label}', rendered)
+                self.assertIn('id="related-candidates"', rendered)
+                self.assertNotIn("candidate-related-status", rendered)
+                self.assertNotIn('id="sources"', rendered)
+                for item in related:
+                    self.assertIn(f'href="{item["routes"][lang]}"', rendered)
+                if lang == "fr":
+                    self.assertIn("POURSUIVRE L’EXPLORATION", rendered)
 
-        rendered_fr = reference.render_html(
-            self.projection,
-            hud,
-            lang="fr",
-        ).decode("utf-8")
+        non_declared_fr = reference._render_related_candidates(related, "primary_contender")
+        self.assertIn('<h2 id="related-candidates-title">CANDIDATURES DÉCLARÉES</h2>', non_declared_fr)
 
-        rendered_en = reference.render_html(
-            self.projection,
-            hud,
-            lang="en",
-        ).decode("utf-8")
-
-        self.assertIn(
-            "POURSUIVRE L’EXPLORATION",
-            rendered_fr,
-        )
-
-        self.assertIn(
-            (
-                '<h2 id="related-candidates-title">'
-                "AUTRES CANDIDATURES DÉCLARÉES"
-                "</h2>"
-            ),
-            rendered_fr,
-        )
-
-        self.assertIn(
-            (
-                '<h2 id="related-candidates-title">'
-                "OTHER DECLARED CANDIDATES"
-                "</h2>"
-            ),
-            rendered_en,
-        )
-
-        self.assertIn(
-            'href="/candidates/">'
-            "VOIR TOUS LES CANDIDATS →",
-            rendered_fr,
-        )
-
-        self.assertIn(
-            'href="/en/candidates/">'
-            "VIEW ALL CANDIDATES →",
-            rendered_en,
-        )
-
-        self.assertNotIn(
-            "candidate-related-status",
-            rendered_fr,
-        )
-
-        for item in self.projection["related_candidates"]:
-            candidate_id = item["candidate_id"]
-
-            self.assertIn(
-                f'href="/candidates/{candidate_id}/"',
-                rendered_fr,
-            )
-
-            self.assertIn(
-                f'href="/en/candidates/{candidate_id}/"',
-                rendered_en,
-            )
-
-        # Control the rendering branch without relying on a live candidacy status.
-        non_declared = copy.deepcopy(reference.build_projection(
-            self.sources,
-            ROOT,
-            candidate_id="marine-tondelier",
-        ))
-        non_declared["candidate"]["status"] = "primary_contender"
-
-        self.assertEqual(
-            non_declared["candidate"]["status"],
-            "primary_contender",
-        )
-
-        self.assertTrue(
-            all(
-                item["status"] == "declared"
-                for item in non_declared["related_candidates"]
-            )
-        )
-
-        non_declared_fr = reference.render_html(
-            non_declared,
-            hud,
-            lang="fr",
-        ).decode("utf-8")
-
-        non_declared_en = reference.render_html(
-            non_declared,
-            hud,
-            lang="en",
-        ).decode("utf-8")
-
-        self.assertIn(
-            (
-                '<h2 id="related-candidates-title">'
-                "CANDIDATURES DÉCLARÉES"
-                "</h2>"
-            ),
-            non_declared_fr,
-        )
-
-        self.assertIn(
-            (
-                '<h2 id="related-candidates-title">'
-                "DECLARED CANDIDATES"
-                "</h2>"
-            ),
-            non_declared_en,
-        )
-
-        self.assertNotIn(
-            'id="sources"',
-            rendered_fr,
-        )
-
-        self.assertNotIn(
-            'id="sources"',
-            rendered_en,
-        )
-
-        self.assertIn(
-            'id="related-candidates"',
-            rendered_fr,
-        )
-
-        self.assertIn(
-            ".candidate-related-grid",
-            self.css,
-        )
+        english_parser = reference._CandidateEnglishHTMLParser()
+        english_parser.feed(non_declared_fr)
+        english_parser.close()
+        self.assertIn('<h2 id="related-candidates-title">DECLARED CANDIDATES</h2>', "".join(english_parser.parts))
+        self.assertIn(".candidate-related-grid", self.css)
 
     def test_polling_runoff_methodology_is_tooltip_only_and_wide_chart_is_compact(self):
         polling_section = self._section_html(
@@ -3486,22 +3360,55 @@ class CandidatePollHistoryGenericTests(unittest.TestCase):
 
 class CandidateEventClockTests(unittest.TestCase):
     def test_candidate_event_reference_date_is_independent_of_media_window(self):
-        source = (
-            ROOT / "build_candidate_reference.py"
-        ).read_text(encoding="utf-8")
+        class FrozenDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                instant = datetime(2025, 12, 31, 23, 30, tzinfo=timezone.utc)
+                return instant.astimezone(tz) if tz is not None else instant.replace(tzinfo=None)
 
-        self.assertIn(
-            "reference_date = _event_reference_date()",
-            source,
-        )
-        self.assertNotIn(
-            'reference_date = date.fromisoformat(period["end_date"])',
-            source,
-        )
-        self.assertIn(
-            'ZoneInfo("Europe/Paris")',
-            source,
-        )
+        sources = reference.load_sources(ROOT)
+        signals = sources["candidate_signals"]["candidates"]
+        candidate = next(item for item in signals if item["candidate_id"] == reference.CANDIDATE_ID)
+        candidate["campaign_attention"].update(record_count=0, publisher_count=0)
+        news = sources["news_wire"]
+        news["candidate_watch"] = []
+        media_period = news["candidate_visibility"]["current_period"]
+        media_period.update(start_date="2025-12-20", candidate_metrics=[])
+        event = {
+            "event_id": "test-new-year-event",
+            "candidate_ids": [reference.CANDIDATE_ID],
+            "event_type": "meeting",
+            "title": "New Year meeting",
+            "scheduled_start": "2026-01-01",
+            "time_precision": "date",
+            "timezone": "Europe/Paris",
+            "status": "scheduled",
+            "evidence_status": "confirmed",
+        }
+        sources["campaign_events"] = {
+            "campaign_events": [event],
+            "institutional_milestones": [],
+            "event_watch": [],
+        }
+        with patch.object(reference, "datetime", FrozenDateTime):
+            for media_end in ("2025-12-26", "2025-12-31"):
+                with self.subTest(media_end=media_end):
+                    media_period["end_date"] = media_end
+                    projection = reference.build_projection(sources, ROOT, _sources_validated=True)
+                    self.assertEqual(projection["freshness"]["media_period_end"], media_end)
+                    self.assertEqual(projection["events"]["reference_date"], "2026-01-01")
+                    self.assertEqual(
+                        [item["event_id"] for item in projection["events"]["upcoming"]],
+                        [event["event_id"]],
+                    )
+                    self.assertEqual(projection["events"]["recent"], [])
+
+            explicit = reference.build_projection(
+                sources, ROOT, _sources_validated=True, reference_date=date(2026, 1, 2),
+            )["events"]
+            self.assertEqual(explicit["reference_date"], "2026-01-02")
+            self.assertEqual(explicit["upcoming"], [])
+            self.assertEqual([item["event_id"] for item in explicit["recent"]], [event["event_id"]])
 
     def test_generated_events_partition_around_reference_date(self):
         for data_path in sorted(

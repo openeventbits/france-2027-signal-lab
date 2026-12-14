@@ -528,6 +528,14 @@ jobs:
             --previous-registry /tmp/candidate-registry-before.json \
             --expected-registry /tmp/candidate_candidacy_status.json
 
+      - name: Rebuild active runoff projection on registry change
+        if: steps.registry.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          exec 2> >(tee /tmp/candidate-universe-error.txt >&2)
+          python -B build_runoff_projection.py
+
       - name: Rebuild publication manifest on registry change
         id: manifest
         if: steps.registry.outputs.changed == 'true'
@@ -576,7 +584,7 @@ jobs:
           unexpected="$(
             git status --porcelain=v1 --untracked-files=all \
               | sed -E 's/^...//' \
-              | grep -Ev '^((candidate_candidacy_status|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|publication_manifest)\.json|index\.html|en/index\.html|route_registry\.json|sitemap(-core|-candidates)?\.xml)$' \
+              | grep -Ev '^((candidate_candidacy_status|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|closest_tested_runoff|publication_manifest)\.json|index\.html|en/index\.html|route_registry\.json|sitemap(-core|-candidates)?\.xml)$' \
               || true
           )"
           if [[ -n "$unexpected" ]]; then
@@ -606,6 +614,7 @@ jobs:
           git add -- \
             candidate_candidacy_status.json \
             campaign_events.json \
+            closest_tested_runoff.json \
             candidate_signals.json \
             candidate_agenda_history.json \
             candidate_visibility_history.json \
@@ -623,6 +632,7 @@ jobs:
           git commit -m "Update candidate universe" -- \
             candidate_candidacy_status.json \
             campaign_events.json \
+            closest_tested_runoff.json \
             candidate_signals.json \
             candidate_agenda_history.json \
             candidate_visibility_history.json \
@@ -639,6 +649,7 @@ jobs:
 
           git fetch origin main
           git rebase origin/main
+          python -B build_runoff_projection.py
 
           # Reconcile from the newest main evidence, never a stale rebased copy.
           mkdir -p /tmp/candidate-provider-upstream
@@ -792,6 +803,7 @@ jobs:
 
           if ! git diff --quiet -- \
             campaign_events.json \
+            closest_tested_runoff.json \
             candidate_signals.json \
             candidate_agenda_history.json \
             candidate_visibility_history.json \
@@ -808,6 +820,7 @@ jobs:
           then
             git add -- \
               campaign_events.json \
+              closest_tested_runoff.json \
               candidate_signals.json \
               candidate_agenda_history.json \
               candidate_visibility_history.json \
@@ -828,7 +841,7 @@ jobs:
           unexpected="$(
             git status --porcelain=v1 --untracked-files=all \
               | sed -E 's/^...//' \
-              | grep -Ev '^((candidate_candidacy_status|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|publication_manifest)\.json|index\.html|en/index\.html|route_registry\.json|sitemap(-core|-candidates)?\.xml)$' \
+              | grep -Ev '^((candidate_candidacy_status|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|closest_tested_runoff|publication_manifest)\.json|index\.html|en/index\.html|route_registry\.json|sitemap(-core|-candidates)?\.xml)$' \
               || true
           )"
           if [[ -n "$unexpected" ]]; then
@@ -856,6 +869,7 @@ jobs:
           python -B build_search_entrypoints.py --check
           python -B build_route_registry.py --candidate-and-core-only --check
           python -B build_sitemaps.py --check
+          python -B build_runoff_projection.py --check
           python -B build_publication_manifest.py \
             --published-at "$final_published_at"
           python -B build_publication_manifest.py \
@@ -864,6 +878,7 @@ jobs:
           git diff --exit-code -- \
             candidate_candidacy_status.json \
             campaign_events.json \
+            closest_tested_runoff.json \
             candidate_signals.json \
             candidate_agenda_history.json \
             candidate_visibility_history.json \

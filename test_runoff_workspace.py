@@ -9,11 +9,9 @@ import shutil
 import subprocess
 import unittest
 
-from fetch_polls import (
-    SECOND_ROUND,
-    derive_closest_tested_runoff,
-    validate_second_round_event,
-)
+from build_runoff_projection import build_runoff_projection, derive_closest_tested_runoff
+from candidate_candidacy_status import load_candidate_candidacy_status
+from fetch_polls import SECOND_ROUND, validate_second_round_event
 from poll_contract import make_event_id, make_scenario_key
 
 
@@ -188,6 +186,7 @@ def agreed_payload(results: list[dict] | None = None) -> dict:
     }
     return {
         "status": "agree",
+        "active_event_ids": [item["event_id"] for item in results],
         "message": "Pollsters agree on the closest tested runoff",
         "disclosure": "Source-reported second-round observations.",
         "fieldwork_window": {"start": "2026-07-01", "end": "2026-07-02"},
@@ -203,6 +202,7 @@ def unresolved_payload(status: str) -> dict:
     result = frontend_result("Ifop", 4)
     return {
         "status": status,
+        "active_event_ids": [],
         "message": f"Synthetic {status} characterization",
         "disclosure": "Source-reported second-round observations.",
         "fieldwork_window": {"start": "2026-07-01", "end": "2026-07-02"},
@@ -733,13 +733,78 @@ class RunoffBackendDerivationTests(unittest.TestCase):
             self.assertEqual(derive_closest_tested_runoff(list(permutation)), expected)
 
 
+class RunoffEligibilityTests(unittest.TestCase):
+    def test_projection_reselects_the_closest_matchup_when_eligibility_changes(self):
+        status_date = "2026-07-01"
+        source = {
+            "publisher": "French Wikipedia",
+            "page_title": "Synthetic candidate registry",
+            "page_url": "https://fr.wikipedia.org/wiki/Synthetic_candidate_registry",
+            "revision_id": 1,
+            "revision_timestamp": f"{status_date}T00:00:00Z",
+            "revision_url": "https://fr.wikipedia.org/w/index.php?title=Synthetic+candidate+registry&oldid=1",
+        }
+        registry = {
+            "schema_version": "2.0", "status_as_of": status_date, "source": source,
+            "candidates": [
+                {
+                    "candidate_id": identifier, "candidate_name": name,
+                    "status": status, "display_tier": tier, "status_as_of": status_date,
+                    "source_date": status_date, "source_url": source["revision_url"],
+                    "source_title": source["page_title"], "source_publisher": source["publisher"],
+                    "status_note": "Synthetic test candidate.", "upstream_presence": presence,
+                    "wikipedia_article": None, "previous_names": previous_names,
+                }
+                for identifier, name, status, tier, presence, previous_names in (
+                    ("anaise-active", "Anaïse Active", "declared", "main", "present", ["Anaïse Ancienne"]),
+                    ("bruno-actif", "Bruno Actif", "declared", "main", "present", []),
+                    ("camille-possible", "Camille Possible", "active_potential", "secondary", "present", []),
+                    ("diane-retiree", "Diane Retirée", "withdrawn", "hidden", "present", []),
+                    ("elliot-absent", "Elliot Absent", "declared", "main", "temporarily_missing", []),
+                )
+            ],
+        }
+        chosen = ("Anaise Ancienne", "Bruno Actif")
+        withdrawn = ("Diane Retirée", "Bruno Actif")
+        archive = {
+            "generated_at": "2026-07-01T00:00:00Z", "source": {},
+            "events": [
+                margin_event(pollster, matchup, margin)
+                for pollster in ("Pollster A", "Pollster B")
+                for matchup, margin in (
+                    (("Elliot Absent", "Bruno Actif"), 0),
+                    (("Unknown Person", "Bruno Actif"), 1),
+                    (withdrawn, 2),
+                    (chosen, 4),
+                    (("Camille Possible", "Bruno Actif"), 8),
+                )
+            ],
+        }
+        original = copy.deepcopy(archive)
+
+        projection = build_runoff_projection(archive, registry)
+        self.assertEqual(projection["selected_matchup"]["candidates"], list(chosen))
+        self.assertEqual(projection["common_matchup_count"], 2)
+        self.assertEqual(len(projection["active_event_ids"]), 4)
+
+        registry["candidates"][3].update(status="declared", display_tier="main")
+        restored = build_runoff_projection(archive, registry)
+        self.assertEqual(restored["selected_matchup"]["candidates"], list(withdrawn))
+        self.assertEqual(restored["common_matchup_count"], 3)
+        self.assertEqual(len(restored["active_event_ids"]), 6)
+        self.assertEqual(archive, original)
+
+
 class RunoffFrontendContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.derived = json.loads(RUNOFF_DERIVED.read_text(encoding="utf-8"))
         cls.archive_payload = json.loads(RUNOFF_ARCHIVE.read_text(encoding="utf-8"))
         cls.archive_state = {"status": "ready", "events": cls.archive_payload["events"], "error": ""}
-        cls.recomputed = derive_closest_tested_runoff(cls.archive_state["events"])
+        registry = load_candidate_candidacy_status(ROOT / "candidate_candidacy_status.json")
+        cls.recomputed = build_runoff_projection(cls.archive_payload, registry)
+        active_ids = set(cls.recomputed["active_event_ids"])
+        cls.active_events = [event for event in cls.archive_state["events"] if event["event_id"] in active_ids]
 
     def build_and_render(
         self,
@@ -754,6 +819,9 @@ class RunoffFrontendContractTests(unittest.TestCase):
 
     def render_real(self) -> dict:
         return self.build_and_render(self.derived, self.archive_state)
+
+    def test_published_comparison_and_coverage_share_the_active_projection(self):
+        self.assertEqual(self.derived, self.recomputed)
 
     def test_current_comparison_uses_exact_source_separated_evidence(self):
         output = self.render_real()
@@ -949,7 +1017,7 @@ class RunoffFrontendContractTests(unittest.TestCase):
         model = output["model"]
         html = output["html"]
         footprint = model["archive"]["footprint"]
-        events = self.archive_state["events"]
+        events = self.active_events
         event_ids = [event["event_id"] for event in events]
         matchup_keys = {event["matchup_key"] for event in events}
         pollsters = {event["pollster"] for event in events}
@@ -967,6 +1035,11 @@ class RunoffFrontendContractTests(unittest.TestCase):
             },
         )
         self.assertEqual(len(event_ids), len(set(event_ids)))
+        self.assertEqual({item["key"] for item in model["archive"]["matchups"]}, matchup_keys)
+        self.assertEqual(
+            {event["event_id"] for item in model["archive"]["matchups"] for event in item["observations"]},
+            set(event_ids),
+        )
         self.assertEqual(
             model["archive"]["selectedHistoryKey"],
             self.recomputed["selected_matchup"]["matchup_key"],

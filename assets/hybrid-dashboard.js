@@ -588,7 +588,8 @@
     }
 
     const payload = dashboardState.runoff;
-    if (!payload || !["agree", "split", "ambiguous", "insufficient"].includes(payload.status)) {
+    if (!payload || !Array.isArray(payload.active_event_ids) ||
+        !["agree", "split", "ambiguous", "insufficient"].includes(payload.status)) {
       return {
         domain: "runoff",
         state: "invalid",
@@ -600,7 +601,12 @@
     }
     const commonMatchups = Array.isArray(payload.common_matchups) ? payload.common_matchups : [];
     const preferredHistoryKey = state.selectedRunoffHistoryKey || payload.selected_matchup?.matchup_key || commonMatchups[0]?.matchup_key || "";
-    const archive = buildRunoffArchiveModel(archiveState, commonMatchups.map(matchup => matchup.matchup_key), preferredHistoryKey);
+    const activeEventIds = new Set(payload.active_event_ids);
+    const activeArchive = {
+      ...archiveState,
+      events: archiveState.events.filter(event => activeEventIds.has(event.event_id))
+    };
+    const archive = buildRunoffArchiveModel(activeArchive, commonMatchups.map(matchup => matchup.matchup_key), preferredHistoryKey);
     const model = {
       domain: "runoff",
       state: payload.status === "insufficient" ? "empty" : "ready",
@@ -3985,7 +3991,7 @@
         <span class="hybrid-runoff-scope-message">${escapeHtml(explanation)}</span>
         <strong class="hybrid-runoff-date-pill">${runoffIconMarkup("calendar", "hybrid-runoff-inline-icon")}<span>${escapeHtml(runoffTitleCaseDate(model.fieldworkLabel))}</span></strong>
       </div>
-      <div class="hybrid-runoff-header-metrics" aria-label="${escapeAttribute(translate("runoff_workspace.full_archive_counts", "Full archive counts"))}">${counters.map(counter => `<span class="hybrid-runoff-header-metric"><strong>${Number.isFinite(counter[0]) ? runoffDisplayNumber(counter[0]) : "—"}</strong><small>${escapeHtml(counter[1])}</small></span>`).join("")}</div>
+      <div class="hybrid-runoff-header-metrics" aria-label="${escapeAttribute(translate("runoff_workspace.active_coverage_counts", "Active runoff coverage counts"))}">${counters.map(counter => `<span class="hybrid-runoff-header-metric"><strong>${Number.isFinite(counter[0]) ? runoffDisplayNumber(counter[0]) : "—"}</strong><small>${escapeHtml(counter[1])}</small></span>`).join("")}</div>
     </header>`;
   }
   function renderRunoffClosest(model) {

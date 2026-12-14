@@ -411,8 +411,9 @@ def complete_inputs(root):
             "schema_version": "1.0",
             "generated_at": "2026-07-22T17:01:45Z",
             "events": [
-                {"fieldwork_end": "2026-07-07"},
-                {"fieldwork_end": "2026-07-08"},
+                {"event_id": "active-older", "fieldwork_end": "2026-07-07"},
+                {"event_id": "active-latest", "fieldwork_end": "2026-07-08"},
+                {"event_id": "inactive-latest", "fieldwork_end": "2026-07-09"},
             ],
         },
     )
@@ -423,6 +424,7 @@ def complete_inputs(root):
             "schema_version": "1.0",
             "generated_at": "2026-07-22T17:01:45Z",
             "status": "agree",
+            "active_event_ids": ["active-older", "active-latest"],
         },
     )
     write_json(
@@ -2220,7 +2222,7 @@ class PublicationManifestTests(unittest.TestCase):
             "2026-07-10",
         )
 
-    def test_runoff_data_as_of_uses_latest_valid_fieldwork_end(self):
+    def test_runoff_data_as_of_uses_latest_active_fieldwork_end(self):
         self.assertEqual(
             self.build()["lanes"]["runoff"]["data_as_of"],
             "2026-07-08",

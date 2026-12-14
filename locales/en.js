@@ -1362,7 +1362,7 @@
     "runoff_workspace.counter.pollsters": "pollsters",
     "runoff_workspace.counter.windows": "windows",
     "runoff_workspace.current_exact_window_scope": "Current exact-window scope",
-    "runoff_workspace.full_archive_counts": "Full archive counts",
+    "runoff_workspace.active_coverage_counts": "Active runoff coverage counts",
     "runoff_workspace.current_common_matchup_results": "Current common matchup source results",
     "runoff_workspace.no_common_matrix": "No common exact-window matchup matrix is available for this status.",
     "runoff_workspace.exact_matchup": "Exact matchup",
