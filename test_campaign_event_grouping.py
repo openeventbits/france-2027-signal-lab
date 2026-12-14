@@ -235,8 +235,11 @@ class CampaignEventGroupingTests(unittest.TestCase):
             document = html.fromstring(_render_change_item(group, language))
             self.assertEqual(document.xpath('.//details//a/@href'),
                              [s["url"] for s in group["supporting_sources"]])
-            self.assertEqual(document.xpath('.//details//a/@title'),
+            self.assertEqual(document.xpath('.//details//a/time/@datetime'),
                              [s["published_at"] for s in group["supporting_sources"]])
+            self.assertEqual(document.xpath('.//details//a/time/text()'),
+                             [s["published_at"] for s in group["supporting_sources"]])
+            self.assertFalse(document.xpath('.//details//a/@title'))
             self.assertTrue(document.xpath('.//details/summary'))
 
 
