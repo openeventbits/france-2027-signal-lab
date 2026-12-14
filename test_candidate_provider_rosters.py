@@ -95,6 +95,19 @@ def install_historical_citation_attestation(checkout):
     historical_pin = hashlib.sha256(attestation).hexdigest()
     module.write_bytes(source.replace(production_pin, f'REVIEW_SHA256 = "{historical_pin}"'.encode()))
 
+    # This isolated publication also predates every published runoff association
+    # introduced by this recovery. Pin the historical empty documentary set.
+    from reviewed_commission_waves import REVIEW_SHA256 as WAVE_PIN, canonical_digest
+    wave_module = checkout / "reviewed_commission_waves.py"
+    wave_source = wave_module.read_bytes()
+    production_wave_pin = f'REVIEW_SHA256 = "{WAVE_PIN}"'.encode()
+    if wave_source.count(production_wave_pin) != 1:
+        raise ValueError("expected one production wave pin in the copied module")
+    wave_module.write_bytes(wave_source.replace(
+        production_wave_pin, f'REVIEW_SHA256 = "{canonical_digest({})}"'.encode()
+    ))
+    (checkout / "fr27_reviewed_commission_waves.json").write_bytes(b"{}\n")
+
     # Generate the historical asset with the same pin verification as production.
     subprocess.run(
         [sys.executable, "-B", "-c",
@@ -580,6 +593,23 @@ class ProviderRosterTests(unittest.TestCase):
                         checkout / "reconcile_candidate_provider_rosters.py")
         install_historical_publication(checkout, self.bundle)
         install_historical_citation_attestation(checkout)
+        # Current templates are copied into this historical transaction. Build
+        # their route metadata once from the authenticated original inputs so
+        # unrelated template updates cannot masquerade as a roster write.
+        from build_candidate_reference import prune_candidate_dossier_directories
+        from candidate_page_contract import project_candidate_page_lifecycle
+
+        # The public template copy includes dossiers created after the archive.
+        # Apply the production lifecycle only in the temporary transaction.
+        original_registry = json.loads(self.bundle["candidate_candidacy_status.json"])
+        prior_lifecycle = project_candidate_page_lifecycle(original_registry, checkout)
+        prune_candidate_dossier_directories(checkout, prior_lifecycle["prunable_ids"])
+        baseline_time = json.loads((checkout / "publication_manifest.json").read_bytes())["published_at"]
+        for args in (("build_route_registry.py", "--candidate-and-core-only", "--effective-date", baseline_time[:10]),
+                     ("build_sitemaps.py",)):
+            setup = subprocess.run([sys.executable, "-B", *args], cwd=checkout,
+                                   capture_output=True, text=True, timeout=90)
+            self.assertEqual(setup.returncode, 0, setup.stdout + setup.stderr)
         if fail:
             history = json.loads(self.bundle["candidate_polymarket_history.json"])
             history["candidates"].pop()
@@ -656,7 +686,8 @@ class ProviderRosterTests(unittest.TestCase):
             changed = set(git("diff", "--name-only", advanced, "HEAD").splitlines())
             self.assertEqual(changed, {*repair.OUTPUTS, "candidate_candidacy_status.json",
                 "candidate_signals.json", "candidate_visibility_history.json", "candidate_agenda_history.json",
-                "index.html", "en/index.html", "publication_manifest.json"})
+                "index.html", "en/index.html", "publication_manifest.json",
+                "route_registry.json", "sitemap-core.xml", "sitemap-candidates.xml", "sitemap.xml"})
 
     def test_actual_workflow_post_rebase_regeneration_and_exact_generated_scope(self):
         self.workflow_transaction()

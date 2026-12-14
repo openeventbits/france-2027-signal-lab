@@ -809,8 +809,12 @@ jobs:
 
           python -B build_search_entrypoints.py
           python -B build_search_entrypoints.py --check
+          python -B build_route_registry.py --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --check
+          python -B build_sitemaps.py
+          python -B build_sitemaps.py --check
 
-          if git diff --quiet -- index.html en/index.html; then
+          if git diff --quiet -- index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -858,7 +862,7 @@ jobs:
           assert_generated_scope() {
             while IFS= read -r -d '' path; do
               case "$path" in
-                news_inventory.json|news_corpus_ledger.json|news_wire.json|agenda/live.json|enjeux/live.json|recent_changes.json|source_health.json|candidate_signals.json|candidate_agenda_history.json|candidate_visibility_history.json|index.html|en/index.html|publication_manifest.json|source_icons.json|assets/source-icons/*) ;;
+                news_inventory.json|news_corpus_ledger.json|news_wire.json|agenda/live.json|enjeux/live.json|recent_changes.json|source_health.json|candidate_signals.json|candidate_agenda_history.json|candidate_visibility_history.json|index.html|en/index.html|route_registry.json|sitemap.xml|sitemap-core.xml|publication_manifest.json|source_icons.json|assets/source-icons/*) ;;
                 *) echo "Unexpected generated path: $path" >&2; return 1 ;;
               esac
             done < <(git diff --name-only --no-renames -z HEAD; git ls-files --others --exclude-standard -z)
@@ -882,6 +886,7 @@ jobs:
             candidate_visibility_history.json \
             index.html \
             en/index.html \
+            route_registry.json sitemap.xml sitemap-core.xml \
             publication_manifest.json \
             source_icons.json \
             assets/source-icons
@@ -938,13 +943,17 @@ jobs:
           python -B build_agenda_live_projection.py --check
           python -B build_issue_live_projection.py --check
           python -B build_search_entrypoints.py
+          python -B build_route_registry.py --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --check
+          python -B build_sitemaps.py
+          python -B build_sitemaps.py --check
           python -B build_publication_manifest.py \
             --published-at "$post_rebase_published_at"
 
           if ! git diff --quiet -- \
             news_corpus_ledger.json news_wire.json \
             recent_changes.json candidate_signals.json candidate_agenda_history.json candidate_visibility_history.json \
-            index.html en/index.html publication_manifest.json agenda/live.json enjeux/live.json
+            index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml publication_manifest.json agenda/live.json enjeux/live.json
           then
             post_rebase_published_at="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
             python -B build_publication_manifest.py \
@@ -953,7 +962,7 @@ jobs:
             git add -- \
               news_corpus_ledger.json news_wire.json \
               recent_changes.json candidate_signals.json candidate_agenda_history.json candidate_visibility_history.json \
-              index.html en/index.html publication_manifest.json agenda/live.json enjeux/live.json
+              index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml publication_manifest.json agenda/live.json enjeux/live.json
             git commit --amend --no-edit
           fi
 
@@ -984,6 +993,8 @@ jobs:
           python -B build_issue_live_projection.py --check
           python -B build_search_entrypoints.py
           python -B build_search_entrypoints.py --check
+          python -B build_route_registry.py --check
+          python -B build_sitemaps.py --check
           python -B build_publication_manifest.py \
             --published-at "$final_published_at"
           python -B build_publication_manifest.py \
@@ -992,7 +1003,7 @@ jobs:
           git diff --exit-code -- \
             news_corpus_ledger.json news_wire.json \
             recent_changes.json candidate_signals.json candidate_agenda_history.json candidate_visibility_history.json \
-            index.html en/index.html publication_manifest.json agenda/live.json enjeux/live.json
+            index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml publication_manifest.json agenda/live.json enjeux/live.json
           assert_generated_scope
           for attempt in 1 2 3; do
             if push_output="$(git push origin "HEAD:$target_branch" 2>&1)"; then

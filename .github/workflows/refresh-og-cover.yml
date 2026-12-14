@@ -215,6 +215,8 @@ jobs:
           python .\build_search_entrypoints.py
           python -B build_poll_pages.py
           python -B build_poll_pages.py --check
+          $effectiveDate = [DateTime]::UtcNow.ToString("yyyy-MM-dd")
+          python -B build_route_registry.py --effective-date $effectiveDate
           python -B build_route_registry.py --check
           python -B build_sitemaps.py
           python -B build_sitemaps.py --check
@@ -233,6 +235,10 @@ jobs:
 
           $allowedExact = @(
             "assets/og-cover.png",
+            "route_registry.json",
+            "sitemap.xml",
+            "sitemap-core.xml",
+            "sitemap-polls.xml",
             "en/index.html",
             "index.html",
             "sondages/documents/opinionway-cnews-10319/index.html",
@@ -279,6 +285,10 @@ jobs:
 
           git add --update -- `
             assets/og-cover.png `
+            route_registry.json `
+            sitemap.xml `
+            sitemap-core.xml `
+            sitemap-polls.xml `
             en/index.html `
             index.html `
             sondages `
