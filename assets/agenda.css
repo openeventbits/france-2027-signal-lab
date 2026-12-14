@@ -4998,6 +4998,13 @@ html:has(> body.agenda-current-detail-page) {
   --fr27-num-kpi: 20px;
 }
 
+@media (max-width: 600px) {
+  .agenda-history-detail-page .agenda-history-detail-bars {
+    grid-template-columns: repeat(var(--agenda-history-columns), minmax(0, 1fr));
+    gap: 0;
+  }
+}
+
 /* ==========================================================
    FR27 AGENDA CURRENT HUB — MANUAL VISUAL PASS 01
    2026-10-03
@@ -5400,12 +5407,5 @@ html:has(> body.agenda-current-detail-page) {
     overflow-y: visible;
     overflow-x: clip;
     scrollbar-gutter: auto;
-  }
-}
-
-@media (max-width: 600px) {
-  .agenda-history-detail-page .agenda-history-detail-bars {
-    grid-template-columns: repeat(var(--agenda-history-columns), minmax(0, 1fr));
-    gap: 0;
   }
 }
