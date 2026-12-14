@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from commission_notice_coverage import coverage_summary, unresolved_coverage
-from poll_migration import normalize_identity
+from poll_contract import normalize_identity
 
 ROOT = Path(__file__).resolve().parent
 REVIEW = ROOT / "fr27_reviewed_commission_waves.json"
@@ -134,3 +134,46 @@ def publication_bindings():
         }
         for record in load_review().values() for item in record["observations"]
     }
+
+
+def review_population_rows(bases, language):
+    labels = {
+        "adults": ("Adultes", "Adults"),
+        "registered_voters": ("Inscrits", "Registered voters"),
+        "certain_voters": ("Certains de voter", "Certain to vote"),
+        "expressed_likely_voters": (
+            "Choix exprimés parmi les inscrits évaluant leur intention de voter à 8–10 sur 10",
+            "Expressed choices among registered voters rating their likelihood to vote 8–10 out of 10",
+        ),
+        "expressed_voters": ("Choix exprimés", "Expressed choices"),
+        "effective_weighted": ("Effectif efficace après pondération", "Effective weighted base"),
+        "expressed_certain_voters": (
+            "Choix exprimés parmi les inscrits certains de voter",
+            "Expressed choices among registered voters certain to vote",
+        ),
+        "actual_decided": ("Votants décidés, effectif brut", "Decided voters, unweighted base"),
+        "weighted_decided": ("Votants décidés, base pondérée", "Decided voters, weighted base"),
+    }
+    return [(translations[language == "en"], bases[key])
+            for key, translations in labels.items() if key in bases]
+
+
+@lru_cache(maxsize=1)
+def published_runoff_documents():
+    """Attach documentary populations to authenticated published runoff IDs."""
+    bindings = publication_bindings()
+    result = {}
+    runoff = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
+    for event in runoff:
+        key = event["event_id"]
+        binding = bindings.get(key)
+        if binding is None:
+            continue
+        if canonical_digest(event) != binding["event_sha256"]:
+            raise ValueError(f"reviewed runoff observation changed: {key}")
+        result[key] = {
+            "url": f'{binding["url"]}#page={binding["page"]}',
+            "populations": {language: review_population_rows(binding["bases"], language)
+                            for language in ("fr", "en")},
+        }
+    return result

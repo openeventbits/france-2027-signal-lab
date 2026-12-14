@@ -376,4 +376,394 @@
       historical === url && identities.includes(identity));
     return record ? record[1] : url;
   };
+  const unavailable = new Set([
+  "http://www.commission-des-sondages.fr/notices/files/notices/2023/avril/9686-pres-ifop-7-04-fig-mag-sud-radio.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2023/avril/9689-pres-ow-le-figaro-magazine.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2024/avril/9753-pdt-ruffin-cluster-17-picardie-debout-21-avril-2024.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2024/avril/9766-pdt-ifop-le-figaro-magazine-26-04.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2024/septembre/9889-pdt-ifop-le-figaro-magazine-du-13-09-24.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2025/avril/9916-pres-elabe-bfmtv-tribune-dimanche-5-avril.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2025/mai/9930-pres-ifop-hexagone-5-mai.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2025/mars/9912-pres-ifop-jdd-30-mars-notice-pour-publication.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2025/novembre/10007-pres-elabe-bfmtv-la-tribune-1er-novembre.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2025/octobre/9990-pres-cluster-17-le-point-3-octobre.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2026/octobre/10323-pres-iv-yougov-le-huffpost-18-octobre.pdf",
+  "http://www.commission-des-sondages.fr/notices/files/notices/2026/septembre/10284-pres-barometre-election-presidentielle-v6-ifop-le-figaro-30-septembre.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2023/avril/9686-pres-ifop-7-04-fig-mag-sud-radio.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2023/avril/9689-pres-ow-le-figaro-magazine.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2024/avril/9753-pdt-ruffin-cluster-17-picardie-debout-21-avril-2024.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2024/avril/9766-pdt-ifop-le-figaro-magazine-26-04.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2024/septembre/9889-pdt-ifop-le-figaro-magazine-du-13-09-24.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2025/avril/9916-pres-elabe-bfmtv-tribune-dimanche-5-avril.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2025/mai/9930-pres-ifop-hexagone-5-mai.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2025/mars/9912-pres-ifop-jdd-30-mars-notice-pour-publication.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2025/novembre/10007-pres-elabe-bfmtv-la-tribune-1er-novembre.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2025/octobre/9990-pres-cluster-17-le-point-3-octobre.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2026/octobre/10323-pres-iv-yougov-le-huffpost-18-octobre.pdf",
+  "https://www.commission-des-sondages.fr/notices/files/notices/2026/septembre/10284-pres-barometre-election-presidentielle-v6-ifop-le-figaro-30-septembre.pdf"
+]);
+  globalThis.fr27PublicPollEvidenceSource = (url, identity) => {
+    const source = globalThis.fr27PublicPollSource(url, identity);
+    return unavailable.has(source) ? null : source;
+  };
+  const runoffEvidence = {
+  "bd99ba0c73047db62f1a71bb19d26bfd9cf9ad72454c7113afca3eab4271ca9d": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10430-pres-les-francais-et-l-election-presidentielle-elabe-12-decembre.pdf#page=10",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1506
+        ],
+        [
+          "Inscrits",
+          1420
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits \u00e9valuant leur intention de voter \u00e0 8\u201310 sur 10",
+          889
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1506
+        ],
+        [
+          "Registered voters",
+          1420
+        ],
+        [
+          "Expressed choices among registered voters rating their likelihood to vote 8\u201310 out of 10",
+          889
+        ]
+      ]
+    }
+  },
+  "1c3e42cd23b79d34f33ada71156310790717a79114bce880e5f6475cad31a98d": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10430-pres-les-francais-et-l-election-presidentielle-elabe-12-decembre.pdf#page=9",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1506
+        ],
+        [
+          "Inscrits",
+          1420
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits \u00e9valuant leur intention de voter \u00e0 8\u201310 sur 10",
+          876
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1506
+        ],
+        [
+          "Registered voters",
+          1420
+        ],
+        [
+          "Expressed choices among registered voters rating their likelihood to vote 8\u201310 out of 10",
+          876
+        ]
+      ]
+    }
+  },
+  "4e5584967c327440d9812ebcfe5047d71f450dc457413c7833c0c41d2a4ee968": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10430-pres-les-francais-et-l-election-presidentielle-elabe-12-decembre.pdf#page=9",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1506
+        ],
+        [
+          "Inscrits",
+          1420
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits \u00e9valuant leur intention de voter \u00e0 8\u201310 sur 10",
+          976
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1506
+        ],
+        [
+          "Registered voters",
+          1420
+        ],
+        [
+          "Expressed choices among registered voters rating their likelihood to vote 8\u201310 out of 10",
+          976
+        ]
+      ]
+    }
+  },
+  "869f91ccb17df845dfdef406bc5e58244e2b3d8ce0df0e6cdf20583fd823e0da": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10430-pres-les-francais-et-l-election-presidentielle-elabe-12-decembre.pdf#page=9",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1506
+        ],
+        [
+          "Inscrits",
+          1420
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits \u00e9valuant leur intention de voter \u00e0 8\u201310 sur 10",
+          936
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1506
+        ],
+        [
+          "Registered voters",
+          1420
+        ],
+        [
+          "Expressed choices among registered voters rating their likelihood to vote 8\u201310 out of 10",
+          936
+        ]
+      ]
+    }
+  },
+  "0a583749993184ae8ae0c431a03c8ce702c0822fb0f3eeada972f560a1be7100": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10382-pres-iv-yougov-le-huffpost-19-novembre.pdf#page=27",
+    "populations": {
+      "fr": [
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          593
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          549
+        ]
+      ],
+      "en": [
+        [
+          "Decided voters, unweighted base",
+          593
+        ],
+        [
+          "Decided voters, weighted base",
+          549
+        ]
+      ]
+    }
+  },
+  "89119ed6bb13908b87d76c3ce8cb97257cec574e71a956aa0d65286b038892b7": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10382-pres-iv-yougov-le-huffpost-19-novembre.pdf#page=26",
+    "populations": {
+      "fr": [
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          648
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          581
+        ]
+      ],
+      "en": [
+        [
+          "Decided voters, unweighted base",
+          648
+        ],
+        [
+          "Decided voters, weighted base",
+          581
+        ]
+      ]
+    }
+  },
+  "3ddb607b9721db2c6ce9e6e0b383e17ae5ed80fdaabb6c70bbb509611f7be67f": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10382-pres-iv-yougov-le-huffpost-19-novembre.pdf#page=26",
+    "populations": {
+      "fr": [
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          630
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          566
+        ]
+      ],
+      "en": [
+        [
+          "Decided voters, unweighted base",
+          630
+        ],
+        [
+          "Decided voters, weighted base",
+          566
+        ]
+      ]
+    }
+  },
+  "d4510d837c484f5e5a6c7d00e4c8ccb36796277c2e8f53fad4e8865f14795f06": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10382-pres-iv-yougov-le-huffpost-19-novembre.pdf#page=28",
+    "populations": {
+      "fr": [
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          473
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          470
+        ]
+      ],
+      "en": [
+        [
+          "Decided voters, unweighted base",
+          473
+        ],
+        [
+          "Decided voters, weighted base",
+          470
+        ]
+      ]
+    }
+  },
+  "288434b0590f4839d77ee186c65ad773ab01cd1be9b62265b5c0058960f97d8e": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10382-pres-iv-yougov-le-huffpost-19-novembre.pdf#page=27",
+    "populations": {
+      "fr": [
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          620
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          561
+        ]
+      ],
+      "en": [
+        [
+          "Decided voters, unweighted base",
+          620
+        ],
+        [
+          "Decided voters, weighted base",
+          561
+        ]
+      ]
+    }
+  },
+  "ae6e6ba5391663040ccbb923c20a9cceae84f6236e31ff35911e6875d9d3f223": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10362-pres-iv-toluna-harris-interactive-9-novembre.pdf#page=54",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          2436
+        ],
+        [
+          "Inscrits",
+          2101
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          1171
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          2436
+        ],
+        [
+          "Registered voters",
+          2101
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          1171
+        ]
+      ]
+    }
+  },
+  "9d2636f405d01421334514f1455d80635462bf99d79192858f4636333a27d75a": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10362-pres-iv-toluna-harris-interactive-9-novembre.pdf#page=57",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          2436
+        ],
+        [
+          "Inscrits",
+          2101
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          1237
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          2436
+        ],
+        [
+          "Registered voters",
+          2101
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          1237
+        ]
+      ]
+    }
+  },
+  "5ed592b6b5b7f234917f7111fff037f8d0b326b809b0029836aa783003fe2f31": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10362-pres-iv-toluna-harris-interactive-9-novembre.pdf#page=59",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          2436
+        ],
+        [
+          "Inscrits",
+          2101
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          1211
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          2436
+        ],
+        [
+          "Registered voters",
+          2101
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          1211
+        ]
+      ]
+    }
+  }
+};
+  globalThis.fr27RunoffDocument = eventId =>
+    Object.hasOwn(runoffEvidence, eventId) ? runoffEvidence[eventId] : null;
 })();

@@ -2757,6 +2757,13 @@ def is_static_entity_page(
         if normalize(candidate)
     ]
 
+    if re.fullmatch(
+        r".+ \([0-9]{5}\)\s+[-–—]\s+résultats de l['’]élection présidentielle 2027",
+        headline.strip(),
+        flags=re.IGNORECASE,
+    ):
+        return True
+
     if normalized_headline in normalized_candidates:
         return True
 

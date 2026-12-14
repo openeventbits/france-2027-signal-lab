@@ -1,0 +1,64 @@
+# FR27 system recovery, 14 December 2026
+
+## Baseline and evidence
+
+The review branch starts from main commit `184f8ec141cdb19061da85862e0eba7adb4ca34f`. The controlled inputs contained 416 first-round and 147 runoff observations, 64 relevant Commission notices and 30 public citation attestations. The working baseline, saved source responses, PDF text extractions and validation logs are kept in the local recovery evidence directory. The reviewed PDF fixtures and structured admission catalog are checked in so later reviewers can verify the evidence independently.
+
+The December 14 live rehearsal read French Wikipedia revision `242281439`. It produced 426 first-round and 147 runoff observations and 64 relevant notices, with 52 reconciled, three parsed and nine unresolved. The latest fieldwork ended December 11 in both series. All 563 original objects matched their original event IDs, full content, raw source strings and scores. The production polling dataset and Commission registry stay at the baseline in this branch. The rehearsal output is separate from the draft. Sources [French source revision](https://fr.wikipedia.org/w/index.php?oldid=242281439) and [Commission notices](https://www.commission-des-sondages.fr/notices/).
+
+The frozen replay of revision `242202085` produced identical bytes on first generation, a second run from the same inputs and ordinary replay from the admitted corpus. The live run held 376 proposed rows with explicit evidence requirements. Those rows include changed-document cases, unresolved affiliations and unsupported denominators. Coverage and freshness reflect admitted evidence.
+
+## Documentary and numerical decisions
+
+| Notice | Admitted | Existing associations | Disposition |
+| --- | ---: | ---: | --- |
+| 10414 Harris | 0 | Six first round, two runoff | Keep unresolved. Four additional runoff matchups appear only in the questionnaire. The two published base labels are documented alongside the two sources. |
+| 10424 OpinionWay | 0 | 0 | Keep unresolved. The official PDF shows Teddy Riner below 1% on all three published ballots. The Polling Lab links to the documentary results separately. |
+| 10430 Elabe | Five first round | Four runoff | Reconcile all nine using the pinned Commission and original Elabe PDFs. Separate adults, registered voters and choices among registered respondents rating their likelihood of voting 8–10 out of 10. |
+| 10404 Cluster 17 | One first round | Four first round | Reconcile all five. Use H1's 16 published scores and the published expressed and weighted effective populations. The citation resolver accepts the exact separately pinned H1 successor while requiring every old member. |
+| 10362 Harris | 0 | Six first round, two runoff | Reconcile the eight exact ballot/page associations and expose the documented bases. |
+| 10382 YouGov | 0 | Five first round, five runoff | Reconcile weighted published ballots. Raw and weighted decided-voter bases remain distinct. |
+| 10166A OpinionWay | Four first round | 0 | Reconcile the four exact published March ballots. The source gives registered and certain-to-vote counts. |
+
+The other seven unresolved warnings remain for 10423, 10371, 10333, 10327, 10319, 10264 and 10260. The existing Ifop dash obligation stays open. Exactly seven Commission methods or states change. All other retained coverage decisions and all prior attestation files are preserved.
+
+## Consolidated defect register
+
+| Audit | Status | Root cause, work and verification |
+| --- | --- | --- |
+| 001 | Public misinformation contained. Replacement evidence pending for 13 raw destinations. | The 30 authenticated replacements remain pinned. Readers no longer receive the 13 destinations verified as broken or unrelated, including archive links to those paths under the alternate HTTP scheme. Retained strings and scores are unchanged. The missing comparable historical digests and conflicting versions remain evidence-limited. |
+| 002 | Repaired in prior approved work, verified in recovery. | Scoped French table recognition and historical admission checks preserved. Current-source and frozen transactions succeed. |
+| 003 | Numerical gaps repaired where evidence supports admission. | Harris, OpinionWay, Elabe and previously merged Ifop, Ipsos and Odoxa decisions are distinguished above. Questionnaire-only and bounded results retain their documentary limitations. |
+| 004 | Repaired. | Cluster 17 H1 independently extracted from the pinned Published column. Its exact successor membership and negative controls retain the 001B protections. |
+| 005 | Repaired for reviewed configurations. Remaining bases require sources. | Authenticated population overlays carry scenario-level source pages and preserve historical semantics. Visible FR/EN checks covered Elabe, Harris and OpinionWay, and existing Odoxa histories now survive common JS validation. |
+| 006 | Repaired in the projection. | Harris 10362 and YouGov 10382 can reconcile only from the exact retained ballot set and documented source pages. |
+| 007 | Repaired. | One Paris reference date per candidate-generation call. Verification reuses the recorded common date or an explicit supplied date, so midnight cannot invalidate an otherwise identical publication. |
+| 008 | Repaired in the recovery branch. | Integrates the Elabe obligation repair and independent registry-retention checks. Historical assertions stay pinned while current warnings follow authenticated discoveries and successor decisions. |
+| 009 | Infrastructure dependency. | Hosted schedule delivery outside the application remains distinct from code and publication outcomes. The recorded inventory and freshness evidence expose stale sources. Keep measuring scheduled deliveries and design an explicit monitored catch-up policy as a separate operational change. |
+| 010 | Main countdown qualified. | The announced dates are distinguished from the future decree convening voters. Further generated header variants need the same disclosure before calling site-wide parity complete. [Official announcement](https://www.info.gouv.fr/conseil-des-ministres/compte-rendu-du-conseil-des-ministres-du-01-07-2026) and [December decree explanation](https://www.elysee.fr/front/pdf/elysee-module-27851-fr.pdf). |
+| 011 | Repaired at the projection boundary. | The observed postcode-and-results-directory template is excluded from public news selection. Historical raw inventory remains available. A genuine editorial headline is the negative control. |
+| 012 | Evidence-limited. | Similar titles published on different dates do not establish identical editorial versions. Reconcile publisher article IDs, canonical URLs and publication history before changing cross-transport deduplication. |
+| 013 | Repaired for the observed texts. | FR/EN maps recognize both observed publisher values while retaining original source ratings. Focused frontend tests exercise the exact spellings. |
+| 014 | Repaired for the reproduced histories. | Daily grid columns can shrink on mobile without widening the document. Chromium validated both languages and widths on agenda and issue histories. |
+| 015 | Requires a separate projection migration. | Mobile still receives the full shared wire and some large portraits. Publish a pinned compact homepage wire projection with on-demand source detail and responsive portrait derivatives. Measure transferred bytes, route/render parity and field performance before cutover. |
+| 016 | Repaired. | Recovery checks select the production modules, exact review catalog and polling fixtures. CI still uses the actual workflow commands. |
+| 017 | Repaired in the workflow. | OG refresh regenerates affected route hashes before checking them and commits required sitemap artifacts. The image capture and publication scheduling are unchanged. |
+| 018 | Repaired in the workflow. | The downstream Issues writer validates candidate dossier reproducibility and candidate route evidence after rebase. Candidate-universe publication can update only its two dependent route families. |
+| 019 | Repaired on the evidenced controls. | French homepage clock text and Polling Lab reset are localized. English Polling Lab uses the correct search prompt and range legend. |
+| 020 | Partially repaired. | Replaced the formerly date-sensitive Recent Changes assertion and revised the affected route, evidence and historical transaction contracts. Older direct frontend suites still need case-by-case assertion review. |
+| 021 | Bounded pending parser cleanup. | Poll ingestion and its recovery module checks use pandas 2.3 through 3.x. Explicit table reshaping before pandas 4 remains a parser migration with identical frozen-source acceptance and negative controls. |
+| 022 | Requires a separate public taxonomy. | Institute filters still describe source labels in several cases. A reviewed presentation taxonomy can group evidenced labels while retaining the original institute strings, event IDs and package membership. |
+| 023 | Repaired in the projection. | March OpinionWay published tables independently read from the exact Commission notice and admitted as four first-round configurations. |
+
+Two other root causes found during recovery were the common candidate polling-history validator rejecting Odoxa's supported respondent population object, and publication writers updating home or candidate content without refreshing route hashes. The core and candidate route records are now synchronized, including the already-authorized Tondelier candidacy transition. The Claims and News writers rebuild and recheck their dependent hashes and sitemaps before and after rebase.
+
+## Staged Commission-first migration
+
+1. Keep Wikipedia as a discovery input with explicit holds. Track per-notice official and pollster-document identities, PDF bytes, page citations, exact ballots, and respondent populations. Record explicitly whether a configuration is numerical, bounded, withheld or questionnaire-only.
+2. Write new exact configurations through the existing reviewed admissions and retain immutable audited event IDs. Compare the official output with Wikipedia in a read-only shadow transaction across several waves and source failures. Require agreement on every reviewed score and base, deterministic output, complete retention and preservation of all citation attestations.
+3. Once ongoing official discovery covers routine waves, move numerical promotion for those document families behind the authenticated official queue. Leave unreviewed institute identities and ambiguous revisions held. Require side-by-side publication, archive and bilingual browser checks before removing any existing source dependency.
+4. Keep publication promotion atomic. Support rollback to the last exact published snapshot and a monitored warning for delayed discovery or suppressed admission. Do not equate discovery time with fieldwork freshness.
+
+## Release gate
+
+Review the draft with the local baseline and projected production, publication, dashboard and historical transaction logs. The draft should remain NO-GO while any applicable contract fails or the hosted integration result is unresolved. Separately retain the evidence-limited warnings and the migration items above.

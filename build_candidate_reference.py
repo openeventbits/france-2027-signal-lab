@@ -26,7 +26,7 @@ from fr27_section_launcher import install_section_launcher
 from candidate_public_signal_trend import load_histories as load_signal_histories, render_movement, method_note
 
 from build_candidate_signals import validate_candidate_signals
-from public_poll_citations import public_source
+from public_poll_citations import public_evidence_source
 from build_poll_pages import PollPageError, validate_explorer
 from campaign_events_contract import validate_campaign_events_artifact
 from candidate_agenda_history_contract import validate_candidate_agenda_history
@@ -787,6 +787,7 @@ def build_projection(
     _sources_validated: bool = False,
     _allow_archived: bool = False,
     _attention_snapshot: dict[str, Any] | None = None,
+    reference_date: date | None = None,
 ) -> dict[str, Any]:
     if not _sources_validated:
         validate_sources(sources, root)
@@ -1003,7 +1004,7 @@ def build_projection(
             for event in event_payload[lane]
             if candidate_id in event.get("candidate_ids", [])
         )
-    reference_date = _event_reference_date()
+    reference_date = reference_date or _event_reference_date()
     upcoming = sorted(
         (
             _event_projection(event, lane)
@@ -1470,7 +1471,9 @@ def _percent(value: float, digits: int = 1) -> str:
     return f"{value * 100:.{digits}f}".replace(".", ",") + "%"
 
 
-def _source_link(url: str, label: str = "Source ↗") -> str:
+def _source_link(url: str | None, label: str = "Source ↗") -> str:
+    if not url:
+        return ""
     return (
         f'<a class="candidate-source-link" href="{_h(url)}" '
         f'target="_blank" rel="noopener noreferrer">{_h(label)}</a>'
@@ -1971,7 +1974,7 @@ def _render_candidate_structure_html(
             f'{_fr_date(current_poll["fieldwork_end"])}</dd></div>'
             '</dl>'
             + _source_link(
-                public_source(current_poll["source_urls"][0], current_source_key),
+                public_evidence_source(current_poll["source_urls"][0], current_source_key),
                 "Voir la source du sondage ↗",
             )
         )
@@ -2209,7 +2212,7 @@ def _render_candidate_structure_html(
                 f'<span class="candidate-runoff-score candidate-runoff-score-opponent">'
                 f'{_number(opponent_score)}%</span>'
                 '</div>'
-                f'{_source_link(public_source(observation["source_url"], observation["event_id"]))}'
+                f'{_source_link(public_evidence_source(observation["source_url"], observation["event_id"]))}'
                 '</article>'
             )
 
@@ -2483,7 +2486,7 @@ def _render_candidate_structure_html(
     )
     poll_history = payload["polling"]["first_round_history"]
     chart_has_reviewed_source = any(
-        public_source(url, point["package_key"]) != url
+        public_evidence_source(url, point["package_key"]) != url
         for point in poll_history.get("observations", [])
         for url in point["source_urls"]
     )
@@ -4230,6 +4233,7 @@ def build_all_active_artifacts(
     root: Path = ROOT,
     *,
     site_root: Path | None = None,
+    reference_date: date | None = None,
 ) -> dict[Path, bytes]:
     """Build current dossiers, retained archives and both generated hubs."""
 
@@ -4242,6 +4246,7 @@ def build_all_active_artifacts(
         registry,
         site_root,
     )
+    reference_date = reference_date or _event_reference_date()
     active_records = active_candidate_records(registry)
     active_projections = [
         build_projection(
@@ -4249,6 +4254,7 @@ def build_all_active_artifacts(
             root,
             candidate_id=record["candidate_id"],
             _sources_validated=True,
+            reference_date=reference_date,
         )
         for record in active_records
     ]
@@ -4286,6 +4292,7 @@ def build_all_active_artifacts(
                 _sources_validated=True,
                 _allow_archived=True,
                 _attention_snapshot=attention_snapshot,
+                reference_date=reference_date,
             )
         )
 
@@ -4411,13 +4418,22 @@ def _parse_args() -> argparse.Namespace:
         type=Path,
         help="destination root for --all-active (defaults to --root)",
     )
+    parser.add_argument("--reference-date", type=date.fromisoformat, help="Paris calendar date represented by the dossier")
     parser.add_argument("--check", action="store_true")
     return parser.parse_args()
+
+
+def _published_reference_date(path: Path) -> date:
+    try:
+        return date.fromisoformat(json.loads(path.read_bytes())["events"]["reference_date"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise CandidateReferenceError(f"invalid published event reference date: {path}") from error
 
 
 def main() -> int:
     args = _parse_args()
     sources = load_sources(args.root)
+    reference_date = args.reference_date
 
     if args.all_active:
         output_root = args.site_output_root or args.root
@@ -4427,10 +4443,23 @@ def main() -> int:
             sources["candidate_candidacy_status"],
             output_root,
         )
+        if args.check and reference_date is None:
+            candidate_ids = [
+                *(record["candidate_id"] for record in active_candidate_records(sources["candidate_candidacy_status"])),
+                *lifecycle["retained_archived_ids"],
+            ]
+            recorded = {
+                _published_reference_date(output_root / "candidates" / candidate_id / "data.json")
+                for candidate_id in candidate_ids
+            }
+            if len(recorded) != 1:
+                raise CandidateReferenceError("published dossiers use different Paris reference dates")
+            reference_date = recorded.pop()
         artifacts = build_all_active_artifacts(
             sources,
             args.root,
             site_root=output_root,
+            reference_date=reference_date,
         )
 
         if args.check:
@@ -4475,7 +4504,10 @@ def main() -> int:
             print(f"wrote {target}")
         return 0
 
-    serialized = serialize_projection(build_projection(sources, args.root))
+    output = args.output if args.output.is_absolute() else args.root / args.output
+    if args.check and reference_date is None:
+        reference_date = _published_reference_date(output)
+    serialized = serialize_projection(build_projection(sources, args.root, reference_date=reference_date))
     projection = json.loads(serialized)
     hud_metrics = derive_hud_metrics(sources)
     poll_wave_index = load_poll_wave_link_index(args.root)
@@ -4494,7 +4526,6 @@ def main() -> int:
         poll_wave_index=poll_wave_index,
         root=args.root, signal_histories=signal_histories,
     )
-    output = args.output if args.output.is_absolute() else args.root / args.output
     html_output = (
         args.html_output if args.html_output.is_absolute() else args.root / args.html_output
     )

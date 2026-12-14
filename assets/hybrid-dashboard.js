@@ -3743,6 +3743,11 @@
           runoffLocaleTag(),
           { maximumFractionDigits: 0 }
         ).format(number);
+    const documentary = globalThis.fr27RunoffDocument?.(observation?.event_id);
+    if (documentary) {
+      const language = runoffLocaleTag().toLowerCase().startsWith("fr") ? "fr" : "en";
+      return documentary.populations[language].map(([label, count]) => formatNumber(count) + " " + label).join(" · ");
+    }
     const populations = observation?.respondent_bases;
     if (Number.isInteger(populations?.expressed_intending_voters)) {
       const french = runoffLocaleTag().toLowerCase().startsWith("fr");
@@ -3802,7 +3807,8 @@
   }
 
   function runoffCitation(event) {
-    return fr27PublicPollSource(event.source_url, event.event_id);
+    return globalThis.fr27RunoffDocument?.(event.event_id)?.url
+      ?? fr27PublicPollEvidenceSource(event.source_url, event.event_id);
   }
 
   function runoffTextSourceLink(url) {

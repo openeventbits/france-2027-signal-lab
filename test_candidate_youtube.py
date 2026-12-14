@@ -561,7 +561,7 @@ class TaskOnePreservationTests(unittest.TestCase):
                         b"    const citationScript = document.querySelector("
                         b"'script[src=\"/assets/public-poll-citations.js\"]');\n"
                         b"    const citationFor = citationScript\n"
-                        b"      ? (url, key) => globalThis.fr27PublicPollSource?.(url, key)\n"
+                        b"      ? (url, key) => globalThis.fr27PublicPollEvidenceSource?.(url, key)\n"
                         b"      : url => url;\n"
                     )
                     citation_link = b"        ? citationFor(point.source_urls[0], point.package_key)\n"

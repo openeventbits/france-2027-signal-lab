@@ -65,6 +65,13 @@
       registeredVoterSample: "ÉCHANTILLON · INSCRITS",
       intendingVoteBase: "VOTES EXPRIMÉS PARMI LES INSCRITS AYANT L’INTENTION DE VOTER",
       expressedVoteBase: "BASE DU SCÉNARIO · VOTES EXPRIMÉS",
+      documentaryBases: {
+        adults: "Adultes", registered_voters: "Inscrits", certain_voters: "Certains de voter",
+        expressed_likely_voters: "Choix exprimés parmi les inscrits évaluant leur intention de voter à 8–10 sur 10",
+        expressed_voters: "Choix exprimés", effective_weighted: "Effectif efficace après pondération",
+        expressed_certain_voters: "Choix exprimés parmi les inscrits certains de voter",
+        actual_decided: "Votants décidés, effectif brut", weighted_decided: "Votants décidés, base pondérée"
+      },
       candidates: "CANDIDATS",
       sourceLabel: "SOURCE",
       minimumLower: "minimum",
@@ -168,6 +175,13 @@
       registeredVoterSample: "SAMPLE · REGISTERED VOTERS",
       intendingVoteBase: "EXPRESSED CHOICES AMONG REGISTERED VOTERS INTENDING TO VOTE",
       expressedVoteBase: "BALLOT BASE · EXPRESSED VOTES",
+      documentaryBases: {
+        adults: "Adults", registered_voters: "Registered voters", certain_voters: "Certain to vote",
+        expressed_likely_voters: "Expressed choices among registered voters rating their likelihood to vote 8–10 out of 10",
+        expressed_voters: "Expressed choices", effective_weighted: "Effective weighted base",
+        expressed_certain_voters: "Expressed choices among registered voters certain to vote",
+        actual_decided: "Decided voters, unweighted base", weighted_decided: "Decided voters, weighted base"
+      },
       candidates: "CANDIDATES",
       sourceLabel: "SOURCE",
       minimumLower: "minimum",
@@ -910,6 +924,9 @@
         [uiText("intendingVoteBase"), formatInteger(intendingBase)],
       ] : []),
       ...(Number.isInteger(ballotBase) ? [[uiText("expressedVoteBase"), formatInteger(ballotBase)]] : []),
+      ...Object.entries(scenario.documentary_respondent_bases ?? {})
+        .filter(([key, count]) => Object.hasOwn(uiText("documentaryBases"), key) && Number.isInteger(count) && count > 0)
+        .map(([key, count]) => [uiText("documentaryBases")[key], formatInteger(count)]),
       [uiText("publishedLabel"), candidate.published_candidate_name || candidate.candidate_name],
     ];
     for (const [label, value] of rows) {

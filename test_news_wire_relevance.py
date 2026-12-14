@@ -2924,6 +2924,15 @@ class NewsWireRelevanceTests(unittest.TestCase):
             )
         )
 
+    def test_commune_results_directory_template_is_not_a_news_article(self):
+        url = "https://news.google.com/rss/articles/example"
+        self.assertTrue(is_static_entity_page(
+            "Fenouillet (66220) - Résultats de l’élection présidentielle 2027", url, []
+        ))
+        self.assertFalse(is_static_entity_page(
+            "Présidentielle 2027 : le débat sur les résultats à Fenouillet (66220)", url, []
+        ))
+
     def test_zero_item_limit_means_unlimited(self):
         items = [{"id": index} for index in range(75)]
         self.assertEqual(limit_items(items, 0), items)

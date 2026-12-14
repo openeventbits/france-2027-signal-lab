@@ -169,8 +169,15 @@ class PollScopeTests(unittest.TestCase):
                 page = html.fromstring((ROOT / path.strip("/") / "index.html").read_text(encoding="utf-8"))
                 scenario = page.get_element_by_id(anchor)
                 self.assertIn(identifier, scenario.text_content())
-                self.assertIn(self.by_id[identifier]["source_url"], scenario.xpath('.//a/@href'))
-                self.assertIn(self.registry["events"][identifier]["evidence_url"], scenario.xpath('.//a/@href'))
+                from public_poll_citations import public_evidence_source
+
+                links = scenario.xpath('.//a/@href')
+                for raw in (self.by_id[identifier]["source_url"], self.registry["events"][identifier]["evidence_url"]):
+                    resolved = public_evidence_source(raw, identifier)
+                    if resolved is None:
+                        self.assertNotIn(raw, links)
+                    else:
+                        self.assertIn(resolved, links)
                 self.assertIn("2022", scenario.xpath('./summary')[0].text_content())
                 self.assertEqual(len(scenario.xpath('.//tbody/tr')), len(self.by_id[identifier]["candidates"]))
 

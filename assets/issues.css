@@ -4997,3 +4997,10 @@ html:has(> body.issue-current-detail-page) {
   --fr27-type-chart: 12px;
   --fr27-num-kpi: 20px;
 }
+
+@media (max-width: 600px) {
+  .issue-history-detail-page .issue-history-detail-bars {
+    grid-template-columns: repeat(var(--issue-history-columns), minmax(0, 1fr));
+    gap: 0;
+  }
+}

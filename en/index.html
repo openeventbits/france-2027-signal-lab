@@ -7413,7 +7413,7 @@
                 <span class="masthead-countdown-label">to first round</span>
               </div>
               <div class="masthead-countdown-date">
-                <span>18 Apr 2027</span>
+                <span title="Scrutin annoncé pour le 18 avril et le 2 mai 2027. Le décret de convocation fixera les dates.">18 avr. 2027 · date annoncée</span>
                 <span class="fr27-tooltip-mark masthead-countdown-tooltip-mark" aria-hidden="true">i</span>
               </div>
             </div>
@@ -8983,8 +8983,8 @@
                 <span class="clock-unit fr27-countdown-unit">DAYS</span>
               </div>
 
-              <div class="fr27-countdown-date">
-                18 APR 2027
+              <div class="fr27-countdown-date" title="Scrutin annoncé pour le 18 avril et le 2 mai 2027. Le décret de convocation fixera les dates.">
+                18 avr. 2027 · date annoncée
               </div>
             </div>
           </section>
@@ -9641,7 +9641,7 @@
       const pollState = dashboardState.polls;
       if (!pollState || !pollState.latestPackage.length) return null;
       const latest = pollState.latestPackage[0];
-      const sourceUrl = safeSourceUrl(fr27PublicPollSource(latest.source_url, latest.event_id));
+      const sourceUrl = safeSourceUrl(fr27PublicPollEvidenceSource(latest.source_url, latest.event_id));
       if (!sourceUrl) return null;
       const count = pollState.latestPackage.length;
       const sample = latest.sample_size
@@ -9685,7 +9685,7 @@
       if (!matchup || !Array.isArray(matchup.results) || !matchup.results.length) return null;
       const ordered = [...matchup.results].sort((a, b) => a.margin - b.margin || a.pollster.localeCompare(b.pollster, "fr"));
       const closest = ordered[0];
-      const sourceUrl = safeSourceUrl(fr27PublicPollSource(closest.source_url, closest.event_id));
+      const sourceUrl = safeSourceUrl(fr27PublicPollEvidenceSource(closest.source_url, closest.event_id));
       if (!sourceUrl) return null;
       const observations = ordered.length;
       return {
@@ -10346,7 +10346,7 @@
       }
       const entries = payload.items.flatMap(item => {
         const date = ledgerParseDate(item.trusted_change_at);
-        const sourceUrl = safeSourceUrl(fr27PublicPollSource(item.primary_source?.url, item.id));
+        const sourceUrl = safeSourceUrl(fr27PublicPollEvidenceSource(item.primary_source?.url, item.id));
         if (!date || !sourceUrl || ![
           "campaign", "polling", "runoff", "fact_check", "legal"
         ].includes(item.category)) return [];
@@ -11717,7 +11717,7 @@
             if (absoluteDate) {
               const localeTag = globalThis.FR27I18N?.localeTag || "en-GB";
               absoluteDate.textContent = electionClockAbsoluteLabel(target)
-                .toLocaleUpperCase(localeTag);
+                .toLocaleUpperCase(localeTag) + (target.key === "sponsorship" ? "" : " · DATE ANNONCÉE");
             }
             count.classList.remove("is-word");
             if (target.held || target.isTargetDay) {
@@ -11863,7 +11863,7 @@
     }
 
     function runoffSourceLink(result, candidates, className = "runoff-source") {
-      const safeUrl = safeSourceUrl(fr27PublicPollSource(result.source_url, result.event_id));
+      const safeUrl = safeSourceUrl(fr27PublicPollEvidenceSource(result.source_url, result.event_id));
       const matchup = candidates.join(" versus ");
       return `<a class="${className}" href="${escapeAttribute(safeUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeAttribute(result.pollster)} source for ${escapeAttribute(matchup)}">Source ↗</a>`;
     }
@@ -12049,6 +12049,8 @@
     const claimRatingDisplay = Object.freeze({
       "Faux": { label: "False", tone: "is-false" },
       "Plutôt faux": { label: "Mostly false", tone: "is-mostly-false" },
+      "Plutôt Faux": { label: "Mostly false", tone: "is-mostly-false" },
+      "Partiellement faux": { label: "Partly false", tone: "is-mostly-false" },
       "Trompeur": { label: "Misleading", tone: "is-misleading" },
       "Manque de contexte": { label: "Missing context", tone: "is-missing-context" },
       "C’est plus compliqué": { label: "More complicated", tone: "is-nuanced" },
@@ -14335,7 +14337,7 @@
           sampleScope: event.sample_scope,
           ballotBase: event.respondent_bases?.expressed_certain_voters,
           scenarioKey: typeof event.scenario_key === "string" ? event.scenario_key : "",
-          sourceUrl: safeSourceUrl(fr27PublicPollSource(event.source_url, event.event_id)),
+          sourceUrl: safeSourceUrl(fr27PublicPollEvidenceSource(event.source_url, event.event_id)),
           sourceKey: normalizeSourceKey(event.source_url),
           candidates,
           originalIndex
@@ -14873,7 +14875,7 @@
           }
 
           if (event.fieldwork_end === record.latestDate) {
-            record.latestSources.set(event.pollster, fr27PublicPollSource(event.source_url, event.event_id));
+            record.latestSources.set(event.pollster, fr27PublicPollEvidenceSource(event.source_url, event.event_id));
           }
         });
       });
