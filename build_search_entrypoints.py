@@ -21,7 +21,7 @@ from build_candidate_signals import (
     CandidateSignalsError,
     validate_candidate_signals,
 )
-from public_poll_citations import public_source
+from public_poll_citations import public_evidence_source
 from generate_recent_changes import LedgerError, validate_recent_changes
 
 
@@ -264,7 +264,11 @@ def load_semantic_model(
 
 def _render_change_item(item: dict[str, Any], language: str) -> str:
     source = item["primary_source"]
-    supporting_count = item["supporting_source_count"]
+    public_support = [
+        (support, url) for support in item["supporting_sources"]
+        if (url := public_evidence_source(support["url"], item["id"]))
+    ]
+    supporting_count = len(public_support)
     supporting = ""
     if supporting_count == 1:
         supporting = " · " + COPY[language]["supporting_one"]
@@ -281,13 +285,21 @@ def _render_change_item(item: dict[str, Any], language: str) -> str:
     if item["summary"].startswith("Advance campaign-launch coverage;"):
         preview = " · " + ("Avant le lancement de campagne · ne constate pas sa réalisation"
                             if language == "fr" else "Advance coverage; not a completed-event report")
+    public_url = public_evidence_source(source["url"], item["id"])
+    source_link = (
+        f'<a class="changes-ledger-source" href="{_escape(public_url)}" target="_blank" rel="noopener noreferrer">'
+        f'{_escape(COPY[language]["open_source"])}</a>'
+        if public_url else ""
+    )
     support_links = ""
-    if item["supporting_sources"]:
+    if public_support:
         links = "".join(
-            '<a class="changes-ledger-supporting-link" href="' + _escape(s["url"])
-            + '" target="_blank" rel="noopener noreferrer" title="' + _escape(s["published_at"] or "")
-            + '">' + _escape(s["name"]) + ' · ' + _escape(s["published_at"] or "") + '</a>'
-            for s in item["supporting_sources"]
+            f'<a class="changes-ledger-supporting-link" href="{_escape(url)}" target="_blank" rel="noopener noreferrer">'
+            f'{_escape(source["name"])}'
+            + (f' · <time datetime="{_escape(source["published_at"])}">{_escape(source["published_at"])}</time>'
+               if source["published_at"] else "")
+            + '</a>'
+            for source, url in public_support
         )
         support_links = '\n              <details class="changes-ledger-support"><summary>' + _escape(supporting.removeprefix(" · ")) + '</summary>' + links + '</details>'
     return f'''          <li class="changes-ledger-entry" data-category="{_escape(item["category"])}" data-fr27-change-id="{_escape(item["id"])}">
@@ -298,7 +310,7 @@ def _render_change_item(item: dict[str, Any], language: str) -> str:
               <h3 class="changes-ledger-headline">{_escape(item["headline"])}</h3>
               <div class="changes-ledger-meta">
                 <span class="changes-ledger-meta-text">{_escape(trusted_label)} · {_escape(source["name"])}{_escape(preview)}{_escape(supporting)}</span>
-                <a class="changes-ledger-source" href="{_escape(public_source(source["url"], item["id"]))}" target="_blank" rel="noopener noreferrer">{_escape(COPY[language]["open_source"])}</a>
+                {source_link}
               </div>{support_links}
             </div>
             <div class="changes-ledger-visual" aria-hidden="true"><span class="changes-ledger-wordmark">{_escape(source["name"])}</span></div>
@@ -342,6 +354,8 @@ def _render_candidate(candidate: dict[str, Any]) -> str:
 
 def render_race(model: dict[str, Any], language: str) -> str:
     copy = COPY[language]
+    scenario_name = ("Choisir un scénario publié de premier tour" if language == "fr"
+                     else "Choose a reported first-round poll scenario")
     race = model["race"]
     hypothesis_count = race["package_hypothesis_count"]
     hypothesis_text = (
@@ -370,7 +384,7 @@ def render_race(model: dict[str, Any], language: str) -> str:
           </div>
           <div class="race-scenario-control">
             <label class="hypothesis-label" for="hypothesis-select">{_escape(copy["scenario"])}</label>
-            <select id="hypothesis-select" hidden disabled aria-disabled="true"></select>
+            <select id="hypothesis-select" data-i18n-aria-label="dashboard.choose_a_reported_first_round_poll_scenario" aria-label="{_escape(scenario_name)}" hidden disabled aria-disabled="true"></select>
             <div class="race-scenario-static" id="race-scenario-static">{_escape(copy["selected_hypothesis"])} · {_escape(hypothesis_label)}</div>
           </div>
         </div>
@@ -620,6 +634,13 @@ def build_english_entrypoint(
     localized = _localize_english_head(
         render_navigation(render_semantic_regions(source, semantic_model, "en"), "en")
     )
+    for french, english in (
+        ("18 avr. 2027 · date annoncée", "18 Apr 2027 · announced date"),
+        ("Premier tour annoncé le 18 avril et second tour le 2 mai 2027. Le décret de convocation fixera les dates.",
+         "First round announced for 18 April and second round for 2 May 2027. The decree convening voters will set the dates."),
+        ('aria-label="Derniers sondages du premier tour"', 'aria-label="Latest first-round poll events"'),
+    ):
+        localized = localized.replace(french, english)
     return install_section_launcher(localized, "en")
 
 

@@ -34,10 +34,21 @@ jobs:
           ).splitlines())
           paths = {
               'candidate': {'build_candidate_reference.py', 'test_candidate_reference.py'},
-              'polls': {'test_reviewed_cluster17_source_retention.py'},
-              'news': {'test_live_projections.py'},
+              'polls': {
+                  'fetch_polls.py', 'poll_migration.py', 'rehearse_fr_poll_migration.py',
+                  'commission_notice_discovery.py', 'commission_notice_coverage.py',
+                  'reviewed_commission_waves.py', 'fr27_reviewed_commission_waves.json',
+                  'test_reviewed_cluster17_source_retention.py', 'test_reviewed_commission_waves.py',
+              },
+              'news': {
+                  'build_agenda_live_projection.py', 'build_issue_live_projection.py',
+                  'news_source_contract.py', 'test_live_projections.py',
+              },
           }
           selected = {name: bool(changed & names) for name, names in paths.items()}
+          selected['polls'] |= any(
+              name.startswith('test_fixtures/fr27_polling/') for name in changed
+          )
           selected['any'] = any(selected.values())
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
               for name, enabled in selected.items():
@@ -54,7 +65,7 @@ jobs:
       - name: Install test dependencies
         if: steps.modules.outputs.any == 'true'
         run: |
-          python -m pip install --disable-pip-version-check pandas lxml pypdf
+          python -m pip install --disable-pip-version-check 'pandas>=2.3,<4' lxml pypdf
           node --version
 
       - name: Candidate localization and bounded translation controls
@@ -63,7 +74,7 @@ jobs:
 
       - name: Polls historical retention and extraction-loss controls
         if: steps.modules.outputs.polls == 'true'
-        run: python -B -m unittest -v test_reviewed_cluster17_source_retention
+        run: python -B -m unittest -v test_reviewed_cluster17_source_retention test_reviewed_commission_waves
 
       - name: News projection and UTC-boundary controls
         if: steps.modules.outputs.news == 'true'

@@ -1595,6 +1595,33 @@ class CandidateSignalsDataModelStageB1Tests(unittest.TestCase):
                 source_candidate["poll_history"],
             )
 
+    def test_schema_15_validates_respondent_bases_without_dropping_valid_histories(self):
+        payload = json.loads((ROOT / "candidate_signals.json").read_bytes())
+        candidate = next(row for row in payload["candidates"] if any(
+            "respondent_bases" in point for point in row["poll_history"]["observations"]
+        ))
+        candidate_id = candidate["candidate_id"]
+
+        def history():
+            result = run_candidate_module("api.normalize(input.payload)", payload)
+            self.assertEqual(result["status"], "ready")
+            return next(row["poll_history"] for row in result["candidates"] if row["candidate_id"] == candidate_id)
+
+        self.assertEqual(history(), candidate["poll_history"])
+        point = next(p for p in candidate["poll_history"]["observations"] if "respondent_bases" in p)
+        bases = point["respondent_bases"]
+        for changed in (
+            {**bases, "registered_voters": True},
+            {**bases, "adults": bases["registered_voters"] - 1},
+            {**bases, "expressed_certain_voters": 123},
+            {**bases, "expressed_intending_voters": bases["registered_voters"] + 1},
+        ):
+            with self.subTest(bases=changed):
+                point["respondent_bases"] = changed
+                self.assertIsNone(history())
+        point["respondent_bases"] = bases
+        self.assertEqual(history(), candidate["poll_history"])
+
     def test_schema_15_isolates_malformed_or_missing_optional_poll_history(self):
         base = json.loads(
             (ROOT / "candidate_signals.json").read_text(encoding="utf-8")

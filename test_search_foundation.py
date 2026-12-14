@@ -801,6 +801,9 @@ class SearchFoundationTests(unittest.TestCase):
                 "publication_manifest.json",
             },
             "news": {
+                "route_registry.json",
+                "sitemap.xml",
+                "sitemap-core.xml",
                 "agenda/live.json",
                 "enjeux/live.json",
                 "news_inventory.json",
@@ -818,6 +821,9 @@ class SearchFoundationTests(unittest.TestCase):
                 "assets/source-icons",
             },
             "claims": {
+                "route_registry.json",
+                "sitemap.xml",
+                "sitemap-core.xml",
                 "claims_under_scrutiny.json",
                 "recent_changes.json",
                 "candidate_signals.json",
@@ -826,6 +832,10 @@ class SearchFoundationTests(unittest.TestCase):
                 "publication_manifest.json",
             },
             "candidate_universe": {
+                "route_registry.json",
+                "sitemap.xml",
+                "sitemap-core.xml",
+                "sitemap-candidates.xml",
                 "candidate_candidacy_status.json",
                 "campaign_events.json",
                 "candidate_signals.json",

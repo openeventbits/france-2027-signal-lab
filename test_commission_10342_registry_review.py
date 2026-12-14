@@ -23,7 +23,23 @@ from test_commission_notice_discovery import index_html
 
 ROOT = Path(__file__).parent
 NOTICE_ID = "commission:10342"
+ELABE_10430_ID = "commission:10430"
+ELABE_10430_IDENTITY = {
+    "listed_date": "2026-12-12",
+    "category": "Pres",
+    "title": "10430 Pres Les Français et l'élection présidentielle ELABE 12 décembre",
+    "institute": "Elabe",
+    "commissioner": None,
+    "listed_url": "https://www.commission-des-sondages.fr/medias/fichiers/add/2459",
+    "resolved_url": (
+        "https://www.commission-des-sondages.fr/files/notices/2026/decembre/"
+        "10430-pres-les-francais-et-l-election-presidentielle-elabe-12-decembre.pdf"
+    ),
+    "confirmed_rounds": ["first_round", "second_round"],
+    "survey_metadata": {"fieldwork_start": "2026-12-10", "fieldwork_end": "2026-12-11"},
+}
 CURRENT_PENDING_NOTICE_METHODS = {
+    ELABE_10430_ID: "no_exact_published_wave",
     "commission:10362": "no_exact_published_wave",
     "commission:10371": "no_exact_published_wave",
     "commission:10382": "missing_structured_metadata",
@@ -36,6 +52,7 @@ PROJECTED_PENDING_NOTICE_IDS = frozenset({
     "commission:10423", "commission:10424",
 })
 CURRENT_PENDING_DOCUMENT_SHA256 = {
+    ELABE_10430_ID: "e335efbd0dceb9a1df12a57f0dc7cff541f8d877a63a5bde781cf08ff867d4b9",
     "commission:10382": "b6f93bfa317307bb063f37b0baffe153d6fa4c48d0383c433a6cf6fe8b5de3a3",
     # December 10 audit documentary checks found unresolved official configurations.
     "commission:10404": "d19d43de0e1d714f591d539bdd091e030c86fbfbb69eef475d306efbad523acc",
@@ -390,6 +407,8 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
 
             first = json.loads((ROOT / "polls.json").read_bytes())
             second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
+            harris = next(n for n in current["notices"] if n["notice_id"] == "commission:10414")
+            pending_methods["commission:10414"] = self.assert_current_10414_coverage(harris, first + second)["method"]
             notice = next(n for n in current["notices"] if n["notice_id"] == "commission:10423")
             pending_methods["commission:10423"] = coverage_method(notice, first + second)
             ipsos = next(n for n in current["notices"] if n["notice_id"] == "commission:10415")
@@ -398,8 +417,51 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             odoxa = next(n for n in current["notices"] if n["notice_id"] == "commission:10419")
             if self.assert_current_10419_coverage(odoxa, first + second):
                 del pending_methods["commission:10419"]
+            from reviewed_commission_waves import load_review, reviewed_decision
+
+            by_notice = {row["notice_id"]: row for row in current["notices"]}
+            by_event = {event["event_id"]: event for event in first + second}
+            from reviewed_commission_waves import canonical_digest
+
+            for record in load_review().values():
+                identity = record["identity"]
+                notice = by_notice.get(identity["notice_id"])
+                self.assertIsNotNone(notice)
+                self.assertEqual({key: notice.get(key) for key in identity}, identity)
+                decision = reviewed_decision(record)
+                if notice["coverage"] == decision:
+                    for item in record["observations"]:
+                        event = by_event.get(item["event_id"])
+                        self.assertIsNotNone(event)
+                        self.assertEqual(canonical_digest(event), item["event_sha256"])
+                    if decision["state"] == "reconciled":
+                        pending_methods.pop(identity["notice_id"])
+                    else:
+                        pending_methods[identity["notice_id"]] = decision["method"]
+                else:
+                    self.assertEqual(notice["coverage"], coverage.unresolved_coverage(
+                        pending_methods[identity["notice_id"]]
+                    ))
         mandatory = {*self.summary["unresolved_notice_ids"], *pending_methods}
-        self.assertEqual(set(current_summary["unresolved_notice_ids"]), mandatory)
+        # Additional discoveries come from the published registry, independently
+        # of the candidate registry/manifest pair under test. The production
+        # writer enforces continuity against its input registry before promotion.
+        published = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
+        self.assertEqual(
+            {row["notice_id"] for row in current["notices"]},
+            {row["notice_id"] for row in published["notices"]},
+        )
+        additional = {
+            row["notice_id"]: row for row in published["notices"]
+            if coverage.is_relevant_notice(row)
+            and row.get("coverage", {}).get("state") == "unresolved"
+            and row["notice_id"] not in mandatory
+        }
+        self.assertEqual(set(current_summary["unresolved_notice_ids"]), mandatory | additional.keys())
+        self.assertEqual(
+            {row["notice_id"]: row for row in current["notices"] if row["notice_id"] in additional},
+            additional,
+        )
         for notice_id, method in pending_methods.items():
             pending_records = [n for n in current["notices"] if n["notice_id"] == notice_id]
             self.assertEqual(len(pending_records), 1)
@@ -407,6 +469,11 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             self.assertEqual(pending["classification"], "unsupported")
             self.assertNotIn("parser", pending)
             self.assertEqual(pending["coverage"], coverage.unresolved_coverage(method))
+            if notice_id == ELABE_10430_ID:
+                self.assertEqual(
+                    {field: pending[field] for field in ELABE_10430_IDENTITY},
+                    ELABE_10430_IDENTITY,
+                )
             if notice_id in CURRENT_PENDING_DOCUMENT_SHA256:
                 self.assertEqual(pending["content_sha256"], CURRENT_PENDING_DOCUMENT_SHA256[notice_id])
         self.assert_current_10393_coverage(current)
@@ -414,6 +481,14 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         self.assertEqual(lane["warnings"], coverage.coverage_warnings(current))
         # New reconciled notices may change current counts, never archival pins.
         self.assertEqual(lane["commission_notice_coverage"], current_summary)
+
+    def assert_current_10414_coverage(self, notice, events):
+        from reviewed_notice_10414 import reconcile_coverage
+
+        reviewed = reconcile_coverage(notice, events)
+        # The published baseline still has no association before this repair runs.
+        self.assertIn(notice["coverage"], (coverage.unresolved_coverage("no_exact_published_wave"), reviewed))
+        return notice["coverage"]
 
     def assert_current_10419_coverage(self, notice, events):
         from reviewed_notice_10419 import reconcile_coverage
@@ -527,6 +602,10 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
         first = json.loads((ROOT / "polls.json").read_bytes())
         second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
         events_before = json.dumps((first, second), allow_nan=False)
+        from reviewed_commission_waves import canonical_digest, load_review, reviewed_decision
+
+        wave_reviews = {record["identity"]["notice_id"]: record for record in load_review().values()}
+        by_event = {event["event_id"]: event for event in first + second}
         pending_ids = set(CURRENT_PENDING_NOTICE_METHODS) | PROJECTED_PENDING_NOTICE_IDS.intersection(
             n["notice_id"] for n in current["notices"]
         )
@@ -536,7 +615,27 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
                 before = copy.deepcopy(pending)
                 official = [e for e in first + second if e.get("official_notice_id") == notice_id]
                 unresolved = [notice_id]
-                if notice_id == "commission:10419":
+                reviewed = wave_reviews.get(notice_id)
+                if reviewed and pending["coverage"] == reviewed_decision(reviewed):
+                    # The live entry point applies these exact documentary
+                    # decisions after generic discovery and reconciliation.
+                    expected_official = {
+                        row["event_id"]: row["admission"]
+                        for row in reviewed["observations"] if "admission" in row
+                    }
+                    self.assertEqual(len(official), len(expected_official))
+                    self.assertEqual({event["event_id"]: event for event in official}, expected_official)
+                    for record in reviewed["observations"]:
+                        self.assertIn(record["event_id"], by_event)
+                        self.assertEqual(canonical_digest(by_event[record["event_id"]]), record["event_sha256"])
+                    continue
+                if notice_id == "commission:10414":
+                    from reviewed_notice_10414 import reconcile_coverage
+
+                    self.assertFalse(official)
+                    self.assert_current_10414_coverage(pending, first + second)
+                    before["coverage"] = reconcile_coverage(pending, first + second)
+                elif notice_id == "commission:10419":
                     if self.assert_current_10419_coverage(pending, first + second):
                         self.assertEqual(len(official), 7)
                         unresolved = []
@@ -598,6 +697,25 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             changed["warnings"] = warnings
             with self.subTest(warnings=warnings), self.assertRaises(AssertionError):
                 self.assert_current_publication_coverage(current, changed)
+
+    def test_production_notice_continuity_is_independent_of_the_dashboard_inventory(self):
+        from fetch_polls import validate_registry_retention
+
+        new = {
+            "notice_id": "commission:99999",
+            "classification": "unsupported",
+            "coverage": coverage.unresolved_coverage("no_exact_published_wave"),
+        }
+        empty = {"notices": []}
+        published = {"notices": [new]}
+        validate_registry_retention(empty, published)
+        validate_registry_retention(published, published)
+        with self.assertRaisesRegex(ValueError, "missing.*commission:99999"):
+            validate_registry_retention(published, empty)
+        with self.assertRaisesRegex(ValueError, "lost relevance.*commission:99999"):
+            validate_registry_retention(
+                published, {"notices": [{**new, "classification": "excluded_non_voting"}]},
+            )
 
     def test_current_publication_rejects_changed_pending_scope_even_with_matching_manifest(self):
         current, lane = self.current_publication_inputs()

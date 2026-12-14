@@ -5,10 +5,30 @@ import json
 import re
 from functools import cache
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 REVIEW_PATH = ROOT / "reviewed_public_poll_citations.json"
 REVIEW_SHA256 = "25c1d20e9be6cd8bd836594cf17f247b4ec92c06cd3e1a4198913229094f373b"
+
+
+# Checked by the December 2026 audit. These destinations were unavailable or
+# returned a different notice. Keep the underlying historical identities.
+UNAVAILABLE_EVIDENCE = {
+    "http://www.commission-des-sondages.fr/notices/files/notices/2023/avril/9686-pres-ifop-7-04-fig-mag-sud-radio.pdf": "unrelated_document",
+    "http://www.commission-des-sondages.fr/notices/files/notices/2023/avril/9689-pres-ow-le-figaro-magazine.pdf": "unrelated_document",
+    "http://www.commission-des-sondages.fr/notices/files/notices/2024/avril/9753-pdt-ruffin-cluster-17-picardie-debout-21-avril-2024.pdf": "unrelated_document",
+    "https://www.commission-des-sondages.fr/notices/files/notices/2024/avril/9753-pdt-ruffin-cluster-17-picardie-debout-21-avril-2024.pdf": "unrelated_document",
+    "https://www.commission-des-sondages.fr/notices/files/notices/2024/avril/9766-pdt-ifop-le-figaro-magazine-26-04.pdf": "unrelated_document",
+    "https://www.commission-des-sondages.fr/notices/files/notices/2024/septembre/9889-pdt-ifop-le-figaro-magazine-du-13-09-24.pdf": "unrelated_document",
+    "https://www.commission-des-sondages.fr/notices/files/notices/2025/avril/9916-pres-elabe-bfmtv-tribune-dimanche-5-avril.pdf": "unavailable",
+    "https://www.commission-des-sondages.fr/notices/files/notices/2025/mai/9930-pres-ifop-hexagone-5-mai.pdf": "unavailable",
+    "https://www.commission-des-sondages.fr/notices/files/notices/2025/mars/9912-pres-ifop-jdd-30-mars-notice-pour-publication.pdf": "unavailable",
+    "https://www.commission-des-sondages.fr/notices/files/notices/2025/novembre/10007-pres-elabe-bfmtv-la-tribune-1er-novembre.pdf": "unavailable",
+    "https://www.commission-des-sondages.fr/notices/files/notices/2025/octobre/9990-pres-cluster-17-le-point-3-octobre.pdf": "unavailable",
+    "https://www.commission-des-sondages.fr/notices/files/notices/2026/octobre/10323-pres-iv-yougov-le-huffpost-18-octobre.pdf": "unrelated_document",
+    "https://www.commission-des-sondages.fr/notices/files/notices/2026/septembre/10284-pres-barometre-election-presidentielle-v6-ifop-le-figaro-30-septembre.pdf": "unrelated_document",
+}
 
 
 def load_reviews(path=REVIEW_PATH):
@@ -85,8 +105,22 @@ def reviewed_citations():
         package_keys = []
         for package in packages:
             members = [event for event in events if [event.get(field) for field in fields] == package["key"]]
-            if sorted(event["event_id"] for event in members) != package["event_ids"]:
-                raise ValueError(f"{review['notice_id']}: reviewed poll membership changed")
+            expected_ids = package["event_ids"]
+            if sorted(event["event_id"] for event in members) != expected_ids:
+                if review["notice_id"] != "commission:10404":
+                    raise ValueError(f"{review['notice_id']}: reviewed poll membership changed")
+                from reviewed_commission_waves import canonical_digest, load_review
+
+                successor = load_review()["10404"]
+                new_members = [event for event in members if event["event_id"] not in expected_ids]
+                [h1] = [row for row in successor["observations"] if "admission" in row]
+                identity = successor["identity"]
+                notice = next(row for row in notices if row["notice_id"] == review["notice_id"])
+                if (len(new_members) != 1
+                    or canonical_digest(new_members[0]) != h1["event_sha256"]
+                    or any(notice.get(key) != value for key, value in identity.items())
+                    or sorted(event["event_id"] for event in members) != sorted([*expected_ids, h1["event_id"]])):
+                    raise ValueError("commission:10404: reviewed poll membership changed")
             linked_events.extend(event["event_id"] for event in members if event["source_url"] == legacy)
             package_keys.append(json.dumps(package["key"], ensure_ascii=False, separators=(",", ":")))
         # Verify all and only the reviewed events still carry the exact retained citation.
@@ -107,8 +141,40 @@ def public_source(url, identity):
     return url
 
 
+
+# Both HTTP schemes and URL decorations reach the same reviewed bad resource.
+# Compare exact paths only on the original Commission hosts. This deny rule
+# never grants a new citation association or changes the identity resolver.
+UNAVAILABLE_PATHS = frozenset(urlsplit(url).path for url in UNAVAILABLE_EVIDENCE)
+UNAVAILABLE_DESTINATIONS = frozenset(
+    f"{scheme}://www.commission-des-sondages.fr{path}"
+    for path in UNAVAILABLE_PATHS for scheme in ("http", "https")
+)
+_COMMISSION_HOSTS = {"www.commission-des-sondages.fr", "commission-des-sondages.fr"}
+
+
+def is_unavailable_destination(url):
+    if not isinstance(url, str):
+        return False
+    try:
+        parts = urlsplit(url)
+        return (parts.scheme in ("http", "https", "") and parts.hostname in _COMMISSION_HOSTS
+                and unquote(parts.path) in UNAVAILABLE_PATHS)
+    except ValueError:
+        return False
+
+
+def public_evidence_source(url, identity):
+    resolved = public_source(url, identity)
+    return None if is_unavailable_destination(resolved) else resolved
+
+
 def browser_asset():
+    from reviewed_commission_waves import published_runoff_documents
+
+    runoff_evidence = json.dumps(published_runoff_documents(), indent=2)
     records = json.dumps(reviewed_citations(), indent=2)
+    unavailable = json.dumps(sorted(UNAVAILABLE_PATHS), indent=2)
     return ("""// Generated by build_poll_pages.py from authenticated public citations.
 (() => {
   const records = """ + records + """;
@@ -117,6 +183,23 @@ def browser_asset():
       historical === url && identities.includes(identity));
     return record ? record[1] : url;
   };
+  const unavailable = new Set(""" + unavailable + """);
+  globalThis.fr27PublicPollEvidenceSource = (url, identity) => {
+    const source = globalThis.fr27PublicPollSource(url, identity);
+    if (typeof source !== "string") return source;
+    try {
+      const parsed = new URL(source.startsWith("//") ? "https:" + source : source);
+      if (["http:", "https:"].includes(parsed.protocol)
+        && ["www.commission-des-sondages.fr", "commission-des-sondages.fr"].includes(parsed.hostname)
+        && unavailable.has(decodeURIComponent(parsed.pathname))) return null;
+    } catch (_) {
+      // Source-link validators still handle non-HTTP or malformed input.
+    }
+    return source;
+  };
+  const runoffEvidence = """ + runoff_evidence + """;
+  globalThis.fr27RunoffDocument = eventId =>
+    Object.hasOwn(runoffEvidence, eventId) ? runoffEvidence[eventId] : null;
 })();
 """).encode("utf-8")
 

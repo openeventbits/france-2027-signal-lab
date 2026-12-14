@@ -242,8 +242,12 @@ jobs:
 
           python -B build_search_entrypoints.py
           python -B build_search_entrypoints.py --check
+          python -B build_route_registry.py --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --check
+          python -B build_sitemaps.py
+          python -B build_sitemaps.py --check
 
-          if git diff --quiet -- index.html en/index.html; then
+          if git diff --quiet -- index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -305,12 +309,12 @@ jobs:
           git add -- \
             claims_under_scrutiny.json recent_changes.json \
             candidate_signals.json \
-            index.html en/index.html \
+            index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml \
             publication_manifest.json
           git commit -m "Update Claims Under Scrutiny" -- \
             claims_under_scrutiny.json recent_changes.json \
             candidate_signals.json \
-            index.html en/index.html \
+            index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml \
             publication_manifest.json
           git fetch origin main
           git rebase origin/main
@@ -326,26 +330,30 @@ jobs:
           python -B -c 'from candidate_candidacy_status import load_candidate_candidacy_status; load_candidate_candidacy_status("candidate_candidacy_status.json")'
           python -B build_candidate_signals.py --candidacy-status candidate_candidacy_status.json
           python -B build_search_entrypoints.py
+          python -B build_route_registry.py --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --check
+          python -B build_sitemaps.py
+          python -B build_sitemaps.py --check
           python -B build_publication_manifest.py \
             --published-at "$post_rebase_published_at"
 
           if ! git diff --quiet -- \
             recent_changes.json candidate_signals.json \
-            index.html en/index.html publication_manifest.json
+            index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml publication_manifest.json
           then
             post_rebase_published_at="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
             python -B build_publication_manifest.py \
               --published-at "$post_rebase_published_at"
             git add -- \
               recent_changes.json candidate_signals.json \
-              index.html en/index.html publication_manifest.json
+              index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml publication_manifest.json
             git commit --amend --no-edit
           fi
 
           if git diff --quiet origin/main..HEAD -- \
             claims_under_scrutiny.json recent_changes.json \
             candidate_signals.json \
-            index.html en/index.html \
+            index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml \
             publication_manifest.json; then
             echo "The semantic data change is already present on main."
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -357,6 +365,8 @@ jobs:
           python -B build_candidate_signals.py --candidacy-status candidate_candidacy_status.json
           python -B build_search_entrypoints.py
           python -B build_search_entrypoints.py --check
+          python -B build_route_registry.py --check
+          python -B build_sitemaps.py --check
           python -B build_publication_manifest.py \
             --published-at "$final_published_at"
           python -B build_publication_manifest.py \
@@ -364,7 +374,7 @@ jobs:
             --published-at "$final_published_at"
           git diff --exit-code -- \
             recent_changes.json candidate_signals.json \
-            index.html en/index.html publication_manifest.json
+            index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml publication_manifest.json
 
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"

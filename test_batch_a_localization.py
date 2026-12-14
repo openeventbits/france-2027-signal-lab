@@ -274,13 +274,9 @@ class BatchALocalizationTests(unittest.TestCase):
     def test_runtime_hud_metrics_use_stable_keys_and_keep_values_unmarked(self):
         self.assertNotIn("function fr27HudExtractMetric", INDEX)
         self.assertIn('data-context-metric="approved_publisher_domains"', INDEX)
-        for key in (
-            "media_pulse.metric.accepted_news",
-            "media_pulse.metric.publishers",
-            "media_pulse.metric.recent_14d",
-            "media_pulse.metric.candidate_watch",
-        ):
-            self.assertIn(f'fr27HudExtractExactMetric(\n        "{key}"', INDEX)
+        for key in ("data-corpus-accepted-news", "data-corpus-publishers", "data-corpus-candidate-watch"):
+            self.assertRegex(INDEX, rf'fr27HudExtractCorpusMetric\(\s*"{key}"\s*\)')
+        self.assertRegex(INDEX, r'fr27HudExtractExactMetric\(\s*"media_pulse.metric.recent_14d"\s*\)')
 
         for value_id in (
             "fr27-hud-domains-value",

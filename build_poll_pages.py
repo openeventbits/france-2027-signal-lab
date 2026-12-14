@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Any
 from poll_ballot_labels import RN_CONDITIONAL_OPTION
 from poll_studies import compatibility_pages, load_binding
-from public_poll_citations import browser_asset, public_source
+from public_poll_citations import browser_asset, public_evidence_source
+from reviewed_commission_waves import review_population_rows
 from poll_scope import RETROSPECTIVE
 from poll_source_tables import (load_source_tables, published_source_pages,
                                 public_source_pdf, render_source_card, source_table_for_wave)
@@ -244,12 +245,12 @@ def wave_sources(wave: dict[str, Any]) -> list[str]:
     values: list[str] = []
 
     for value in wave.get("source_urls", []):
-        safe = _safe_source_url(public_source(value, wave.get("wave_id")))
+        safe = _safe_source_url(public_evidence_source(value, wave.get("wave_id")))
         if safe and safe not in values:
             values.append(safe)
 
     for scenario in wave.get("scenarios", []):
-        safe = _safe_source_url(public_source(scenario.get("source_url"), scenario.get("event_id")))
+        safe = _safe_source_url(public_evidence_source(scenario.get("source_url"), scenario.get("event_id")))
         if safe and safe not in values:
             values.append(safe)
 
@@ -467,7 +468,7 @@ def render_scenario(
     scope_label = ("ARCHIVES RÉTROSPECTIVES 2022" if language == "fr" else "2022 RETROSPECTIVE ARCHIVE") if historical else ""
     scope_badge = f'<span class="poll-detail-scope">{scope_label}</span>' if historical else ""
     review = scenario.get("scope_review", {})
-    evidence = _safe_source_url(review.get("evidence_url"))
+    evidence = _safe_source_url(public_evidence_source(review.get("evidence_url"), scenario.get("event_id")))
     scope_evidence = (
         f'<p class="poll-detail-note">{scope_label} · '
         + ("Exclu de la vue 2027. Référence de classement" if language == "fr" else "Excluded from the 2027 view. Scope evidence")
@@ -525,11 +526,18 @@ def render_scenario(
             "</tr>"
         )
 
-    source = _safe_source_url(public_source(scenario.get("source_url"), scenario.get("event_id")))
+    source = _safe_source_url(public_evidence_source(scenario.get("source_url"), scenario.get("event_id")))
 
     source_markup = ""
+    if reviewed := scenario.get("reviewed_document"):
+        url = _safe_source_url(reviewed["url"])
+        if url:
+            source_markup = (
+                f'<a href="{_escape(url)}#page={reviewed["page"]}" target="_blank" '
+                f'rel="noopener noreferrer">{_escape(reviewed["notice_id"])} · PDF p. {reviewed["page"]}</a>'
+            )
     if source:
-        source_markup = (
+        source_markup += (
             f'<a href="{_escape(source)}" target="_blank" '
             f'rel="noopener noreferrer">{source_label}</a>'
         )
@@ -562,7 +570,11 @@ def render_scenario(
         ballot_label = "BASE DU SCÉNARIO · VOTES EXPRIMÉS" if language == "fr" else "BALLOT BASE · EXPRESSED VOTES"
         ballot_meta = f"<span>{ballot_label} {_escape(format_integer(ballot_base, language))}</span>"
 
-    source_meta = source_available if source else source_unavailable
+    ballot_meta += "".join(
+        f"<span>{_escape(label)} · {_escape(format_integer(count, language))}</span>"
+        for label, count in review_population_rows(scenario.get("documentary_respondent_bases", {}), language)
+    )
+    source_meta = source_available if source_markup else source_unavailable
     open_attr = " open" if open_by_default else ""
     reviewed_anchor = (
         f'<span id="scenario-{_escape(scenario["event_id"])}"></span>'
@@ -881,6 +893,46 @@ def render_document(*, language, head, content, asset_prefix, header, footer,
     return ("\n".join(line.rstrip() for line in document.splitlines()) + "\n").encode("utf-8")
 
 
+def render_harris_documentary_evidence(review: dict[str, Any], language: str) -> str:
+    notice_url = review["notice_identity"]["resolved_url"]
+    questionnaire = review["questionnaire_only_runoffs"]
+    if language == "fr":
+        introduction = (
+            "La notice 10414 de Toluna Harris Interactive précise les bases des bulletins. "
+            "Elles comptent les inscrits certains de voter ayant exprimé un choix."
+        )
+        published_label = "Duels dont les résultats sont publiés"
+        questionnaire_label = "Duels du questionnaire sans scores publiés"
+        questionnaire_link = "Voir le questionnaire"
+        notice_label = "Consulter la notice 10414"
+    else:
+        introduction = (
+            "Toluna Harris Interactive notice 10414 gives the ballot bases. "
+            "They count registered voters certain to vote who expressed a choice."
+        )
+        published_label = "Matchups with published results"
+        questionnaire_label = "Questionnaire matchups with no published scores"
+        questionnaire_link = "See the questionnaire"
+        notice_label = "Read notice 10414"
+    published = []
+    for record in review["observations"].values():
+        if record["round"] != "second_round":
+            continue
+        names = _escape(" – ".join(record["matchup"]))
+        base = _escape(format_integer(record["expressed_certain_voters"], language))
+        url = _escape(f"{notice_url}#page={record['commission_page']}")
+        published.append(f'<li><a href="{url}">{names}</a> · n={base}</li>')
+    unpublished = _escape(", ".join(" – ".join(pair) for pair in questionnaire["matchups"]))
+    questionnaire_url = _escape(f"{notice_url}#page={questionnaire['commission_pages'][0]}")
+    return (
+        '<aside class="poll-detail-note">'
+        f'<p>{_escape(introduction)} <a href="{_escape(notice_url)}">{_escape(notice_label)}</a></p>'
+        f'<p><strong>{_escape(published_label)}</strong></p><ul>{"".join(published)}</ul>'
+        f'<p><strong>{_escape(questionnaire_label)}</strong> · {unpublished}. '
+        f'<a href="{questionnaire_url}">{_escape(questionnaire_link)}</a></p></aside>'
+    )
+
+
 def render_page(
     wave: dict[str, Any],
     *,
@@ -921,6 +973,14 @@ def render_page(
     scenarios = int(wave["scenario_count"])
     candidate_count = len(wave.get("candidate_ids", []))
     sources = wave_sources(wave)
+    from reviewed_notice_10414 import NOTICE_ID as HARRIS_NOTICE_ID, load_review as load_harris_review
+
+    harris_documentary = ""
+    harris_notice_url = None
+    if wave.get("documentary_notice_id") == HARRIS_NOTICE_ID:
+        harris_review = load_harris_review()
+        harris_notice_url = harris_review["notice_identity"]["resolved_url"]
+        harris_documentary = render_harris_documentary_evidence(harris_review, language)
 
     prepared_header = prepare_header(header, language, wave)
     prepared_footer = prepare_footer(footer, wave_count)
@@ -1135,6 +1195,8 @@ def render_page(
         },
         "isBasedOn": sources,
     }
+    if harris_notice_url:
+        structured["citation"] = harris_notice_url
 
     structured_json = json.dumps(
         structured,
@@ -1274,7 +1336,7 @@ def render_page(
         </div>
       </section>
 
-      {scope_note}{variation_panel_markup}
+      {scope_note}{variation_panel_markup}{harris_documentary}
 
       <section
         class="poll-detail-panel poll-detail-results"

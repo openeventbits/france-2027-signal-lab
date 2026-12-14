@@ -655,8 +655,23 @@
     const observations = [];
 
     for (const observation of source.observations) {
-      if (!hasExactKeys(observation, pollHistoryObservationFields)) {
-        return undefined;
+      const hasBases = isPlainObject(observation)
+        && Object.prototype.hasOwnProperty.call(observation, "respondent_bases");
+      const fields = hasBases
+        ? [...pollHistoryObservationFields, "respondent_bases"]
+        : pollHistoryObservationFields;
+      if (!hasExactKeys(observation, fields)) return undefined;
+      if (hasBases) {
+        const bases = observation.respondent_bases;
+        const populationFields = ["adults", "registered_voters"];
+        if (observation.selected_score !== null) populationFields.push("expressed_intending_voters");
+        if (
+          !hasExactKeys(bases, populationFields) ||
+          !populationFields.every(key => positiveInteger(bases[key])) ||
+          bases.registered_voters !== observation.sample_size ||
+          bases.registered_voters > bases.adults ||
+          bases.expressed_intending_voters > bases.registered_voters
+        ) return undefined;
       }
       if (
         !nonemptyText(observation.package_key) ||

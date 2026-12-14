@@ -513,6 +513,10 @@ jobs:
 
           python -B build_search_entrypoints.py
           python -B build_search_entrypoints.py --check
+          python -B build_route_registry.py --candidate-and-core-only --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --candidate-and-core-only --check
+          python -B build_sitemaps.py
+          python -B build_sitemaps.py --check
 
       - name: Reconcile stored provider rosters on registry change
         if: steps.registry.outputs.changed == 'true'
@@ -572,7 +576,7 @@ jobs:
           unexpected="$(
             git status --porcelain=v1 --untracked-files=all \
               | sed -E 's/^...//' \
-              | grep -Ev '^((candidate_candidacy_status|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|publication_manifest)\.json|index\.html|en/index\.html)$' \
+              | grep -Ev '^((candidate_candidacy_status|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|publication_manifest)\.json|index\.html|en/index\.html|route_registry\.json|sitemap(-core|-candidates)?\.xml)$' \
               || true
           )"
           if [[ -n "$unexpected" ]]; then
@@ -613,6 +617,7 @@ jobs:
             candidate_polymarket_history.json \
             index.html \
             en/index.html \
+            route_registry.json sitemap.xml sitemap-core.xml sitemap-candidates.xml \
             publication_manifest.json
           git diff --cached --check
           git commit -m "Update candidate universe" -- \
@@ -629,6 +634,7 @@ jobs:
             candidate_polymarket_history.json \
             index.html \
             en/index.html \
+            route_registry.json sitemap.xml sitemap-core.xml sitemap-candidates.xml \
             publication_manifest.json
 
           git fetch origin main
@@ -779,6 +785,11 @@ jobs:
           atomic_write_json(Path("publication_manifest.json"), rebuilt)
           PY
 
+          python -B build_route_registry.py --candidate-and-core-only --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --candidate-and-core-only --check
+          python -B build_sitemaps.py
+          python -B build_sitemaps.py --check
+
           if ! git diff --quiet -- \
             campaign_events.json \
             candidate_signals.json \
@@ -792,6 +803,7 @@ jobs:
             candidate_polymarket_history.json \
             index.html \
             en/index.html \
+            route_registry.json sitemap.xml sitemap-core.xml sitemap-candidates.xml \
             publication_manifest.json
           then
             git add -- \
@@ -807,6 +819,7 @@ jobs:
               candidate_polymarket_history.json \
               index.html \
               en/index.html \
+              route_registry.json sitemap.xml sitemap-core.xml sitemap-candidates.xml \
               publication_manifest.json
             git diff --cached --check
             git commit --amend --no-edit
@@ -815,7 +828,7 @@ jobs:
           unexpected="$(
             git status --porcelain=v1 --untracked-files=all \
               | sed -E 's/^...//' \
-              | grep -Ev '^((candidate_candidacy_status|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|publication_manifest)\.json|index\.html|en/index\.html)$' \
+              | grep -Ev '^((candidate_candidacy_status|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|publication_manifest)\.json|index\.html|en/index\.html|route_registry\.json|sitemap(-core|-candidates)?\.xml)$' \
               || true
           )"
           if [[ -n "$unexpected" ]]; then
@@ -841,6 +854,8 @@ jobs:
             --check
           python -B build_search_entrypoints.py
           python -B build_search_entrypoints.py --check
+          python -B build_route_registry.py --candidate-and-core-only --check
+          python -B build_sitemaps.py --check
           python -B build_publication_manifest.py \
             --published-at "$final_published_at"
           python -B build_publication_manifest.py \
@@ -860,6 +875,7 @@ jobs:
             candidate_polymarket_history.json \
             index.html \
             en/index.html \
+            route_registry.json sitemap.xml sitemap-core.xml sitemap-candidates.xml \
             publication_manifest.json
           git push origin HEAD:main
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

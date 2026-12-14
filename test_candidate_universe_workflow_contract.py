@@ -75,8 +75,9 @@ class CandidateUniverseWorkflowContractTests(unittest.TestCase):
             with self.subTest(step=name, workflow=workflow.splitlines()[0]):
                 block = step_block(workflow, name)
                 command = " ".join(block.split("run:", 1)[1].replace(">-", "").split())
+                pandas = "'pandas>=2.3,<4'" if name == "Install dependencies" else "pandas"
                 self.assertEqual(command,
-                    "python -m pip install --disable-pip-version-check pandas lxml pypdf")
+                    f"python -m pip install --disable-pip-version-check {pandas} lxml pypdf")
 
     def test_generation_uses_previous_and_temporary_output(self):
         generation = step_block(
@@ -300,7 +301,7 @@ class CandidateUniverseWorkflowContractTests(unittest.TestCase):
         allowed_pattern = (
             "^((candidate_candidacy_status|candidate_signals|"
             "candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|"
-            "publication_manifest)\\.json|index\\.html|en/index\\.html)$"
+            "publication_manifest)\\.json|index\\.html|en/index\\.html|route_registry\\.json|sitemap(-core|-candidates)?\\.xml)$"
         )
         self.assertIn(allowed_pattern, scope)
 
@@ -328,6 +329,10 @@ class CandidateUniverseWorkflowContractTests(unittest.TestCase):
             "index.html",
             "en/index.html",
             "publication_manifest.json",
+            "route_registry.json",
+            "sitemap.xml",
+            "sitemap-core.xml",
+            "sitemap-candidates.xml",
         ):
             self.assertIn(required, stage)
 

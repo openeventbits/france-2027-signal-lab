@@ -567,7 +567,7 @@ class PolicyAgendaFrontendTests(
         )
 
         self.assertIn(
-            'label: translate("signal_board.issues", "ISSUES")',
+            'get label() { return translate("signal_board.issues", "ISSUES"); }',
             source,
         )
 

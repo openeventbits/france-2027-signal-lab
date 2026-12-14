@@ -336,7 +336,7 @@
 
     const citationScript = document.querySelector('script[src="/assets/public-poll-citations.js"]');
     const citationFor = citationScript
-      ? (url, key) => globalThis.fr27PublicPollSource?.(url, key)
+      ? (url, key) => globalThis.fr27PublicPollEvidenceSource?.(url, key)
       : url => url;
     points.forEach((point, index) => {
       const x = xForTime(fieldworkTimes[index]);

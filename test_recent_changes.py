@@ -172,20 +172,32 @@ class RecentChangesTests(unittest.TestCase):
 
     def test_runoff_inherits_underlying_poll_evidence_date(self):
         diagnostics = Counter()
-        entries = runoff_entry(
-            self.runoff,
-            self.second_round,
-            {},
-            FIXED_CLOCK,
-            diagnostics,
-        )
+        runoff = {
+            "status": "agree",
+            "fieldwork_window": {"end": "2026-07-21"},
+            "selected_matchup": {
+                "candidates": ["Marine Le Pen", "Jean-Luc Mélenchon"],
+                "results": [
+                    {"event_id": "first", "pollster": "A", "margin": 12, "source_url": "https://example.com/a"},
+                    {"event_id": "second", "pollster": "B", "margin": 14, "source_url": "https://example.com/b"},
+                ],
+            },
+        }
+        archive = {"events": [
+            {"event_id": "first", "fieldwork_end": "2026-07-07"},
+            {"event_id": "second", "fieldwork_end": "2026-07-08"},
+            {"event_id": "outside", "fieldwork_end": "2026-07-22"},
+        ]}
+        entries = runoff_entry(runoff, archive, {}, FIXED_CLOCK, diagnostics)
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["trusted_change_at"], "2026-07-08")
         self.assertEqual(entries[0]["trusted_change_date_kind"], "fieldwork_ended")
         self.assertNotEqual(entries[0]["trusted_change_at"], entries[0]["detected_at"][:10])
-        self.assertFalse(any(
-            item["category"] == "runoff" for item in self.compose()["items"]
-        ))
+        ledger = compose_recent_changes(
+            news=self.news, polls=self.polls, runoff=runoff, second_round=archive,
+            claims=self.claims, previous={}, checked_at=parse_datetime("2026-07-23T09:00:00Z"),
+        )
+        self.assertFalse(any(item["category"] == "runoff" for item in ledger["items"]))
 
     def test_undated_poll_wave_is_omitted_instead_of_assigned_today(self):
         event = copy.deepcopy(next(

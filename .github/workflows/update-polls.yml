@@ -37,7 +37,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: python -m pip install --disable-pip-version-check pandas lxml pypdf
+        run: python -m pip install --disable-pip-version-check 'pandas>=2.3,<4' lxml pypdf
 
       - name: Test polling production contract
         env:
@@ -70,6 +70,8 @@ jobs:
           test_commission_10423_review.py
           test_commission_10415_review.py
           test_commission_10419_review.py
+          test_commission_10414_review.py
+          test_reviewed_commission_waves.py
           test_frontend_facts.py
           test_poll_studies.py
           test_reviewed_source_retention.py

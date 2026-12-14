@@ -433,6 +433,7 @@ def discover_routes(
     root: Path = ROOT,
     issue_manifest: dict[str, Any] | None = None,
     agenda_manifest: dict[str, Any] | None = None,
+    candidate_and_core_only: bool = False,
 ) -> list[dict[str, Any]]:
     routes: list[dict[str, Any]] = []
 
@@ -484,6 +485,9 @@ def discover_routes(
                 path_en=candidate["routes"]["en"],
             )
         )
+
+    if candidate_and_core_only:
+        return routes
 
     routes.extend(
         _route_pair(
@@ -671,17 +675,19 @@ def current_snapshot(
     candidate_registry_path: Path = CANDIDATE_REGISTRY_PATH,
     issue_manifest_path: Path = ISSUE_MANIFEST_PATH,
     agenda_manifest_path: Path = AGENDA_MANIFEST_PATH,
+    candidate_and_core_only: bool = False,
 ) -> list[dict[str, Any]]:
-    poll_manifest = _load_json(poll_manifest_path)
+    poll_manifest = {} if candidate_and_core_only else _load_json(poll_manifest_path)
     candidate_registry = _load_json(candidate_registry_path)
-    issue_manifest = _load_json(issue_manifest_path)
-    agenda_manifest = _load_json(agenda_manifest_path)
+    issue_manifest = None if candidate_and_core_only else _load_json(issue_manifest_path)
+    agenda_manifest = None if candidate_and_core_only else _load_json(agenda_manifest_path)
     routes = discover_routes(
         poll_manifest,
         candidate_registry,
         root=root,
         issue_manifest=issue_manifest,
         agenda_manifest=agenda_manifest,
+        candidate_and_core_only=candidate_and_core_only,
     )
 
     seen_ids: set[str] = set()
@@ -803,6 +809,7 @@ def build_registry(
     agenda_manifest_path: Path = AGENDA_MANIFEST_PATH,
     existing_registry_path: Path = REGISTRY_PATH,
     effective_date: str,
+    candidate_and_core_only: bool = False,
 ) -> dict[str, Any]:
     effective_date = _validate_date(effective_date)
 
@@ -812,9 +819,13 @@ def build_registry(
         candidate_registry_path=candidate_registry_path,
         issue_manifest_path=issue_manifest_path,
         agenda_manifest_path=agenda_manifest_path,
+        candidate_and_core_only=candidate_and_core_only,
     )
 
     previous_by_id: dict[str, dict[str, Any]] = {}
+    previous = {}
+    if candidate_and_core_only and not existing_registry_path.exists():
+        raise RouteRegistryError("candidate-only refresh requires the existing published route registry")
 
     if existing_registry_path.exists():
         previous = _load_json(existing_registry_path)
@@ -854,6 +865,12 @@ def build_registry(
         item["lastmod"] = lastmod
         routes.append(item)
 
+    if candidate_and_core_only:
+        routes.extend(row for row in previous_by_id.values() if row["family"] not in ("core", "candidates"))
+        routes.sort(key=lambda row: (row["family"], row["route_key"], row["language"]))
+        if (len({row["route_id"] for row in routes}) != len(routes)
+            or len({row["canonical_url"] for row in routes}) != len(routes)):
+            raise RouteRegistryError("candidate/core route collisions with other route families")
     family_counts: dict[str, int] = {}
 
     for item in routes:
@@ -864,7 +881,10 @@ def build_registry(
 
     return {
         "schema_version": SCHEMA_VERSION,
-        "compatibility_pages": compatibility_snapshot(root=root, poll_manifest_path=poll_manifest_path),
+        "compatibility_pages": (
+            previous.get("compatibility_pages", []) if candidate_and_core_only
+            else compatibility_snapshot(root=root, poll_manifest_path=poll_manifest_path)
+        ),
         "route_count": len(routes),
         "family_counts": dict(
             sorted(family_counts.items())
@@ -885,6 +905,31 @@ def serialize_registry(
         )
         + "\n"
     ).encode("utf-8")
+
+
+def check_candidate_routes(*, root: Path = ROOT, include_core: bool = False) -> list[str]:
+    """Read-only dependency gate during downstream regeneration."""
+    registry = _load_json(root / REGISTRY_PATH.name)
+    if registry.get("schema_version") != SCHEMA_VERSION:
+        return ["candidate route registry schema mismatch"]
+    families = {"candidates", "core"} if include_core else {"candidates"}
+    expected = [row for row in current_snapshot(
+        root=root,
+        poll_manifest_path=root / POLL_MANIFEST_PATH.name,
+        candidate_registry_path=root / CANDIDATE_REGISTRY_PATH.name,
+        issue_manifest_path=root / ISSUE_MANIFEST_PATH.name,
+        agenda_manifest_path=root / AGENDA_MANIFEST_PATH.name,
+        candidate_and_core_only=True,
+    ) if row["family"] in families]
+    stored = [row for row in registry["routes"] if row["family"] in families]
+    by_id = {row["route_id"]: row for row in stored}
+    if len(by_id) != len(stored) or set(by_id) != {row["route_id"] for row in expected}:
+        return ["candidate route census is out of date"]
+    return [
+        f"out of date: {row['route_id']} ({field})"
+        for row in expected for field, value in row.items()
+        if by_id[row["route_id"]].get(field) != value
+    ]
 
 
 def check_registry(
@@ -1063,6 +1108,8 @@ def _parser() -> argparse.ArgumentParser:
         "--effective-date",
     )
 
+    parser.add_argument("--candidate-and-core-only", action="store_true")
+
     parser.add_argument(
         "--check",
         action="store_true",
@@ -1076,7 +1123,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if arguments.check:
-            errors = check_registry(
+            errors = check_candidate_routes(include_core=True) if arguments.candidate_and_core_only else check_registry(
                 root=ROOT,
                 poll_manifest_path=arguments.poll_manifest,
                 candidate_registry_path=arguments.candidate_registry,
@@ -1114,6 +1161,7 @@ def main(argv: list[str] | None = None) -> int:
             agenda_manifest_path=arguments.agenda_manifest,
             existing_registry_path=arguments.output,
             effective_date=arguments.effective_date,
+            candidate_and_core_only=arguments.candidate_and_core_only,
         )
 
         _atomic_write(

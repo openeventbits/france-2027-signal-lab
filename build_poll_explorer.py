@@ -372,7 +372,9 @@ def build_poll_explorer(polls: Any) -> dict[str, Any]:
     }
     institute_stats: dict[str, dict[str, Any]] = {}
     waves: list[dict[str, Any]] = []
+    from reviewed_commission_waves import canonical_digest, publication_bindings
 
+    bindings = publication_bindings()
     for package in packages:
         wave_id = make_wave_id(package["package_key"])
         scenarios = [
@@ -445,6 +447,37 @@ def build_poll_explorer(polls: Any) -> dict[str, Any]:
             wave.update(study_id=binding["study_id"],
                         source_pollster_labels=sorted({event["pollster"] for event in package["events"]}),
                         source_document=dict(binding["source_document"]))
+        from reviewed_notice_10414 import NOTICE_ID as HARRIS_NOTICE_ID, first_round_publication_review
+
+        if harris_review := first_round_publication_review(package["events"]):
+            wave.update(
+                documentary_notice_id=HARRIS_NOTICE_ID,
+                sample_scope="registered_voters",
+                respondent_bases={
+                    "adults": harris_review["adults"],
+                    "registered_voters": harris_review["registered_voters"],
+                },
+            )
+            for scenario in scenarios:
+                evidence = harris_review["observations"][scenario["event_id"]]
+                scenario["respondent_bases"] = {"expressed_certain_voters": evidence["expressed_certain_voters"]}
+        for event, scenario in zip(package["events"], scenarios):
+            evidence = bindings.get(event["event_id"])
+            if evidence is None:
+                continue
+            if canonical_digest(event) != evidence["event_sha256"]:
+                raise PollExplorerError(f"reviewed observation changed: {event['event_id']}")
+            scenario["reviewed_document"] = {k: evidence[k] for k in ("notice_id", "url", "page")}
+            scenario["documentary_respondent_bases"] = evidence["bases"]
+        reviewed_bases = [scenario["documentary_respondent_bases"] for scenario in scenarios
+                          if "documentary_respondent_bases" in scenario]
+        if len(reviewed_bases) == len(scenarios):
+            registered = {bases.get("registered_voters") for bases in reviewed_bases}
+            adults = {bases.get("adults") for bases in reviewed_bases}
+            if registered == {wave["sample_size"]}:
+                wave["sample_scope"] = "registered_voters"
+            if len(adults) == 1 and None not in adults:
+                wave["respondent_bases"] = {"adults": next(iter(adults))}
         waves.append(wave)
 
         for scenario in scenarios:

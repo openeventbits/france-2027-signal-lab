@@ -409,7 +409,17 @@ def render_hub(
 def render_source_links(language, waves=None):
     fr = language == "fr"
     record = load_source_tables()
-    links = []
+    from reviewed_commission_waves import load_review
+
+    opinionway = load_review()["10424"]
+    url = escape(opinionway["identity"]["resolved_url"])
+    title_10424 = ("OpinionWay 10424 · résultats documentaires" if fr
+                   else "OpinionWay 10424 · documentary results")
+    detail_10424 = (
+        "H1 à H3 (p. 13–15) : Teddy Riner est publié à moins de 1 %. Ces résultats restent hors des comparaisons numériques."
+        if fr else "H1–H3 (pp. 13–15): Teddy Riner is published below 1%. These results remain outside numerical comparisons."
+    )
+    links = [f'<li><a href="{url}#page=13" rel="noopener noreferrer">{title_10424} ↗</a> · {detail_10424}</li>']
     for page in published_source_pages():
         table = record["tables"][page["notice_id"]]["table"]
         date_label = (format_date(table["publication_date"], language) if table.get("publication_date")

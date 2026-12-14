@@ -429,6 +429,17 @@ jobs:
           git fetch origin main
           git rebase origin/main
 
+          # The rebase can introduce new candidacies or leave dossier artifacts
+          # behind their inputs. Validate the rebased candidate family before
+          # refreshing and committing downstream issue artifacts.
+          python -B build_candidate_reference.py --all-active --check
+          python -B - <<'PY'
+          from build_route_registry import check_candidate_routes
+          errors = check_candidate_routes()
+          if errors:
+              raise SystemExit("\n".join(errors))
+          PY
+
           read -r published_at route_effective_date < <(
             python -B - <<'PY'
           import json

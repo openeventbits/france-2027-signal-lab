@@ -1444,7 +1444,12 @@ class CnewsSourcePublicationTests(unittest.TestCase):
         for language in ('fr', 'en'):
             tree = html.fromstring(hubs.HUBS[language].read_text(encoding='utf-8'))
             links = tree.xpath('//*[@id="source-evidence"]//a/@href')
-            self.assertEqual(set(links), {p[f'page_path_{language}'] for p in source.published_source_pages()})
+            routes = {p[f'page_path_{language}'] for p in source.published_source_pages()}
+            self.assertEqual({link for link in links if link.startswith('/')}, routes)
+            from reviewed_commission_waves import load_review
+
+            opinionway = load_review()["10424"]["identity"]["resolved_url"] + "#page=13"
+            self.assertEqual({link for link in links if not link.startswith('/')}, {opinionway})
             for container in ('latest-wave-directory', 'polling-browse-panel'):
                 entries = hubs.directory_entries(self.explorer['waves'])
                 if container == 'latest-wave-directory': entries = entries[:10]
@@ -1582,13 +1587,17 @@ class ReviewedPublicCitationTests(unittest.TestCase):
         for wave in explorer["waves"]:
             preexisting = [url for url in wave["source_urls"] if pages._safe_source_url(url)]
             expected = [self.wave_sources.get((url, wave["wave_id"]), url) for url in preexisting]
+            from public_poll_citations import UNAVAILABLE_DESTINATIONS
+
+            expected = [url for url in expected if url not in UNAVAILABLE_DESTINATIONS]
             scenario_sources = {}
             for index, scenario in enumerate(wave["scenarios"], 1):
                 url = pages._safe_source_url(scenario.get("source_url"))
                 if url:
                     source = self.event_sources.get((url, scenario["event_id"]), url)
-                    expected.append(source)
-                    scenario_sources[index] = source
+                    if source not in UNAVAILABLE_DESTINATIONS:
+                        expected.append(source)
+                        scenario_sources[index] = source
             for language in ("fr", "en"):
                 path = ROOT / pages.page_file_from_url(wave[f"page_path_{language}"])
                 tree = html.fromstring(path.read_bytes())
@@ -1609,14 +1618,24 @@ class ReviewedPublicCitationTests(unittest.TestCase):
         cases.extend((r["historical_url"], "unreviewed", r["historical_url"]) for r in self.reviews)
         old = self.pilot["historical_url"]
         cases.append((old, self.pilot["ledger_id"], old))
+        evidence_cases = [(url, key, c.public_evidence_source(url, key)) for url, key, _ in cases]
+        self.assertEqual(len(c.UNAVAILABLE_EVIDENCE), 13)
+        for url in c.UNAVAILABLE_DESTINATIONS:
+            for variant in (url, url + "?download=1#page=2", url.replace("://www.", "://"),
+                            url[url.index("://") + 1:]):
+                self.assertIsNone(c.public_evidence_source(variant, "documentary"))
+                evidence_cases.append((variant, "documentary", None))
         script = """
 require('./assets/public-poll-citations.js');
-const cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const [cases, evidenceCases] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 for (const [url, key, expected] of cases) {
   if (globalThis.fr27PublicPollSource(url, key) !== expected) process.exit(1);
 }
+for (const [url, key, expected] of evidenceCases) {
+  if (globalThis.fr27PublicPollEvidenceSource(url, key) !== expected) process.exit(1);
+}
 """
-        subprocess.run(["node", "-e", script], input=json.dumps(cases), text=True, cwd=ROOT, check=True)
+        subprocess.run(["node", "-e", script], input=json.dumps([cases, evidence_cases]), text=True, cwd=ROOT, check=True)
         self.assertEqual(c.browser_asset(), c.browser_asset())
 
 

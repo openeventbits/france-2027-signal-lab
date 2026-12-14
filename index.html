@@ -7396,7 +7396,8 @@
           <span class="masthead-language-divider" aria-hidden="true">|</span>
           <a href="/en/" data-fr27-language="en" lang="en" hreflang="en" aria-label="English">EN</a>
         </nav>
-        <div class="masthead-countdown" id="masthead-countdown" data-clock-target="first" data-i18n-aria-label="dashboard.first_round_election_countdown" aria-label="First-round election countdown" data-i18n-fr27-tooltip="masthead_freshness.loading" data-fr27-tooltip="Loading snapshot and evidence freshness" tabindex="0">
+        <div class="masthead-countdown" id="masthead-countdown" data-clock-target="first" data-i18n-aria-label="dashboard.first_round_election_countdown" aria-label="First-round election countdown" data-i18n-fr27-tooltip="masthead_freshness.loading" data-fr27-tooltip="Loading snapshot and evidence freshness" aria-describedby="election-date-status" tabindex="0">
+          <span id="election-date-status" class="visually-hidden">Premier tour annoncé le 18 avril et second tour le 2 mai 2027. Le décret de convocation fixera les dates.</span>
           <span class="masthead-countdown-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" focusable="false">
               <rect x="4" y="6" width="16" height="14" rx="2"></rect>
@@ -7412,7 +7413,7 @@
                 <span class="masthead-countdown-label">to first round</span>
               </div>
               <div class="masthead-countdown-date">
-                <span>18 Apr 2027</span>
+                <span>18 avr. 2027 · date annoncée</span>
                 <span class="fr27-tooltip-mark masthead-countdown-tooltip-mark" aria-hidden="true">i</span>
               </div>
             </div>
@@ -7485,7 +7486,7 @@
 <!-- FR27 SEMANTIC SNAPSHOT: WHAT CHANGED END -->
       </article>
 
-      <article class="panel race-glance" aria-labelledby="race-glance-title">
+      <article class="panel race-glance" data-i18n-aria-label="dashboard.latest_first_round_poll_events" aria-label="Derniers sondages du premier tour">
         <!-- FR27 SEMANTIC SNAPSHOT: RACE AT A GLANCE START -->
       <div class="panel-head race-glance-head">
         <div class="race-heading">
@@ -7501,7 +7502,7 @@
           </div>
           <div class="race-scenario-control">
             <label class="hypothesis-label" for="hypothesis-select">HYPOTHÈSE</label>
-            <select id="hypothesis-select" hidden disabled aria-disabled="true"></select>
+            <select id="hypothesis-select" data-i18n-aria-label="dashboard.choose_a_reported_first_round_poll_scenario" aria-label="Choisir un scénario publié de premier tour" hidden disabled aria-disabled="true"></select>
             <div class="race-scenario-static" id="race-scenario-static">Hypothèse sélectionnée · French source — Nathalie Arthaud, Jean-Luc Mélenchon, Fabien Roussel, Raphaël Glucksmann, David Lisnard, Nicolas Dupont-Aignan, Marine Le Pen, Éric Zemmour</div>
           </div>
         </div>
@@ -8983,7 +8984,7 @@
               </div>
 
               <div class="fr27-countdown-date">
-                18 APR 2027
+                18 avr. 2027 · date annoncée
               </div>
             </div>
           </section>
@@ -9640,7 +9641,7 @@
       const pollState = dashboardState.polls;
       if (!pollState || !pollState.latestPackage.length) return null;
       const latest = pollState.latestPackage[0];
-      const sourceUrl = safeSourceUrl(fr27PublicPollSource(latest.source_url, latest.event_id));
+      const sourceUrl = safeSourceUrl(fr27PublicPollEvidenceSource(latest.source_url, latest.event_id));
       if (!sourceUrl) return null;
       const count = pollState.latestPackage.length;
       const sample = latest.sample_size
@@ -9684,7 +9685,7 @@
       if (!matchup || !Array.isArray(matchup.results) || !matchup.results.length) return null;
       const ordered = [...matchup.results].sort((a, b) => a.margin - b.margin || a.pollster.localeCompare(b.pollster, "fr"));
       const closest = ordered[0];
-      const sourceUrl = safeSourceUrl(fr27PublicPollSource(closest.source_url, closest.event_id));
+      const sourceUrl = safeSourceUrl(fr27PublicPollEvidenceSource(closest.source_url, closest.event_id));
       if (!sourceUrl) return null;
       const observations = ordered.length;
       return {
@@ -10345,7 +10346,7 @@
       }
       const entries = payload.items.flatMap(item => {
         const date = ledgerParseDate(item.trusted_change_at);
-        const sourceUrl = safeSourceUrl(fr27PublicPollSource(item.primary_source?.url, item.id));
+        const sourceUrl = safeSourceUrl(fr27PublicPollEvidenceSource(item.primary_source?.url, item.id));
         if (!date || !sourceUrl || ![
           "campaign", "polling", "runoff", "fact_check", "legal"
         ].includes(item.category)) return [];
@@ -10362,7 +10363,9 @@
           sourceName: item.primary_source.name,
           sourceUrl,
           supportingSources: Array.isArray(item.supporting_sources)
-            ? item.supporting_sources.filter(source => safeSourceUrl(source?.url)) : [],
+            ? item.supporting_sources.map(source => ({
+                ...source, url: safeSourceUrl(fr27PublicPollEvidenceSource(source?.url, item.id))
+              })).filter(source => source.url) : [],
           sourceIconKey: item.source_icon_key,
           meta: ledgerEntryMetadata(item),
           candidates: Array.isArray(item.candidate_names)
@@ -10459,8 +10462,13 @@
           link.href = safeSourceUrl(support.url);
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          link.textContent = support.name + (support.published_at ? " · " + ledgerCompactDate(support.published_at) : "");
-          if (support.published_at) link.setAttribute("title", support.published_at);
+          link.textContent = support.name;
+          if (support.published_at) {
+            const time = document.createElement("time");
+            time.dateTime = support.published_at;
+            time.textContent = " · " + ledgerCompactDate(support.published_at);
+            link.appendChild(time);
+          }
           details.appendChild(link);
         });
         copy.appendChild(details);
@@ -11649,19 +11657,19 @@
       const dateLabel = formatContextDate(iso);
       return target.key === "sponsorship"
         ? dateLabel + " · 18:00 Paris"
-        : dateLabel;
+        : dateLabel + " · " + translate("election_clock.announced_date", "date annoncée");
     }
 
     function electionClockStatusLabel(target) {
       if (target.held) {
         return target.key === "sponsorship"
           ? translate("election_clock.closed", "CLOSED")
-          : translate("election_clock.held", "HELD");
+          : translate("election_clock.announced_date_passed", "DATE ANNONCÉE PASSÉE");
       }
       if (target.isTargetDay) {
         return target.key === "sponsorship"
           ? translate("election_clock.today", "TODAY")
-          : translate("election_clock.voting_day", "VOTING DAY");
+          : translate("election_clock.announced_voting_day", "JOUR DE SCRUTIN ANNONCÉ");
       }
       return translate(
         "election_clock.days_remaining",
@@ -11694,9 +11702,9 @@
             : parisTodayUtc > targetUtc;
           const daysRemaining = Math.max(0, Math.ceil((targetUtc - parisTodayUtc) / 86400000));
           const status = held
-            ? target.key === "sponsorship" ? "CLOSED" : "HELD"
+            ? target.key === "sponsorship" ? "CLOSED" : electionClockStatusLabel({ ...target, held })
             : isTargetDay
-              ? target.key === "sponsorship" ? "TODAY" : "VOTING DAY"
+              ? target.key === "sponsorship" ? "TODAY" : electionClockStatusLabel({ ...target, isTargetDay })
               : daysRemaining + " " + (daysRemaining === 1 ? "day" : "days");
           return { ...target, held, isTargetDay, daysRemaining, status };
         })
@@ -11862,7 +11870,7 @@
     }
 
     function runoffSourceLink(result, candidates, className = "runoff-source") {
-      const safeUrl = safeSourceUrl(fr27PublicPollSource(result.source_url, result.event_id));
+      const safeUrl = safeSourceUrl(fr27PublicPollEvidenceSource(result.source_url, result.event_id));
       const matchup = candidates.join(" versus ");
       return `<a class="${className}" href="${escapeAttribute(safeUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeAttribute(result.pollster)} source for ${escapeAttribute(matchup)}">Source ↗</a>`;
     }
@@ -12048,6 +12056,8 @@
     const claimRatingDisplay = Object.freeze({
       "Faux": { label: "False", tone: "is-false" },
       "Plutôt faux": { label: "Mostly false", tone: "is-mostly-false" },
+      "Plutôt Faux": { label: "Mostly false", tone: "is-mostly-false" },
+      "Partiellement faux": { label: "Partly false", tone: "is-mostly-false" },
       "Trompeur": { label: "Misleading", tone: "is-misleading" },
       "Manque de contexte": { label: "Missing context", tone: "is-missing-context" },
       "C’est plus compliqué": { label: "More complicated", tone: "is-nuanced" },
@@ -14334,7 +14344,7 @@
           sampleScope: event.sample_scope,
           ballotBase: event.respondent_bases?.expressed_certain_voters,
           scenarioKey: typeof event.scenario_key === "string" ? event.scenario_key : "",
-          sourceUrl: safeSourceUrl(fr27PublicPollSource(event.source_url, event.event_id)),
+          sourceUrl: safeSourceUrl(fr27PublicPollEvidenceSource(event.source_url, event.event_id)),
           sourceKey: normalizeSourceKey(event.source_url),
           candidates,
           originalIndex
@@ -14872,7 +14882,7 @@
           }
 
           if (event.fieldwork_end === record.latestDate) {
-            record.latestSources.set(event.pollster, fr27PublicPollSource(event.source_url, event.event_id));
+            record.latestSources.set(event.pollster, fr27PublicPollEvidenceSource(event.source_url, event.event_id));
           }
         });
       });

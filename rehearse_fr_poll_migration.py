@@ -184,39 +184,44 @@ POST_CUTOVER_LOGIC_REVIEWS = {
         },
     },
     "commission_notice_coverage.py": {
-        # Reconcile the complete reviewed two-round Odoxa wave.
-        "review_id": "FR27-AUDIT-003C-ODOXA-10419",
+        # Bind the eight retained Harris events while preserving the unresolved documentary obligation.
+        "review_id": "FR27-AUDIT-003D-HARRIS-10414",
         "historical_sha256": "0f467cccb64cb9bfc73ce58f4b874cf6d145233c8bad6736c8bd603a9b19c1b4",
-        "reviewed_sha256": "8602a87ccd6a6287dea40c6bda366bcc270b533e958672e505e2b4be5a07c727",
+        "reviewed_sha256": "f97da43ad7c6b0d1b24c263d507040e35cfc781b7a2458d0937515ab6fd8084e",
         "previous_review": {
-            # Reconcile only the five exact first-round Ipsos configurations.
-            "review_id": "FR27-AUDIT-003B-IPSOS-10415",
-            "reviewed_sha256": "65e7a456ea6d60648fd1d2368f294fa44bba735a7c56f340eb494abcb236dabb",
+            # Reconcile the complete reviewed two-round Odoxa wave.
+            "review_id": "FR27-AUDIT-003C-ODOXA-10419",
+            "reviewed_sha256": "8602a87ccd6a6287dea40c6bda366bcc270b533e958672e505e2b4be5a07c727",
             "previous_review": {
-                # A reviewed Ifop subset must leave the original H1 dash unresolved.
-                "review_id": "FR27-AUDIT-003A-IFOP-10423",
-                "reviewed_sha256": "7f214ba50c69e9fa691e2792287359536462b95e08aea3bf8854606718d4e06a",
+                # Reconcile only the five exact first-round Ipsos configurations.
+                "review_id": "FR27-AUDIT-003B-IPSOS-10415",
+                "reviewed_sha256": "65e7a456ea6d60648fd1d2368f294fa44bba735a7c56f340eb494abcb236dabb",
                 "previous_review": {
-                    # Preserve the unresolved documentary decisions across three exact listing moves.
-                    "review_id": "FR27-COMMISSION-DOCUMENTARY-ADD-ENDPOINTS",
-                    "reviewed_sha256": "ddad2e52525976c798fd45c3192830193c0fd11529bd3cfdc8895e06b9c6906c",
+                    # A reviewed Ifop subset must leave the original H1 dash unresolved.
+                    "review_id": "FR27-AUDIT-003A-IFOP-10423",
+                    "reviewed_sha256": "7f214ba50c69e9fa691e2792287359536462b95e08aea3bf8854606718d4e06a",
                     "previous_review": {
-                        # AUDIT-002 extends only independently verified Commission add endpoints.
-                        "review_id": "FR27-COMMISSION-REVIEWED-ADD-ENDPOINTS",
-                        "reviewed_sha256": "09b2f17f21c4c2c5232ff45c52dc60ed1d4cfb48d3a1cb58b11326a48e58b91e",
+                        # Preserve the unresolved documentary decisions across three exact listing moves.
+                        "review_id": "FR27-COMMISSION-DOCUMENTARY-ADD-ENDPOINTS",
+                        "reviewed_sha256": "ddad2e52525976c798fd45c3192830193c0fd11529bd3cfdc8895e06b9c6906c",
                         "previous_review": {
-                            # The same source documents moved to individually authenticated URLs.
-                            "review_id": "FR27-COMMISSION-REVIEWED-IDENTITY-RELOCATIONS",
-                            "reviewed_sha256": "3767a0c70c9dc6c703e7513e9e6b9d59c23bbffccc91961a5ebbe4cfd116d69d",
+                            # AUDIT-002 extends only independently verified Commission add endpoints.
+                            "review_id": "FR27-COMMISSION-REVIEWED-ADD-ENDPOINTS",
+                            "reviewed_sha256": "09b2f17f21c4c2c5232ff45c52dc60ed1d4cfb48d3a1cb58b11326a48e58b91e",
                             "previous_review": {
-                                "review_id": "FR27-COMMISSION-10381-TURNOUT",
-                                "reviewed_sha256": "bc429488a56ad19fe77639f7c7e7c0a8291b8c09e88091d83ee45fec7d199412",
+                                # The same source documents moved to individually authenticated URLs.
+                                "review_id": "FR27-COMMISSION-REVIEWED-IDENTITY-RELOCATIONS",
+                                "reviewed_sha256": "3767a0c70c9dc6c703e7513e9e6b9d59c23bbffccc91961a5ebbe4cfd116d69d",
                                 "previous_review": {
-                                    "review_id": "FR27-COMMISSION-RECONCILIATION-20261026",
-                                    "reviewed_sha256": "7a2b67e1508b21154b57e96ad7618e86c5805c48ef34fd202a0ae669d49ce9a2",
+                                    "review_id": "FR27-COMMISSION-10381-TURNOUT",
+                                    "reviewed_sha256": "bc429488a56ad19fe77639f7c7e7c0a8291b8c09e88091d83ee45fec7d199412",
                                     "previous_review": {
-                                        "review_id": "FR27-COMMISSION-ELECTION-BAROMETERS",
-                                        "reviewed_sha256": "e49835baf78545eadffae2d3bc9a100fcaca8d93cc0624e3f85ff49ac2352984",
+                                        "review_id": "FR27-COMMISSION-RECONCILIATION-20261026",
+                                        "reviewed_sha256": "7a2b67e1508b21154b57e96ad7618e86c5805c48ef34fd202a0ae669d49ce9a2",
+                                        "previous_review": {
+                                            "review_id": "FR27-COMMISSION-ELECTION-BAROMETERS",
+                                            "reviewed_sha256": "e49835baf78545eadffae2d3bc9a100fcaca8d93cc0624e3f85ff49ac2352984",
+                                        },
                                     },
                                 },
                             },

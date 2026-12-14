@@ -124,7 +124,7 @@ class NewsWorkflowContractTests(unittest.TestCase):
         self.assertIn(
             "news_corpus_ledger.json news_wire.json \\\n"
             "            recent_changes.json candidate_signals.json candidate_agenda_history.json candidate_visibility_history.json \\\n"
-            "            index.html en/index.html publication_manifest.json",
+            "            index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml publication_manifest.json",
             reconciliation,
         )
 
@@ -141,7 +141,7 @@ class NewsWorkflowContractTests(unittest.TestCase):
         self.assertIn(
             "news_corpus_ledger.json news_wire.json \\\n"
             "            recent_changes.json candidate_signals.json candidate_agenda_history.json candidate_visibility_history.json \\\n"
-            "            index.html en/index.html publication_manifest.json",
+            "            index.html en/index.html route_registry.json sitemap.xml sitemap-core.xml publication_manifest.json",
             final_validation,
         )
 

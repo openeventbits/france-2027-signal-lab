@@ -5402,3 +5402,10 @@ html:has(> body.agenda-current-detail-page) {
     scrollbar-gutter: auto;
   }
 }
+
+@media (max-width: 600px) {
+  .agenda-history-detail-page .agenda-history-detail-bars {
+    grid-template-columns: repeat(var(--agenda-history-columns), minmax(0, 1fr));
+    gap: 0;
+  }
+}

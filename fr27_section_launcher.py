@@ -18,6 +18,34 @@ FAMILIES = (
     ("issues", ("ENJEUX", "/enjeux/"), ("ISSUES", "/en/issues/")),
     ("agenda", ("AGENDA", "/agenda/"), ("AGENDA", "/en/agenda/")),
 )
+ELECTION_DATE_COPY = {
+    "fr": ("18 avr. 2027", "date annoncée", "Le décret de convocation fixera les dates du scrutin."),
+    "en": ("18 Apr 2027", "announced date", "The decree convening voters will set the voting dates."),
+}
+
+
+def qualify_election_countdowns(document: str, language: str) -> str:
+    """Qualify each rendered family clock, including the no-script shell."""
+    date, status, legal = ELECTION_DATE_COPY[language]
+    for pattern in (
+        r'(<div class="candidate-countdown-date">)<span>[^<]*</span>',
+        r'(<time class="fr27-countdown-date" datetime="2027-04-18">)[^<]*</time>',
+    ):
+        def render(match):
+            opening = re.sub(r' aria-label="[^"]*"', "", match[1])
+            text = f"{date} · {status}"
+            if opening.startswith("<time"):
+                return f'{opening[:-1]} aria-label="{text}. {legal}">{text}</time>'
+            return f'{opening}<span aria-label="{text}. {legal}">{text}</span>'
+        # Discard a previously rendered aria-label so the adapter is idempotent.
+        if pattern.startswith("(<time"):
+            pattern = pattern.replace('2027-04-18">', '2027-04-18"(?: aria-label="[^"]*")?>')
+        else:
+            pattern = pattern.replace('<span>', '<span(?: aria-label="[^"]*")?>')
+        document = re.sub(pattern, render, document)
+    return document
+
+
 ASSETS = '''  <link rel="stylesheet" href="/assets/fr27-section-launcher.css">
   <script src="/assets/fr27-section-launcher.js" defer></script>'''
 
@@ -119,7 +147,7 @@ def install_section_launcher(document: str, language: str) -> str:
         raise ValueError("launcher requires exactly one masthead")
     if '/assets/fr27-section-launcher.css"' not in document:
         document = document.replace("</head>", ASSETS + "\n</head>", 1)
-    return document
+    return qualify_election_countdowns(document, language)
 
 
 def main() -> int:

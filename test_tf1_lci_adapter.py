@@ -13,7 +13,7 @@ from campaign_event_sources import load_campaign_event_source_registry
 from campaign_event_structured import StructuredEventRecord
 from candidate_candidacy_status import (
     CandidateCandidacyStatusError,
-    active_candidate_ids,
+    active_candidate_records_as_of,
     candidacy_status_by_id,
     load_candidate_candidacy_status,
     load_curated_candidacy_sources,
@@ -98,7 +98,7 @@ def candidate_registry_views():
     )
     return (
         copy.deepcopy(candidacy_status_by_id(registry)),
-        list(active_candidate_ids(registry)),
+        [row["candidate_id"] for row in active_candidate_records_as_of(registry, OBSERVED_AT)],
     )
 
 
@@ -108,6 +108,14 @@ class Tf1LciAdapterTests(unittest.TestCase):
             TF1_LCI_URL,
             "https://www.tf1info.fr/politique/election-presidentielle-2027-lci-organisera-le-27-aout-un-grand-debat-avec-sept-candidats-declares-ou-pressentis-2455591.html",
         )
+
+    def test_reviewed_tondelier_withdrawal_preserves_earlier_lci_membership(self):
+        registry = load_candidate_candidacy_status(ROOT / "candidate_candidacy_status.json")
+        tondelier = candidacy_status_by_id(registry)["marine-tondelier"]
+        self.assertEqual(tondelier["status"], "withdrawn")
+        for stamp, expected in (("2026-08-27", True), ("2026-12-14", False)):
+            ids = {row["candidate_id"] for row in active_candidate_records_as_of(registry, stamp)}
+            self.assertEqual("marine-tondelier" in ids, expected, stamp)
 
     def test_custom_attribution_uses_event_time_for_later_withdrawal(self):
         base = next(source for source in load_curated_candidacy_sources() if source.effective_at)
