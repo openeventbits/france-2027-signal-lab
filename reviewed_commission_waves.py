@@ -1,0 +1,136 @@
+"""Apply exact, independently authenticated Commission wave reviews.
+
+The review catalog binds signed-off event objects and documentary populations
+to retained PDF bytes. Existing objects are verified without rewriting them.
+"""
+
+import hashlib
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from commission_notice_coverage import coverage_summary, unresolved_coverage
+from poll_migration import normalize_identity
+
+ROOT = Path(__file__).resolve().parent
+REVIEW = ROOT / "fr27_reviewed_commission_waves.json"
+PDF_DIR = ROOT / "test_fixtures/fr27_polling"
+REVIEW_SHA256 = "a2d6a3197925027ce8cb0e112c3f61b0956f9c03e745bf16755f604d2b83f31d"
+COMPLETE = "reviewed_exact_presidential_wave_configurations"
+BOUNDED = "reviewed_10424_published_bounds_without_complete_point_scores"
+
+
+def canonical_digest(value):
+    payload = json.dumps(value, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def load_review():
+    review = json.loads(REVIEW.read_bytes())
+    if canonical_digest(review) != REVIEW_SHA256:
+        raise ValueError("reviewed Commission wave catalog changed")
+    for number, record in review.items():
+        pins = {f"commission-{number}.pdf": record["identity"]["content_sha256"]}
+        if "results" in record:
+            pins[f"elabe-{number}-results.pdf"] = record["results"]["sha256"]
+        for filename, digest in pins.items():
+            if hashlib.sha256((PDF_DIR / filename).read_bytes()).hexdigest() != digest:
+                raise ValueError(f"reviewed Commission wave PDF changed: {filename}")
+    return review
+
+
+def _order(event):
+    return (-int(event["fieldwork_end"].replace("-", "")),
+            -int(event["fieldwork_start"].replace("-", "")),
+            normalize_identity(event["pollster"]),
+            event.get("scenario_key") or event["matchup_key"], event["event_id"])
+
+
+def _reviewed_notice(number, record, registry):
+    identity = record["identity"]
+    notices = [row for row in registry["notices"] if row["notice_id"] == identity["notice_id"]]
+    if len(notices) != 1 or any(notices[0].get(key) != value for key, value in identity.items()):
+        raise ValueError(f"Commission {number} reviewed notice identity missing, repeated or altered")
+    return notices[0]
+
+
+def _checked_events(number, record, events):
+    expected = {item["event_id"]: item for item in record["observations"]}
+    notice_id = record["identity"]["notice_id"]
+    official_url = record["identity"]["resolved_url"]
+    published_url = record.get("results", {}).get("url")
+    existing = {}
+    for event in events:
+        event_id = event["event_id"]
+        bound = event_id in expected or event.get("official_notice_id") == notice_id
+        urls = {official_url}
+        if published_url:
+            urls.add(published_url)
+        if not bound and event["source_url"] not in urls:
+            continue
+        if (event_id in existing or event_id not in expected
+            or canonical_digest(event) != expected[event_id]["event_sha256"]):
+            raise ValueError(f"Commission {number} observation duplicate, unexpected or altered")
+        existing[event_id] = event
+    mandatory = {key for key, item in expected.items() if "admission" not in item}
+    admitted = expected.keys() - mandatory
+    if mandatory - existing.keys() or admitted & existing.keys() not in (set(), admitted):
+        raise ValueError(f"Commission {number} required observations missing or partial")
+    return [expected[key]["admission"] for key in sorted(admitted - existing.keys())]
+
+
+def admit_reviewed_waves(first, runoff, registry, previous_registry):
+    """Admit only a complete reviewed pack on its first authenticated publication."""
+    review = load_review()
+    previous_ids = {row["notice_id"]: row for row in previous_registry["notices"]}
+    added = []
+    for number, record in review.items():
+        _reviewed_notice(number, record, registry)
+        missing = _checked_events(number, record, [*first, *runoff])
+        previous = previous_ids.get(record["identity"]["notice_id"], {})
+        if missing and previous.get("coverage", {}).get("method") == COMPLETE:
+            raise ValueError(f"Commission {number} previous admission is missing")
+        added.extend(missing)
+    if not added:
+        return first, {}
+    counts = {}
+    for event in added:
+        notice_id = event["official_notice_id"]
+        counts[notice_id] = counts.get(notice_id, 0) + 1
+    return sorted([*first, *added], key=_order), counts
+
+
+def reconcile_reviewed_waves(registry, events):
+    """Override generic representative matching only for these exact reviews."""
+    for number, record in load_review().items():
+        notice = _reviewed_notice(number, record, registry)
+        if _checked_events(number, record, events):
+            raise ValueError(f"Commission {number} admission incomplete at reconciliation")
+        notice["coverage"] = reviewed_decision(record)
+    return coverage_summary(registry)
+
+
+def reviewed_decision(record):
+    if "documentary_obligations" in record:
+        return unresolved_coverage(BOUNDED)
+    return {
+        "state": "reconciled",
+        "matched_event_ids": sorted(item["event_id"] for item in record["observations"]),
+        "method": COMPLETE,
+    }
+
+
+@lru_cache(maxsize=1)
+def publication_bindings():
+    # One evidence check per deterministic presentation process.
+    return {
+        item["event_id"]: {
+            "event_sha256": item["event_sha256"],
+            "bases": item.get("bases", {}),
+            "notice_id": record["identity"]["notice_id"],
+            "url": record["identity"]["resolved_url"],
+            "page": item["page"],
+        }
+        for record in load_review().values() for item in record["observations"]
+    }

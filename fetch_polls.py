@@ -2508,6 +2508,12 @@ def main() -> None:
                     events, second_round_events, discovery.registry,
                 )
                 french_report["odoxa_10419_admitted"] = admitted_odoxa
+                from reviewed_commission_waves import admit_reviewed_waves
+
+                events, reviewed_wave_admissions = admit_reviewed_waves(
+                    events, second_round_events, discovery.registry, previous_registry,
+                )
+                french_report["reviewed_wave_admissions"] = reviewed_wave_admissions
             current_headings = {
                 canonical_french_runoff_heading(
                     normalize_identity(str(section.get("line", "")))
@@ -2672,6 +2678,8 @@ def main() -> None:
         coverage_counts = reconcile_notice_coverage(
             discovery.registry, [*events, *second_round_events],
         )
+        from reviewed_commission_waves import reconcile_reviewed_waves
+        coverage_counts = reconcile_reviewed_waves(discovery.registry, [*events, *second_round_events])
     validate_registry_retention(previous_registry, discovery.registry)
     closest_derivation = derive_closest_tested_runoff(second_round_events)
 
@@ -2724,6 +2732,8 @@ def main() -> None:
         print(f"Commission discovery: {diagnostic}")
     if french_report:
         print_french_reconciliation_diagnostics(french_report)
+        if "reviewed_wave_admissions" in french_report:
+            print(f"Authenticated Commission wave admissions: {french_report['reviewed_wave_admissions']}")
         if "commission_coverage_batch2" in french_report:
             batch2 = french_report["commission_coverage_batch2"]
             print(

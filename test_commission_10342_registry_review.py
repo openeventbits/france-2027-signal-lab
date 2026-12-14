@@ -417,6 +417,31 @@ class Commission10342RegistryReviewTests(unittest.TestCase):
             odoxa = next(n for n in current["notices"] if n["notice_id"] == "commission:10419")
             if self.assert_current_10419_coverage(odoxa, first + second):
                 del pending_methods["commission:10419"]
+            from reviewed_commission_waves import load_review, reviewed_decision
+
+            by_notice = {row["notice_id"]: row for row in current["notices"]}
+            by_event = {event["event_id"]: event for event in first + second}
+            from reviewed_commission_waves import canonical_digest
+
+            for record in load_review().values():
+                identity = record["identity"]
+                notice = by_notice.get(identity["notice_id"])
+                self.assertIsNotNone(notice)
+                self.assertEqual({key: notice.get(key) for key in identity}, identity)
+                decision = reviewed_decision(record)
+                if notice["coverage"] == decision:
+                    for item in record["observations"]:
+                        event = by_event.get(item["event_id"])
+                        self.assertIsNotNone(event)
+                        self.assertEqual(canonical_digest(event), item["event_sha256"])
+                    if decision["state"] == "reconciled":
+                        pending_methods.pop(identity["notice_id"])
+                    else:
+                        pending_methods[identity["notice_id"]] = decision["method"]
+                else:
+                    self.assertEqual(notice["coverage"], coverage.unresolved_coverage(
+                        pending_methods[identity["notice_id"]]
+                    ))
         mandatory = {*self.summary["unresolved_notice_ids"], *pending_methods}
         # Additional discoveries come from the published registry, independently
         # of the candidate registry/manifest pair under test. The production
