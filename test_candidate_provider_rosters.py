@@ -653,6 +653,7 @@ class ProviderRosterTests(unittest.TestCase):
             "Rebuild Candidate Agenda History on registry change",
             "Rebuild semantic search entrypoints on registry change",
             "Reconcile stored provider rosters on registry change",
+            "Rebuild active runoff projection on registry change",
             "Rebuild publication manifest on registry change",
             "Verify bounded generated-file scope",
             "Commit, rebase, validate, and push candidate universe",
@@ -686,6 +687,7 @@ class ProviderRosterTests(unittest.TestCase):
             changed = set(git("diff", "--name-only", advanced, "HEAD").splitlines())
             self.assertEqual(changed, {*repair.OUTPUTS, "candidate_candidacy_status.json",
                 "candidate_signals.json", "candidate_visibility_history.json", "candidate_agenda_history.json",
+                "closest_tested_runoff.json",
                 "index.html", "en/index.html", "publication_manifest.json",
                 "route_registry.json", "sitemap-core.xml", "sitemap.xml"})
 

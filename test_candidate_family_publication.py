@@ -252,7 +252,7 @@ class CandidateFamilyPublicationWorkflowTests(
         expected = {
             "candidate_polymarket_history.json", "candidate_youtube_history.json", "candidate_bluesky_history.json",
             "candidate_bluesky.json", "candidate_polymarket.json", "candidate_youtube.json", "publication_manifest.json",
-            "candidates", "en/candidates", "route_registry.json",
+            "closest_tested_runoff.json", "candidates", "en/candidates", "route_registry.json",
             "sitemap.xml", "sitemap-candidates.xml", "sitemap-core.xml",
             "sitemap-polls.xml", "index.html", "en/index.html",
         }
@@ -277,6 +277,7 @@ class CandidateFamilyPublicationWorkflowTests(
             "build_candidate_polymarket_history.py --check",
             "build_candidate_youtube_history.py --check",
             "build_candidate_bluesky_history.py --check",
+            "build_runoff_projection.py",
             'build_publication_manifest.py --published-at "$publication_time"',
             "build_candidate_reference.py --all-active",
             "build_candidate_reference.py --all-active --check",
@@ -300,9 +301,11 @@ class CandidateFamilyPublicationWorkflowTests(
                 commands = [line.strip().removeprefix("python -B ").rstrip(" \\")
                             for line in block.splitlines()
                             if line.strip().startswith("python -B ")]
-                phase_expected = expected.copy()
-                if name == "reconciliation":
-                    phase_expected[3] = 'build_publication_manifest.py --published-at "$PUBLICATION_TIME"'
+                phase_expected = [
+                    command.replace("$publication_time", "$PUBLICATION_TIME")
+                    if name == "reconciliation" else command
+                    for command in expected
+                ]
                 self.assertEqual(commands, phase_expected)
                 self.assertEqual(block.count(f'--effective-date "{date_variable}"'), 2)
 

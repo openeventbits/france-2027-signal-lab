@@ -266,6 +266,15 @@ class CandidateUniverseWorkflowContractTests(unittest.TestCase):
             manifest_position,
         )
 
+    def test_active_runoff_is_rebuilt_on_registry_change_and_after_rebase(self):
+        rebuild = step_block(self.workflow, "Rebuild active runoff projection on registry change")
+        self.assertIn("if: steps.registry.outputs.changed == 'true'", rebuild)
+        self.assertIn("python -B build_runoff_projection.py", rebuild)
+        commit = step_block(self.workflow, "Commit, rebase, validate, and push candidate universe")
+        rebased = commit.split("git rebase origin/main", 1)[1]
+        self.assertLess(rebased.index("python -B build_runoff_projection.py"), rebased.index("build_manifest("))
+        self.assertIn("python -B build_runoff_projection.py --check", rebased)
+
     def test_campaign_events_rebuild_preserves_no_churn_semantics(self):
         campaign_events = step_block(
             self.workflow,
@@ -300,7 +309,7 @@ class CandidateUniverseWorkflowContractTests(unittest.TestCase):
         )
         allowed_pattern = (
             "^((candidate_candidacy_status|candidate_signals|"
-            "candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|"
+            "candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|closest_tested_runoff|"
             "publication_manifest)\\.json|index\\.html|en/index\\.html|route_registry\\.json|sitemap(-core|-candidates)?\\.xml)$"
         )
         self.assertIn(allowed_pattern, scope)
@@ -317,6 +326,7 @@ class CandidateUniverseWorkflowContractTests(unittest.TestCase):
         for required in (
             "candidate_candidacy_status.json",
             "campaign_events.json",
+            "closest_tested_runoff.json",
             "candidate_signals.json",
             "candidate_agenda_history.json",
             "candidate_visibility_history.json",

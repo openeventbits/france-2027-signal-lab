@@ -1365,6 +1365,13 @@ def _structurally_valid(lane_name: str, sources: list[dict[str, Any]]) -> bool:
             isinstance(payload.get("events"), list)
             and all(isinstance(item, dict) for item in payload["events"])
             and isinstance(related, dict)
+            and (
+                "active_event_ids" not in related
+                or (
+                    isinstance(related["active_event_ids"], list)
+                    and all(isinstance(event_id, str) for event_id in related["active_event_ids"])
+                )
+            )
         )
     required_list = {
         "news": "election_news",
@@ -1376,7 +1383,8 @@ def _structurally_valid(lane_name: str, sources: list[dict[str, Any]]) -> bool:
     )
 
 
-def _evidence_values(lane_name: str, payload: Any) -> list[Any]:
+def _evidence_values(lane_name: str, sources: list[dict[str, Any]]) -> list[Any]:
+    payload = sources[0]["payload"]
     if lane_name in PROVIDER_HISTORY_VALIDATORS:
         return [point["observed_at"] for row in payload["candidates"] for point in row["points"]]
     if lane_name == "candidate_bluesky":
@@ -1408,9 +1416,12 @@ def _evidence_values(lane_name: str, payload: Any) -> list[Any]:
     if lane_name == "polls":
         return [item.get("fieldwork_end") for item in payload]
     if lane_name == "runoff":
+        active_event_ids = sources[1]["payload"].get("active_event_ids")
+        active_ids = set(active_event_ids) if active_event_ids is not None else None
         return [
             item.get("fieldwork_end")
-            for item in payload.get("events", [])
+            for item in payload["events"]
+            if active_ids is None or item.get("event_id") in active_ids
         ]
     if lane_name == "claims":
         return [
@@ -1512,7 +1523,7 @@ def _build_lane(
         lane.update(timestamp_fields)
         lane["timestamp_status"] = timestamp_status
         lane["data_as_of"], invalid_count = _maximum_evidence(
-            _evidence_values(lane_name, primary["payload"])
+            _evidence_values(lane_name, sources)
         )
         if invalid_count:
             lane_warnings.append(

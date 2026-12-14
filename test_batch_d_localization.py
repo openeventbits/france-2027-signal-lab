@@ -118,6 +118,7 @@ def semantic_fixture() -> tuple[dict, dict]:
     }
     payload = {
         "status": "agree",
+        "active_event_ids": [event["event_id"] for event in archive_events],
         "message": "RAW ENGLISH APP MESSAGE — MUST NOT DRIVE FRENCH PRESENTATION",
         "disclosure": "RAW ENGLISH DISCLOSURE — KEEP IN ARTIFACT",
         "fieldwork_window": {"start": "2026-09-07", "end": "2026-09-08"},

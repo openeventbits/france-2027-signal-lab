@@ -335,6 +335,8 @@ jobs:
               raise SystemExit("invalid closest-runoff output contract")
           if closest.get("source") != second_round.get("source"):
               raise SystemExit("generated source attribution does not match")
+          if not isinstance(closest.get("active_event_ids"), list):
+              raise SystemExit("closest-runoff output lacks active observation IDs")
           if closest["status"] == "agree" and not closest.get(
               "selected_matchup"
           ):
@@ -641,6 +643,7 @@ jobs:
           python -B build_sitemaps.py
           python -B build_sitemaps.py --check
 
+          python -B build_runoff_projection.py --check
           python -B build_publication_manifest.py \
             --published-at "$published_at"
           python -B build_publication_manifest.py \

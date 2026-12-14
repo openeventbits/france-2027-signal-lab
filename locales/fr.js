@@ -716,7 +716,7 @@
     "runoff_workspace.counter.pollsters": "sondeurs",
     "runoff_workspace.counter.windows": "périodes",
     "runoff_workspace.current_exact_window_scope": "Périmètre de la période exacte actuelle",
-    "runoff_workspace.full_archive_counts": "Décomptes de l’archive complète",
+    "runoff_workspace.active_coverage_counts": "Décomptes de la couverture des duels actifs",
     "runoff_workspace.current_common_matchup_results": "Résultats par source des duels actuellement testés en commun",
     "runoff_workspace.no_common_matrix": "Aucune matrice des duels de la période exacte en commun n’est disponible pour ce statut.",
     "runoff_workspace.exact_matchup": "Duel exact",

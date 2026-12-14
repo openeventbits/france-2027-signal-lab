@@ -32,6 +32,7 @@ __all__ = [
     "apply_lifecycle_events",
     "parse_candidacy_instant",
     "candidacy_status_by_id",
+    "candidate_registry_by_alias",
     "load_candidate_candidacy_status",
     "project_active_monitoring_field",
     "project_display_tiers",
@@ -619,6 +620,37 @@ def candidacy_status_by_id(
         candidate["candidate_id"]: candidate
         for candidate in payload["candidates"]
     }
+
+
+def candidate_registry_by_alias(
+    candidacy_payload: dict[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Resolve canonical and retained previous names to registry records."""
+
+    records_by_alias: dict[str, dict[str, Any]] = {}
+
+    for candidate in candidacy_payload["candidates"]:
+        identity_names = [
+            candidate["candidate_name"],
+            *candidate.get("previous_names", []),
+        ]
+
+        for identity_name in identity_names:
+            alias_key = normalized_candidate_key(identity_name)
+            owner = records_by_alias.get(alias_key)
+
+            if (
+                owner is not None
+                and owner["candidate_id"] != candidate["candidate_id"]
+            ):
+                raise CandidateCandidacyStatusError(
+                    "candidate identity alias collision: "
+                    f"{identity_name!r}"
+                )
+
+            records_by_alias[alias_key] = candidate
+
+    return records_by_alias
 
 
 def _upstream_presence(candidate: dict[str, Any]) -> str:

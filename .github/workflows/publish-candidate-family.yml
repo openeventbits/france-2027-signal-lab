@@ -54,6 +54,8 @@ on:
       - "news_wire.json"
       - "publication_manifest.json"
       - "build_candidate_reference.py"
+      - "build_runoff_projection.py"
+      - "test_candidate_reference.py"
       - "candidate_candidacy_status.py"
       - "candidate_page_contract.py"
       - "candidate_hub.py"
@@ -396,6 +398,7 @@ jobs:
           python -B build_candidate_polymarket_history.py --check
           python -B build_candidate_youtube_history.py --check
           python -B build_candidate_bluesky_history.py --check
+          python -B build_runoff_projection.py
           python -B build_publication_manifest.py --published-at "$publication_time"
           python -B build_candidate_reference.py --all-active
           python -B build_candidate_reference.py --all-active --check
@@ -447,7 +450,7 @@ jobs:
 
           if [[ -z "$(git status --porcelain -- \
             candidate_polymarket_history.json candidate_youtube_history.json candidate_bluesky_history.json \
-            candidate_bluesky.json candidate_polymarket.json candidate_youtube.json publication_manifest.json \
+            candidate_bluesky.json candidate_polymarket.json candidate_youtube.json publication_manifest.json closest_tested_runoff.json \
             candidates en/candidates \
             route_registry.json sitemap.xml sitemap-candidates.xml \
             sitemap-core.xml sitemap-polls.xml \
@@ -463,7 +466,7 @@ jobs:
 
           git add -- \
             candidate_polymarket_history.json candidate_youtube_history.json candidate_bluesky_history.json \
-            candidate_bluesky.json candidate_polymarket.json candidate_youtube.json publication_manifest.json \
+            candidate_bluesky.json candidate_polymarket.json candidate_youtube.json publication_manifest.json closest_tested_runoff.json \
             candidates en/candidates \
             route_registry.json sitemap.xml sitemap-candidates.xml \
             sitemap-core.xml sitemap-polls.xml \
@@ -487,6 +490,7 @@ jobs:
           python -B build_candidate_polymarket_history.py --check
           python -B build_candidate_youtube_history.py --check
           python -B build_candidate_bluesky_history.py --check
+          python -B build_runoff_projection.py
           python -B build_publication_manifest.py --published-at "$PUBLICATION_TIME"
           python -B build_candidate_reference.py --all-active
           python -B build_candidate_reference.py --all-active --check
@@ -530,7 +534,7 @@ jobs:
 
           git add -- \
             candidate_polymarket_history.json candidate_youtube_history.json candidate_bluesky_history.json \
-            candidate_bluesky.json candidate_polymarket.json candidate_youtube.json publication_manifest.json \
+            candidate_bluesky.json candidate_polymarket.json candidate_youtube.json publication_manifest.json closest_tested_runoff.json \
             candidates en/candidates \
             route_registry.json sitemap.xml sitemap-candidates.xml \
             sitemap-core.xml sitemap-polls.xml \
@@ -542,7 +546,7 @@ jobs:
 
           if [[ -n "$(git status --porcelain -- \
             candidate_polymarket_history.json candidate_youtube_history.json candidate_bluesky_history.json \
-            candidate_bluesky.json candidate_polymarket.json candidate_youtube.json publication_manifest.json \
+            candidate_bluesky.json candidate_polymarket.json candidate_youtube.json publication_manifest.json closest_tested_runoff.json \
             candidates en/candidates \
             route_registry.json sitemap.xml sitemap-candidates.xml \
             sitemap-core.xml sitemap-polls.xml \
@@ -550,7 +554,7 @@ jobs:
             echo "Candidate publication artifacts are not clean before push."
             git status --short -- \
               candidate_polymarket_history.json candidate_youtube_history.json candidate_bluesky_history.json \
-            candidate_bluesky.json candidate_polymarket.json candidate_youtube.json publication_manifest.json \
+            candidate_bluesky.json candidate_polymarket.json candidate_youtube.json publication_manifest.json closest_tested_runoff.json \
               candidates en/candidates \
               route_registry.json sitemap.xml sitemap-candidates.xml \
               sitemap-core.xml sitemap-polls.xml \

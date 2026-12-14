@@ -45,6 +45,7 @@ from candidate_bluesky import (
 )
 from candidate_candidacy_status import (
     active_candidate_records,
+    candidate_registry_by_alias,
     validate_candidate_candidacy_status,
 )
 from candidate_identity import normalized_candidate_key
@@ -420,37 +421,6 @@ def _event_projection(event: dict[str, Any], lane: str) -> dict[str, Any]:
     }
 
 
-def _candidate_registry_by_alias(
-    candidacy_payload: dict[str, Any],
-) -> dict[str, dict[str, Any]]:
-    """Resolve canonical and retained previous names to registry records."""
-
-    records_by_alias: dict[str, dict[str, Any]] = {}
-
-    for candidate in candidacy_payload["candidates"]:
-        identity_names = [
-            candidate["candidate_name"],
-            *candidate.get("previous_names", []),
-        ]
-
-        for identity_name in identity_names:
-            alias_key = normalized_candidate_key(identity_name)
-            owner = records_by_alias.get(alias_key)
-
-            if (
-                owner is not None
-                and owner["candidate_id"] != candidate["candidate_id"]
-            ):
-                raise CandidateReferenceError(
-                    "candidate identity alias collision while projecting runoffs: "
-                    f"{identity_name!r}"
-                )
-
-            records_by_alias[alias_key] = candidate
-
-    return records_by_alias
-
-
 def _runoff_projection(
     events: list[dict[str, Any]],
     *,
@@ -461,7 +431,7 @@ def _runoff_projection(
 ) -> list[dict[str, Any]]:
     """Project raw runoff evidence through the current candidate universe."""
 
-    registry_by_alias = _candidate_registry_by_alias(candidacy_payload)
+    registry_by_alias = candidate_registry_by_alias(candidacy_payload)
     grouped: dict[str, dict[str, Any]] = {}
 
     for event in events:
