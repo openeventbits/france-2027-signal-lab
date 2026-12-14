@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from dashboard_navigation import navigation_model, poll_href
 from build_search_entrypoints import NAV_START, NAV_END, render_navigation
+from public_poll_citations import public_evidence_source
 
 ROOT = Path(__file__).resolve().parent
 
@@ -53,7 +54,13 @@ class DashboardNavigationTests(unittest.TestCase):
                 scenario_markup = re.search(rf'<details\b[^>]*id="scenario-{number}"[^>]*>.*?</details>', source, re.DOTALL)
                 self.assertIsNotNone(scenario_markup)
                 self.assertIn(event["event_id"], scenario_markup.group(0))
-                self.assertIn(scenario["source_url"].replace("&", "&amp;"), source)
+                raw_source = scenario["source_url"]
+                destination = public_evidence_source(raw_source, event["event_id"])
+                scenario_links = [anchor.get("href") for anchor in Anchors(scenario_markup.group(0)).anchors]
+                if destination is None:
+                    self.assertNotIn(raw_source, scenario_links)
+                else:
+                    self.assertIn(destination, scenario_links)
                 self.assertIn(wave["pollster"], source)
                 self.assertIn(wave["fieldwork_end"], source)
 
