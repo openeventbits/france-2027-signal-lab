@@ -1182,6 +1182,7 @@
     "election_clock.closed": "CLOSED",
     "election_clock.days_remaining": "{count} {count, plural, one {day} other {days}}",
     "election_clock.first_round": "First round",
+    "election_clock.first_round_date_tooltip": "{date} — Announced first-round date, pending the official decree convening voters.",
     "election_clock.first_round_lower": "first round",
     "election_clock.held": "HELD",
     "election_clock.second_round_if_required": "Second round if required",

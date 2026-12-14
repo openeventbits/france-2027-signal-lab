@@ -2616,15 +2616,6 @@
   }
 
 
-  /* Countdown is already available in the masthead. */
-  html.fr27-tier3-active
-    .fr27-app-hud
-    .fr27-zone-countdown {
-
-    display: none !important;
-  }
-
-
   /* Keep dataset telemetry visible in the compact Tier-3 HUD. */
   html.fr27-tier3-active
     .fr27-app-hud
@@ -5772,7 +5763,6 @@
     padding-inline: 6px !important;
   }
 
-  html.fr27-tier3-active .fr27-app-hud .fr27-zone-countdown,
   html.fr27-tier3-active .fr27-app-hud .fr27-zone-method-sub,
   html.fr27-tier3-active .fr27-app-hud .fr27-source-stat:nth-child(2),
   html.fr27-tier3-active .fr27-app-hud .fr27-zone-scale {
@@ -5878,7 +5868,36 @@
   }
 }
 
-/* Narrowest Tier-3 HUD: keep only time and utility actions. */
+/* Put the countdown term above the utility controls in the existing last track. */
+@media (width < 1024px) {
+  html.fr27-tier3-active .fr27-app-hud .fr27-app-hud-content.fr27-linear-console {
+    position: relative;
+  }
+
+  html.fr27-tier3-active .fr27-app-hud .fr27-zone-countdown {
+    display: block;
+    position: absolute;
+    grid-area: 1 / -2 / 2 / -1;
+    inset: 2px 0 auto;
+    width: max-content;
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  html.fr27-tier3-active .fr27-app-hud .fr27-countdown-label {
+    display: block;
+    padding: 2px 4px;
+  }
+
+  html.fr27-tier3-active .fr27-app-hud .fr27-countdown-main {
+    display: none;
+  }
+}
+
+/* Narrowest Tier-3 HUD: keep the time and utility tracks. */
 @media (width < 360px) {
   html.fr27-tier3-active {
     --fr27-app-hud-height: 64px !important;

@@ -615,6 +615,7 @@
     "election_clock.closed": "ÉCHUE",
     "election_clock.days_remaining": "{count} {count, plural, one {jour} other {jours}}",
     "election_clock.first_round": "1er tour",
+    "election_clock.first_round_date_tooltip": "{date} — Date annoncée du premier tour, sous réserve du décret de convocation des électeurs.",
     "election_clock.first_round_lower": "1er tour",
     "election_clock.held": "PASSÉ",
     "election_clock.second_round_if_required": "2e tour si nécessaire",

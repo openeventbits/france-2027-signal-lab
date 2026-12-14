@@ -6334,29 +6334,23 @@
     display: none;
   }
 
-  .fr27-app-hud .fr27-zone-countdown .fr27-zone-title {
-    display: block;
-    align-self: end;
-    grid-row: 1;
-    margin: 0;
-    color: #8da8b6;
-    font-size: 8.5px;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: .055em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  /* Time */
+  /* Time and election zones keep their existing console tracks. */
   .fr27-app-hud .fr27-zone-live,
   .fr27-app-hud .fr27-zone-countdown {
     display: grid;
-    grid-template-rows: 9px 25px 10px;
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
     align-items: start;
+  }
+
+  .fr27-app-hud .fr27-zone-live {
+    grid-template-rows: 9px 25px 10px;
     row-gap: 4px;
+  }
+
+  .fr27-app-hud :is(.fr27-zone-countdown, .fr27-source-stat) {
+    grid-template-rows: 10px 24px;
+    row-gap: 6px;
   }
 
   .fr27-app-hud .fr27-zone-meta {
@@ -6430,50 +6424,24 @@
     display: contents;
   }
 
+  .fr27-app-hud .fr27-countdown-label {
+    grid-row: 1;
+    align-self: end;
+    justify-self: start;
+    text-wrap: balance;
+  }
+
   .fr27-app-hud .fr27-countdown-value-row {
     display: flex;
     align-self: center;
     align-items: baseline;
     gap: 4px;
     grid-row: 2;
-    white-space: nowrap;
+    min-width: 0;
   }
 
   .fr27-app-hud #fr27-hud-countdown-days {
     color: #39d0ed;
-    font-family:
-      ui-monospace,
-      SFMono-Regular,
-      Menlo,
-      Consolas,
-      "Liberation Mono",
-      monospace;
-    font-size: 25px;
-    font-weight: 620;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .fr27-app-hud .fr27-countdown-unit {
-    margin-top: 3px;
-    color: #8da4b0;
-    font-size: 9px;
-    font-weight: 740;
-    line-height: 1;
-    letter-spacing: .035em;
-    text-transform: uppercase;
-  }
-
-  .fr27-app-hud .fr27-countdown-date {
-    align-self: start;
-    grid-row: 3;
-    color: #9187bd;
-    font-size: 9.5px;
-    font-weight: 710;
-    line-height: 1;
-    letter-spacing: .05em;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   /* Open infrastructure, dataset and utility instruments. */
@@ -6531,7 +6499,6 @@
     position: relative;
     display: grid;
     grid-template-columns: auto 24px;
-    grid-template-rows: 10px 24px;
     grid-template-areas:
       "label label"
       "value icon";
@@ -6539,7 +6506,6 @@
     align-items: center;
     justify-content: center;
     column-gap: 7px;
-    row-gap: 6px;
     min-width: 0;
     padding: 0 7px;
     white-space: nowrap;
@@ -6565,6 +6531,9 @@
     grid-area: value;
     align-self: center;
     justify-self: end;
+  }
+
+  .fr27-app-hud :is(.fr27-source-stat, .fr27-countdown-value-row) > strong {
     font-family:
       ui-monospace,
       SFMono-Regular,
@@ -6591,6 +6560,15 @@
     grid-area: label;
     align-self: end;
     justify-self: center;
+  }
+
+  .fr27-app-hud :is(
+    .fr27-source-stat > span:not(.fr27-source-icon),
+    .fr27-countdown-label,
+    .fr27-countdown-unit,
+    .fr27-countdown-value-row > .is-word
+  ) {
+    font-family: inherit;
     color: #8da3af;
     font-size: 8.5px;
     font-weight: 710;
@@ -7198,14 +7176,6 @@
       font-size: 9px;
     }
 
-    .fr27-app-hud #fr27-hud-countdown-days {
-      font-size: 23.5px;
-    }
-
-    .fr27-app-hud .fr27-countdown-date {
-      font-size: 9px;
-    }
-
     .fr27-app-hud .fr27-linear-actions {
       gap: 8px;
     }
@@ -7244,8 +7214,7 @@
       padding-inline: 0;
     }
 
-    .fr27-app-hud .fr27-zone-live,
-    .fr27-app-hud .fr27-zone-countdown {
+    .fr27-app-hud .fr27-zone-live {
       grid-template-rows: 8px 19px 9px;
     }
 
@@ -7259,18 +7228,6 @@
 
     .fr27-app-hud #fr27-hud-paris-date {
       font-size: 8.5px;
-    }
-
-    .fr27-app-hud #fr27-hud-countdown-days {
-      font-size: 22px;
-    }
-
-    .fr27-app-hud .fr27-countdown-unit {
-      font-size: 8.5px;
-    }
-
-    .fr27-app-hud .fr27-countdown-date {
-      font-size: 8.8px;
     }
 
     .fr27-app-hud .fr27-sub-title,
@@ -8977,7 +8934,7 @@
             data-i18n-aria-label="hud.election_countdown"
             aria-label="Election countdown"
           >
-            <div class="fr27-zone-title" data-i18n="hud.countdown">COUNTDOWN</div>
+            <span class="fr27-countdown-label fr27-hud-label-with-info" id="fr27-hud-countdown-info" data-fr27-tooltip="" data-fr27-tooltip-affordance="term" tabindex="0"><span data-i18n="hud.countdown">COMPTE À REBOURS</span></span>
 
             <div class="fr27-zone-main fr27-countdown-main">
               <div class="fr27-countdown-value-row">
@@ -8986,10 +8943,6 @@
                   id="fr27-hud-countdown-days"
                 >239</strong>
                 <span class="clock-unit fr27-countdown-unit">DAYS</span>
-              </div>
-
-              <div class="fr27-countdown-date">
-                18 avr. 2027 · date annoncée
               </div>
             </div>
           </section>
@@ -11724,12 +11677,20 @@
             const count = metric.querySelector(".clock-count");
             const unit = metric.querySelector(".clock-unit");
             const mastheadLabel = metric.querySelector(".masthead-countdown-label");
-            const absoluteDate = metric.querySelector(".fr27-countdown-date");
+            const countdownLabel = metric.querySelector(".fr27-countdown-label");
             if (!count || !unit) return;
-            if (absoluteDate) {
-              const localeTag = globalThis.FR27I18N?.localeTag || "en-GB";
-              absoluteDate.textContent = electionClockAbsoluteLabel(target)
-                .toLocaleUpperCase(localeTag);
+            if (countdownLabel) {
+              // The footer uses the published month-first long date in English.
+              const locale = globalThis.FR27I18N?.locale || document.documentElement.lang;
+              const date = new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-US", {
+                dateStyle: "long",
+                timeZone: "UTC"
+              }).format(Date.UTC(target.year, target.month - 1, target.day));
+              countdownLabel.dataset.fr27Tooltip = translate(
+                "election_clock.first_round_date_tooltip",
+                "{date} — Announced first-round date, pending the official decree convening voters.",
+                { date }
+              );
             }
             count.classList.remove("is-word");
             if (target.held || target.isTargetDay) {

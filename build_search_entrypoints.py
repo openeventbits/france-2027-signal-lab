@@ -636,6 +636,7 @@ def build_english_entrypoint(
     )
     for french, english in (
         ("18 avr. 2027 · date annoncée", "18 Apr 2027 · announced date"),
+        ('data-i18n="hud.countdown">COMPTE À REBOURS', 'data-i18n="hud.countdown">COUNTDOWN'),
         ("Premier tour annoncé le 18 avril et second tour le 2 mai 2027. Le décret de convocation fixera les dates.",
          "First round announced for 18 April and second round for 2 May 2027. The decree convening voters will set the dates."),
         ('aria-label="Derniers sondages du premier tour"', 'aria-label="Latest first-round poll events"'),

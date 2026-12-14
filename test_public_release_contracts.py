@@ -9,6 +9,33 @@ ROOT = Path(__file__).resolve().parent
 
 
 class PublicReleaseContracts(unittest.TestCase):
+    def test_home_footer_announced_date_uses_the_shared_tooltip(self):
+        cases = (
+            ("fr", "index.html", "COMPTE À REBOURS",
+             "Date annoncée du premier tour, sous réserve du décret de convocation des électeurs."),
+            ("en", "en/index.html", "COUNTDOWN",
+             "Announced first-round date, pending the official decree convening voters."),
+        )
+        for lang, filename, label, qualification in cases:
+            with self.subTest(language=lang):
+                document = html.fromstring((ROOT / filename).read_text(encoding="utf-8"))
+                trigger = document.get_element_by_id("fr27-hud-countdown-info")
+                zone = trigger.getparent()
+                self.assertIn("fr27-zone-countdown", zone.classes)
+                self.assertEqual(zone.get("data-clock-target"), "first")
+                self.assertEqual(trigger.text_content().strip(), label)
+                self.assertIn("fr27-hud-label-with-info", trigger.classes)
+                self.assertIn("data-fr27-tooltip", trigger.attrib)
+                self.assertEqual(trigger.get("data-fr27-tooltip-affordance"), "term")
+                self.assertEqual(trigger.get("tabindex"), "0")
+                self.assertNotIn("title", trigger.attrib)
+                self.assertFalse(zone.find_class("fr27-countdown-date"))
+                catalog = (ROOT / "locales" / f"{lang}.js").read_text(encoding="utf-8")
+                self.assertIn(
+                    f'"election_clock.first_round_date_tooltip": "{{date}} — {qualification}"',
+                    catalog,
+                )
+
     def test_every_public_clock_qualifies_its_date_in_its_page_language(self):
         registry = json.loads((ROOT / "route_registry.json").read_bytes())
         clocks = set()

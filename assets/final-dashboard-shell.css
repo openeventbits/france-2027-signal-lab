@@ -4442,6 +4442,10 @@ h1 {
  * Approved panel and module heading typography is intentionally not repeated here.
  */
 @media (min-width: 1024px) {
+  .fr27-app-hud .fr27-linear-zone.fr27-zone-countdown {
+    padding-inline-end: 4px;
+  }
+
   .masthead-tagline,
   .fr27-hud-info-popover p,
   .fr27-hud-info-note {
@@ -4495,7 +4499,9 @@ h1 {
   .masthead-countdown-date,
   .fr27-app-hud .fr27-zone-meta,
   .fr27-app-hud #fr27-hud-paris-date,
-  .fr27-app-hud .fr27-countdown-date,
+  .fr27-app-hud .fr27-countdown-label,
+  .fr27-app-hud .fr27-countdown-unit,
+  .fr27-app-hud .fr27-countdown-value-row > .is-word,
   .fr27-app-hud .fr27-source-stat > span:not(.fr27-source-icon),
   .fr27-app-hud .fr27-linear-publication-cell span,
   .fr27-hud-contact-head span,
@@ -4509,7 +4515,6 @@ h1 {
   .top-media-pulse .top-media-publisher-row > span,
   .masthead .clock-unit,
   .fr27-app-hud .fr27-zone-title,
-  .fr27-app-hud .fr27-countdown-unit,
   .fr27-app-hud .fr27-sub-title,
   .fr27-app-hud .fr27-linear-system-kicker {
     font-family: var(--fr27-type-sans) !important;
@@ -4660,6 +4665,7 @@ h1 {
 
   .top-media-pulse .top-media-header-metric > strong,
   .fr27-app-hud .fr27-source-stat > strong,
+  .fr27-app-hud .fr27-countdown-value-row > strong:not(.is-word),
   .fr27-app-hud .fr27-linear-publication-cell > strong {
     font-size: var(--fr27-num-kpi) !important;
     line-height: 1 !important;
