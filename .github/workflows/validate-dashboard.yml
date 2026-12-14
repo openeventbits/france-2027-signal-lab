@@ -36,6 +36,16 @@ jobs:
           node test_poll_scope.js
           node test_poll_source_projection.js
 
+      - name: Validate standalone frontend and release contracts
+        run: >-
+          python -B -m unittest -v
+          test_batch_a_localization
+          test_batch_d_localization
+          test_localization
+          test_tooltip_loading_contract
+          test_policy_agenda_frontend
+          test_public_release_contracts
+
       - name: Run dashboard integration smoke tests
         env:
           PYTHONDONTWRITEBYTECODE: "1"

@@ -106,7 +106,7 @@ class UnifiedTooltipContractTests(unittest.TestCase):
             "fr27-hud-polls-info":
                 "Distinct first-round poll packages in the loaded poll corpus, not pollsters.",
             "fr27-hud-publishers-info":
-                "Distinct publishers represented in accepted election news during the current Media Pulse source window.",
+                "Distinct publishers represented in accepted election news since FR27 News Wire monitoring began.",
         }
 
         for trigger_id, tooltip_prefix in expected.items():
@@ -253,12 +253,27 @@ class LoadingSkeletonContractTests(unittest.TestCase):
         self.assertEqual(hud_slice.count("fr27-hud-metric-loading"), 4)
         self.assertIn('classList.remove("fr27-hud-metric-loading")', INDEX)
 
-    def test_initial_primary_regions_use_structural_skeletons(self):
+    def test_initial_primary_regions_use_published_snapshots_with_loading_feedback(self):
+        from lxml import html
+
+        for file in ("index.html", "en/index.html"):
+            doc = html.fromstring((ROOT / file).read_text(encoding="utf-8"))
+            for region_id, required in (
+                ("what-changed-list", ".//li[@data-fr27-change-id]"),
+                ("race-poll-panel", './/*[@id="bars"]/*'),
+                ("top-media-pulse-content", './/*[self::a or self::article]'),
+            ):
+                region = doc.get_element_by_id(region_id)
+                self.assertEqual(region.get("data-fr27-semantic-snapshot"), "true")
+                self.assertTrue(region.xpath(required), (file, region_id))
+            for status_id in ("what-changed-status", "top-media-pulse-status"):
+                status = doc.get_element_by_id(status_id)
+                self.assertEqual(status.get("role"), "status")
+                self.assertEqual(status.get("aria-live"), "polite")
+
+        # Deferred workspaces still require loading skeletons, including when
+        # the server-rendered home snapshots are used before hydration.
         for required in (
-            "fr27-skeleton-briefing",
-            "fr27-skeleton-race",
-            "fr27-skeleton-media",
-            "fr27-skeleton-workspace",
             'skeletonElement("candidates"',
             'skeletonElement(\n          "runoff"',
             'skeletonElement(\n          "events"',

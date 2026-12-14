@@ -163,11 +163,13 @@ class BatchDLocalizationTests(unittest.TestCase):
         cls.fr_catalog = catalog("fr")
 
     def test_french_live_runoff_modules_render_required_terminology(self):
+        from lxml import html as markup
         html = self.fr["html"]
+        margin_labels = markup.fromstring(html).xpath('//*[contains(@class,"hybrid-runoff-margin-tile")]/span/text()')
+        self.assertEqual(margin_labels, ["ÉCART", "ÉCART"])
         for expected in (
             "SIGNAUX DU 2E TOUR",
             "DUEL TESTÉ LE PLUS SERRÉ",
-            "ÉCART MINIMAL OBSERVÉ",
             "DUELS TESTÉS EN COMMUN",
             "DUEL",
             "ÉCARTS",
@@ -223,13 +225,16 @@ class BatchDLocalizationTests(unittest.TestCase):
         self.assertIn("Terrain indisponible", unavailable["html"])
 
     def test_english_live_runoff_presentation_remains_unchanged(self):
+        from lxml import html as markup
         html = self.en["html"]
+        margin_labels = markup.fromstring(html).xpath('//*[contains(@class,"hybrid-runoff-margin-tile")]/span/text()')
+        self.assertEqual(margin_labels, ["MARGIN", "MARGIN"])
         for expected in (
             "RUNOFF SIGNALS",
             "Source-separated second-round evidence · no averages · no forecast",
             "CLOSEST TESTED RUNOFF",
             "Same closest matchup · different reported distance",
-            "NARROWEST OBSERVED MARGIN",
+            '<span>MARGIN</span>',
             "CURRENT COMMON MATCHUPS",
             "MATCHUP",
             "MARGINS",

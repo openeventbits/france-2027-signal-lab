@@ -35,7 +35,7 @@ The other seven unresolved warnings remain for 10423, 10371, 10333, 10327, 10319
 | 007 | Repaired. | One Paris reference date per candidate-generation call. Verification reuses the recorded common date or an explicit supplied date, so midnight cannot invalidate an otherwise identical publication. |
 | 008 | Repaired in the recovery branch. | Integrates the Elabe obligation repair and independent registry-retention checks. Historical assertions stay pinned while current warnings follow authenticated discoveries and successor decisions. |
 | 009 | Infrastructure dependency. | Hosted schedule delivery outside the application remains distinct from code and publication outcomes. The recorded inventory and freshness evidence expose stale sources. Keep measuring scheduled deliveries and design an explicit monitored catch-up policy as a separate operational change. |
-| 010 | Main countdown qualified. | The announced dates are distinguished from the future decree convening voters. Further generated header variants need the same disclosure before calling site-wide parity complete. [Official announcement](https://www.info.gouv.fr/conseil-des-ministres/compte-rendu-du-conseil-des-ministres-du-01-07-2026) and [December decree explanation](https://www.elysee.fr/front/pdf/elysee-module-27851-fr.pdf). |
+| 010 | Repaired across both languages. | The announced dates are distinguished from the future decree convening voters in the homepage, standalone public clocks and their generated headers and HUDs. [Official announcement](https://www.info.gouv.fr/conseil-des-ministres/compte-rendu-du-conseil-des-ministres-du-01-07-2026) and [December decree explanation](https://www.elysee.fr/front/pdf/elysee-module-27851-fr.pdf). |
 | 011 | Repaired at the projection boundary. | The observed postcode-and-results-directory template is excluded from public news selection. Historical raw inventory remains available. A genuine editorial headline is the negative control. |
 | 012 | Evidence-limited. | Similar titles published on different dates do not establish identical editorial versions. Reconcile publisher article IDs, canonical URLs and publication history before changing cross-transport deduplication. |
 | 013 | Repaired for the observed texts. | FR/EN maps recognize both observed publisher values while retaining original source ratings. Focused frontend tests exercise the exact spellings. |
@@ -45,7 +45,7 @@ The other seven unresolved warnings remain for 10423, 10371, 10333, 10327, 10319
 | 017 | Repaired in the workflow. | OG refresh regenerates affected route hashes before checking them and commits required sitemap artifacts. The image capture and publication scheduling are unchanged. |
 | 018 | Repaired in the workflow. | The downstream Issues writer validates candidate dossier reproducibility and candidate route evidence after rebase. Candidate-universe publication can update only its two dependent route families. |
 | 019 | Repaired on the evidenced controls. | French homepage clock text and Polling Lab reset are localized. English Polling Lab uses the correct search prompt and range legend. |
-| 020 | Partially repaired. | Replaced the formerly date-sensitive Recent Changes assertion and revised the affected route, evidence and historical transaction contracts. Older direct frontend suites still need case-by-case assertion review. |
+| 020 | Closed. | The 11 recorded frontend outcomes were reproduced and resolved. The standalone suites now run in hosted PR validation. |
 | 021 | Bounded pending parser cleanup. | Poll ingestion and its recovery module checks use pandas 2.3 through 3.x. Explicit table reshaping before pandas 4 remains a parser migration with identical frozen-source acceptance and negative controls. |
 | 022 | Requires a separate public taxonomy. | Institute filters still describe source labels in several cases. A reviewed presentation taxonomy can group evidenced labels while retaining the original institute strings, event IDs and package membership. |
 | 023 | Repaired in the projection. | March OpinionWay published tables independently read from the exact Commission notice and admitted as four first-round configurations. |
@@ -59,6 +59,37 @@ Two other root causes found during recovery were the common candidate polling-hi
 3. Once ongoing official discovery covers routine waves, move numerical promotion for those document families behind the authenticated official queue. Leave unreviewed institute identities and ambiguous revisions held. Require side-by-side publication, archive and bilingual browser checks before removing any existing source dependency.
 4. Keep publication promotion atomic. Support rollback to the last exact published snapshot and a monitored warning for delayed discovery or suppressed admission. Do not equate discovery time with fieldwork freshness.
 
-## Release gate
+## Final release closure
 
-Review the draft with the local baseline and projected production, publication, dashboard and historical transaction logs. The draft should remain NO-GO while any applicable contract fails or the hosted integration result is unresolved. Separately retain the evidence-limited warnings and the migration items above.
+### AUDIT-020 disposition
+
+| Recorded result | Classification and resolution |
+| --- | --- |
+| Batch A HUD metric key assertion | Stale assertion. Cumulative news, publisher and candidate-watch totals use their three source attributes. The 14-day metric still uses the rolling key. |
+| Batch D French runoff minimum-margin caption | Stale assertion. The active individual cards use the localized margin label. Both exact card labels, the common matchup headings and the original data invariants are checked. |
+| Batch D English runoff minimum-margin caption | Stale assertion. The English cards use the equivalent margin label and retain the same values, status, fieldwork and evidence. |
+| French footer harness error | Test harness defect. The simulated document lacked the element lookup and the cumulative input attributes required by the actual reader code. |
+| English footer harness error | Same test harness defect. Both fixtures now supply different cumulative and rolling counts so they detect denominator regressions. |
+| Static text localization assertion | Stale assertion. Visible keyed headings and subtitle are checked in their actual semantic HTML positions in both languages. |
+| Static aria localization assertion | Production accessibility defect and stale fallback assertion. The race region and generated poll selector have localized names. The test checks all five existing keys and the English fallback names in the English page. |
+| Static loading skeleton assertion | Obsolete contract. Published home regions are usable without waiting for hydration. Assert real snapshot evidence and live refresh status on both pages, alongside the existing deferred workspace skeletons. |
+| Native explanatory tooltip assertion | Production accessibility defect. Voting dates had native-only titles, and supporting links repeated timestamps in native tooltips. The date is visible with an accessible status, and supporting timestamps are available as text and time elements. |
+| HUD publisher explanation assertion | Stale assertion. The focusable tooltip describes the cumulative publisher denominator. |
+| Poll comparison workspace assertion | Stale assertion. Issues uses a locale-aware getter. The exclusions for the retired workspace remain strict. |
+
+The standalone suites and release-contract tests run in the hosted dashboard PR gate. The release tests cover every registered French and English clock, all public links and JSON-LD citation metadata, and the separation between raw identity lookup and reader-facing evidence. All 13 audited destinations remain in the historical corpus. The deny rule covers both HTTP schemes, the bare and www Commission hosts, and query or page fragments. No replacement destination was inferred.
+
+### Workflow review
+
+The integrated poll, candidate, news, claims, issue and OG writers share the production queue with cancellation disabled. None of the closure changes alter that queue, scheduling or production job permissions. Search generation still publishes the French and English entrypoints as one staged pair, with rollback if the second replace fails. Candidate-universe route regeneration reads the rebased registry and modifies only the core and candidate route families. News and claims rebuild dependent metadata after rebase and validate before push. Issues checks the candidate dependencies again against the rebased tree. OG checks that the remote base is still the captured base before pushing. Output allowlists, manifest checks, non-forced pushes and the historical transaction’s no-push failure control remain in place. Review of these paths is supported by the executed validation and local offline transaction tests, rather than a production dispatch.
+
+### Accepted maintenance backlog
+
+1. Authenticate replacements for the suppressed historical URLs when comparable original evidence becomes available.
+2. Preserve the separate documentary obligations for unpublished, bounded or otherwise unauthenticated polling configurations.
+3. Reduce mobile transfer size with compact initial projections and responsive image variants.
+4. Implement Commission-first ingestion through the documented shadow and cutover stages.
+5. Migrate ragged-table parsing before adopting pandas 4.
+6. Develop a reviewed public institute taxonomy that preserves original identity and package membership.
+7. Monitor hosted schedule delivery.
+8. Resolve cross-transport duplicates only after verifying canonical publisher identities and editorial versions.

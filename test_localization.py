@@ -382,6 +382,9 @@ const documentObject = {
   baseURI: location.href,
   readyState: "loading",
   title: "",
+  getElementById(id) {
+    return id === "top-media-pulse-metrics" ? new Element(input.corpus) : null;
+  },
   querySelectorAll(selector) {
     if (selector === "[data-i18n]") return footerLabels;
     if (
@@ -486,11 +489,11 @@ process.stdout.write(JSON.stringify({
 """
 
 
-def run_footer_harness(href, metrics):
+def run_footer_harness(href, metrics, corpus):
     completed = subprocess.run(
         ["node", "-e", FOOTER_HARNESS],
         cwd=ROOT,
-        input=json.dumps({"href": href, "metrics": metrics}),
+        input=json.dumps({"href": href, "metrics": metrics, "corpus": corpus}),
         text=True,
         encoding="utf-8",
         capture_output=True,
@@ -1399,12 +1402,18 @@ class LocalizationFoundationTests(unittest.TestCase):
 
         self.assertEqual(len(targets), 3)
 
+        from lxml import html
+
+        french = {
+            "dashboard.what_changed": "CE QUI A CHANGÉ",
+            "dashboard.race_at_a_glance": "RAPPORT DE FORCE",
+            "media_pulse.subtitle": "activité sur 30 j · récent sur 14 j",
+        }
         for key, english in targets.items():
-            self.assertEqual(
-                INDEX_TEXT.count(f'data-i18n="{key}"'),
-                1,
-            )
-            self.assertEqual(INDEX_TEXT.count(english), 1)
+            for file, expected in (("index.html", french[key]), ("en/index.html", english)):
+                doc = html.fromstring((ROOT / file).read_text(encoding="utf-8"))
+                matches = doc.xpath('//*[self::h2 or self::p][@data-i18n=$key]', key=key)
+                self.assertEqual([node.text_content().strip() for node in matches], [expected])
 
         for retired_loading_key in (
             "dashboard.source_linked_updates_loading",
@@ -1441,10 +1450,9 @@ class LocalizationFoundationTests(unittest.TestCase):
                 ),
                 1,
             )
-            self.assertEqual(
-                INDEX_TEXT.count(f'aria-label="{english}"'),
-                1,
-            )
+            english_page = (ROOT / "en/index.html").read_text(encoding="utf-8")
+            self.assertEqual(english_page.count(f'data-i18n-aria-label="{key}"'), 1)
+            self.assertEqual(english_page.count(f'aria-label="{english}"'), 1)
 
     def test_static_markers_own_only_their_marked_value(self):
         french = run_runtime_harness(
@@ -1543,14 +1551,18 @@ class LocalizationFoundationTests(unittest.TestCase):
                     }
                     for key, value in metric_values.items()
                 ]
-                result = run_footer_harness(href, metrics)
+                corpus = {"data-corpus-accepted-news": "11025", "data-corpus-publishers": "61",
+                          "data-corpus-candidate-watch": "411"}
+                result = run_footer_harness(href, metrics, corpus)
 
                 self.assertEqual(result["footerLabels"], labels)
                 self.assertEqual(
                     result["footerValues"],
                     {
-                        footer_value_ids[key]: str(value)
-                        for key, value in metric_values.items()
+                        "fr27-hud-news-value": "11025",
+                        "fr27-hud-publishers-value": "61",
+                        "fr27-hud-recent-value": "806",
+                        "fr27-hud-candidate-watch-value": "411",
                     },
                 )
 

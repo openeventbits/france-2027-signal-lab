@@ -1619,7 +1619,12 @@ class ReviewedPublicCitationTests(unittest.TestCase):
         old = self.pilot["historical_url"]
         cases.append((old, self.pilot["ledger_id"], old))
         evidence_cases = [(url, key, c.public_evidence_source(url, key)) for url, key, _ in cases]
-        evidence_cases.extend((url, "documentary", None) for url in c.UNAVAILABLE_DESTINATIONS)
+        self.assertEqual(len(c.UNAVAILABLE_EVIDENCE), 13)
+        for url in c.UNAVAILABLE_DESTINATIONS:
+            for variant in (url, url + "?download=1#page=2", url.replace("://www.", "://"),
+                            url[url.index("://") + 1:]):
+                self.assertIsNone(c.public_evidence_source(variant, "documentary"))
+                evidence_cases.append((variant, "documentary", None))
         script = """
 require('./assets/public-poll-citations.js');
 const [cases, evidenceCases] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
