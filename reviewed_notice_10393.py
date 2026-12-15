@@ -15,8 +15,11 @@ from poll_migration import (
 
 REVIEW = Path(__file__).with_name("fr27_poll_notice_10393_reconciliation.json")
 NOTICE_ID = "commission:10393"
-# The reviewed notice names Toluna Harris Interactive and these three clients on p. 3.
-_WIKIPEDIA_ATTRIBUTION = "Harris pour M6, RTL et L'Express"
+# Page 3 names the three clients. The wiki runoff uses the shorter M6/RTL barometer label.
+_WIKIPEDIA_ATTRIBUTIONS = {
+    FIRST_ROUND: "Harris pour M6, RTL et L'Express",
+    SECOND_ROUND: "Harris pour M6 et RTL",
+}
 
 
 def _ballots(review):
@@ -46,7 +49,7 @@ def _in_wave(row, *, incoming=False):
         and row.get("fieldwork_end") == "2026-11-19"
         and (
             pollster_identity(row["pollster"]) == "harris-interactive"
-            or (incoming and row["pollster"] == _WIKIPEDIA_ATTRIBUTION)
+            or (incoming and row["pollster"] in _WIKIPEDIA_ATTRIBUTIONS.values())
         )
     )
 
@@ -109,8 +112,8 @@ def reconcile_sample_bases(rows, revision, first, second):
         url = row.get("source_url")
         reviewed_key = key
         if (
-            live and key.round == FIRST_ROUND and url == review["document_url"]
-            and row["pollster"] == _WIKIPEDIA_ATTRIBUTION
+            live and url == review["document_url"]
+            and row["pollster"] == _WIKIPEDIA_ATTRIBUTIONS.get(key.round)
         ):
             reviewed_key = replace(key, pollster_identity="harris-interactive")
         event_id = allowed.get((reviewed_key, url))

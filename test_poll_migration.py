@@ -2282,6 +2282,8 @@ class FrozenFixtureTests(unittest.TestCase):
                 for index, anchor in enumerate(anchors):
                     if not mixed or index % 2 == 0:
                         anchor.set("href", relocated)
+                    if _section_heading(anchor) == "sondages concernant le second tour":
+                        anchor.addnext(lxml_html.fragment_fromstring("<small> pour CNews</small>"))
                 if not mixed:
                     first_link = next(a for a in anchors if _section_heading(a) ==
                                       "sondages concernant le premier tour")
@@ -2305,6 +2307,25 @@ class FrozenFixtureTests(unittest.TestCase):
                 self.assertEqual(links.count(relocated), 3 if mixed else 5)
                 self.assertEqual(actual, expected)
 
+    def test_notice_10400_runoff_review_uses_candidate_pairs_and_preserves_locators(self):
+        from poll_migration import _review_opinionway_10400_wave
+
+        source = self.notice_10400_source()
+        baseline = _assert_production_source_structure(source)
+        runoffs = [row for row in baseline[SECOND_ROUND] if row["source_url"] == NOTICE_10400_URL]
+        censored = [row for row in baseline["rejected"] if row["source_url"] == NOTICE_10400_URL]
+        locators = [row["source_locator"] for row in reversed(runoffs)]
+        for row, locator in zip(runoffs, locators):
+            row.update(source_locator=locator, pollster="OpinonWay pour CNews")
+            row["candidates"].reverse()
+        censored[0]["pollster"] = "OpinionWay pour CNews"
+
+        _review_opinionway_10400_wave(source["revid"], [], runoffs, censored)
+
+        self.assertEqual([row["source_locator"] for row in runoffs], locators)
+        self.assertEqual({row["pollster"] for row in runoffs}, {"OpinionWay"})
+        self.assertEqual({row["source_url"] for row in runoffs + censored}, {NOTICE_10400_URL})
+
     def test_notice_10400_relocated_guards_remain_fail_closed(self):
         from poll_migration import _review_opinionway_10400_wave
         from public_poll_citations import load_reviews
@@ -2320,8 +2341,9 @@ class FrozenFixtureTests(unittest.TestCase):
             ("changed sample", "contradicts Commission notice 10400"),
             ("changed dates", "contradicts Commission notice 10400"),
             ("changed pollster", "contradicts Commission notice 10400"),
+            ("changed candidate", "contradicts Commission notice 10400"),
+            ("wrong runoff commissioner", "contradicts Commission notice 10400"),
             ("unreviewed commissioner", "lacks the reviewed censored"),
-            ("commissioner on legacy source", "lacks the reviewed censored"),
             ("missing censored", "lacks the reviewed censored"),
             ("duplicate censored", "lacks the reviewed censored"),
             ("unrelated censored", "lacks the reviewed censored"),
@@ -2347,10 +2369,12 @@ class FrozenFixtureTests(unittest.TestCase):
                     runoff[0]["fieldwork_start"] = "2026-11-24"
                 elif mutation == "changed pollster":
                     runoff[0]["pollster"] = "Ifop"
+                elif mutation == "changed candidate":
+                    runoff[0]["candidates"][0]["name"] = "François Hollande"
+                elif mutation == "wrong runoff commissioner":
+                    runoff[0]["pollster"] = "OpinonWay pour un autre média"
                 elif mutation == "unreviewed commissioner":
                     censored[0]["pollster"] = "OpinionWay pour un autre média"
-                elif mutation == "commissioner on legacy source":
-                    censored[0].update(pollster="OpinionWay pour CNews", source_url=NOTICE_10400_URL)
                 elif mutation == "missing censored":
                     censored.clear()
                 elif mutation == "duplicate censored":

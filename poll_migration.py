@@ -98,11 +98,17 @@ _OPINIONWAY_10400_REVIEWED_URLS = frozenset({
     "https://www.commission-des-sondages.fr/files/notices/2026/"
     "novembre/10400-pres-iv-vague-5-opinionway-26-novembre.pdf",
 })
+_OPINIONWAY_10400_POLLSTER_LABELS = frozenset({
+    "OpinionWay", "OpinonWay", "OpinionWay pour CNews", "OpinonWay pour CNews",
+})
 _OPINIONWAY_10400_RUNOFFS = {
-    "FR-R2": ("Raphaël Glucksmann", 42, 58),
-    "FR-R3": ("Jean-Luc Mélenchon", 31, 69),
-    "FR-R4": ("Édouard Philippe", 41, 59),
-    POST_AUDIT_LISNARD_LE_PEN_LOCATOR: ("David Lisnard", 45, 55),
+    frozenset(scores): scores
+    for scores in (
+        {"Raphaël Glucksmann": 42, "Marine Le Pen": 58},
+        {"Jean-Luc Mélenchon": 31, "Marine Le Pen": 69},
+        {"Édouard Philippe": 41, "Marine Le Pen": 59},
+        {"David Lisnard": 45, "Marine Le Pen": 55},
+    )
 }
 
 
@@ -1944,16 +1950,11 @@ def _read_french_first_round_table(table: object) -> pd.DataFrame:
 def _review_opinionway_10400_wave(
     revision: int, first_round: list[dict], second_round: list[dict], rejected: list[dict]
 ) -> None:
-    """Check the published wave and correct its source-specific pollster typo."""
-    def matches_metadata(record: dict, *, censored: bool = False) -> bool:
-        pollster = record["pollster"]
-        # The relocated censored row names the commissioner identified on PDF p. 2.
-        reviewed_attribution = (
-            censored and record["source_url"] != _OPINIONWAY_10400_URL
-            and pollster == "OpinionWay pour CNews"
-        )
+    """Validate the authenticated notice by candidate pair and published scores."""
+    def matches_metadata(record: dict) -> bool:
+        # The notice identifies OpinionWay as the pollster and CNews as its client.
         return (
-            (pollster in {"OpinionWay", "OpinonWay"} or reviewed_attribution)
+            record["pollster"] in _OPINIONWAY_10400_POLLSTER_LABELS
             and record["fieldwork_start"] == "2026-11-25"
             and record["fieldwork_end"] == "2026-11-26"
             and record["sample_size"] == 912
@@ -1963,28 +1964,27 @@ def _review_opinionway_10400_wave(
     for record in second_round:
         if record["source_url"] not in _OPINIONWAY_10400_REVIEWED_URLS:
             continue
-        locator = record["source_locator"]
-        family = locator.rsplit("r", 1)[0]
-        expected = _OPINIONWAY_10400_RUNOFFS.get(family)
         scores = {candidate["name"]: candidate["score"] for candidate in record["candidates"]}
+        matchup = frozenset(scores)
         if (
-            expected is None or family in matchups or not matches_metadata(record)
-            or scores != {expected[0]: expected[1], "Marine Le Pen": expected[2]}
+            matchup in matchups or not matches_metadata(record)
+            or scores != _OPINIONWAY_10400_RUNOFFS.get(matchup)
         ):
+            locator = record["source_locator"]
             raise ValueError(f"{locator}: French runoff contradicts Commission notice 10400")
-        matchups.add(family)
+        matchups.add(matchup)
         record["pollster"] = "OpinionWay"
 
     if any(record["source_url"] in _OPINIONWAY_10400_REVIEWED_URLS for record in first_round):
         raise ValueError("Commission notice 10400 first-round score is censored")
     if revision >= _OPINIONWAY_10400_REVISION:
-        missing = sorted(_OPINIONWAY_10400_RUNOFFS.keys() - matchups)
+        missing = sorted(tuple(sorted(pair)) for pair in _OPINIONWAY_10400_RUNOFFS.keys() - matchups)
         if missing:
             raise ValueError(f"French source lacks reviewed notice 10400 runoffs: {missing}")
         censored = [record for record in rejected if record["source_url"] in _OPINIONWAY_10400_REVIEWED_URLS]
         if (
             len(censored) != 1
-            or not matches_metadata(censored[0], censored=True)
+            or not matches_metadata(censored[0])
             or censored[0]["reason_code"] != "censored_score"
         ):
             raise ValueError("French source lacks the reviewed censored notice 10400 first round")
