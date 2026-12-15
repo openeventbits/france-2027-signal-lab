@@ -110,7 +110,14 @@ class DashboardPublicationAutomationTests(unittest.TestCase):
         self.assertIn("fetch-depth: 0", checkout)
         self.assertIn('python-version: "3.12"', self.text)
         self.assertIn("run: node --version", self.text)
-        self.assertNotIn("pip install", self.text)
+        dependencies = step(self.text, "Install Python dependencies")
+        self.assertIn(
+            "python -m pip install --disable-pip-version-check 'pandas>=2.3,<4' lxml pypdf",
+            dependencies,
+        )
+        install = self.text.index("      - name: Install Python dependencies")
+        self.assertGreater(install, self.text.index("      - name: Set up Python"))
+        self.assertLess(install, self.text.index("      - name: Generate and validate dashboard publication"))
 
     def test_authoritative_builder_and_check_order(self):
         build = function(self.script, "generate_dashboard_publication")
