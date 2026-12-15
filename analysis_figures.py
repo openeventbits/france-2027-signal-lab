@@ -57,14 +57,13 @@ def source_link(url, label):
 
 def figure(key, copy, graphic, sources, *, multiple_sources=False):
     heading = "Sources" if multiple_sources else "Source"
-    caption = f'<p class="analysis-caption">{escape(copy["caption"])}</p>' if copy.get("caption") else ""
+    caption = f'    <p class="analysis-caption">{escape(copy["caption"])}</p>\n' if copy.get("caption") else ""
     return f"""<figure class="analysis-figure" aria-labelledby="{key}-title">
   <h3 id="{key}-title">{escape(copy["title"])}</h3>
   <p class="analysis-figure-subtitle" id="{key}-subtitle">{escape(copy["subtitle"])}</p>
   {graphic}
   <figcaption>
-    {caption}
-    <p>{escape(copy["note"])}</p>
+{caption}    <p>{escape(copy["note"])}</p>
     <p class="analysis-source">{heading} <span aria-hidden="true">·</span> {sources}</p>
   </figcaption>
 </figure>"""
@@ -144,12 +143,7 @@ def render_figures(data, copy, language):
             else:
                 raise ValueError(f"Unknown analysis figure kind: {spec['kind']}")
             figures.append(graphic)
-        if len(figures) == 1:
-            groups[group] = figures[0]
-        else:
-            groups[group] = (
-                f'<div class="analysis-comparison" role="group" aria-describedby="{group}-caption">'
-                f'<div class="analysis-comparison-grid">{"".join(figures)}</div>'
-                f'<p class="analysis-caption" id="{group}-caption">{escape(copy[group])}</p></div>'
-            )
+        if len(figures) != 1:
+            raise ValueError(f"Expected one visualization per insertion point: {group}")
+        groups[group] = figures[0]
     return groups

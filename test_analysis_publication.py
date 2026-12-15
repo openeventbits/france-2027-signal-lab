@@ -1,12 +1,13 @@
 """Publication routing, editorial fidelity and source-link regression checks."""
 from hashlib import sha256
-from html import unescape
+from html import escape, unescape
 from pathlib import Path
 import json
 import re
+from struct import unpack
 from tempfile import TemporaryDirectory
 import unittest
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 from xml.etree import ElementTree
 
 from build_analysis_pages import CONTENT, archive_paths, article_paths, build_pages, publications
@@ -16,8 +17,9 @@ ROOT = Path(__file__).resolve().parent
 # section headings and research cutoff. Hyperlink destinations are checked separately.
 APPROVED_TEXT = {
     "en": "510f7c9d1e88682f2ba10dc7067954802b79943e22339389aea2180186ea141b",
-    "fr": "cc2ff4321f838feccfdaebdd16f2d26fb875191f4891c719cda7b005734673cd",
+    "fr": "10404f22227802b197147bf4551cd1eb3f94a68240c4c30c126b6fb9a050c9c4",
 }
+APPROVED_LINKS = "2d478a6ae13257962d7e8df245d39080c8f846182b2e73f2efde2c521134f7e6"
 SOURCE_TRACKING = re.compile(
     r"(?:chatgpt|openai|utm_[^=&#]+|fbclid|gclid|msclkid|mc_cid|mc_eid)", re.I,
 )
@@ -59,7 +61,7 @@ class AnalysisPublicationTests(unittest.TestCase):
         for language, route in self.articles.items():
             with self.subTest(language=language):
                 page = self.pages[route]
-                body = page.split('<div class="analysis-prose">', 1)[1].split("</article>", 1)[0]
+                body = page.split('<div class="analysis-prose">', 1)[1].split('<div class="analysis-end">', 1)[0]
                 headings = re.findall(r"^<h2>(.*?)</h2>$", body, re.M)
                 self.assertEqual(len(headings), 4)
                 self.assertEqual(len(re.findall(r"^<p>.*?</p>$", body, re.M)), 16)
@@ -70,16 +72,21 @@ class AnalysisPublicationTests(unittest.TestCase):
                                   *(visible_text(block) for _, block in prose), visible_text(cutoff)])
                 self.assertEqual(sha256(text.encode()).hexdigest(), APPROVED_TEXT[language])
                 self.assertEqual(body.count('<figure class="analysis-figure"'), 3)
-                for mark, count in (('class="analysis-comparison"', 5), ('aria-labelledby="favorability-title"', 11)):
-                    preceding = body.split(mark, 1)[0]
+                figures = re.findall(r'<figure class="analysis-figure" aria-labelledby="([^"]+)-title">', body)
+                self.assertEqual(figures, ["contenders", "fillon", "favorability"])
+                self.assertNotRegex(body, r'<h3[^>]*>\s*(?:Fig(?:ure)?\.?|Graphique)\s*0?[1-3]\b')
+                for figure, count in (("contenders", 2), ("fillon", 5), ("favorability", 11)):
+                    preceding = body.split(f'aria-labelledby="{figure}-title"', 1)[0]
                     self.assertEqual(len(re.findall(r"^<p>.*?</p>$", preceding, re.M)), count)
 
     def test_all_sources_and_url_hygiene(self):
         for route in self.articles.values():
             page = self.pages[route]
-            body = page.split('<div class="analysis-prose">', 1)[1].split("</article>", 1)[0]
+            body = page.split('<div class="analysis-prose">', 1)[1].split('<div class="analysis-end">', 1)[0]
             prose = "\n".join(re.findall(r"^<p>.*?</p>$", body, re.M))
-            self.assertEqual(len(re.findall(r'<a href=', prose)), 35)
+            integrated = [unescape(href) for href in re.findall(r'<a href="([^"]+)"', prose)]
+            self.assertEqual(len(integrated), 35)
+            self.assertEqual(sha256("\n".join(integrated).encode()).hexdigest(), APPROVED_LINKS)
             hrefs = [unescape(href) for href in re.findall(r'<a href="([^"]+)"', body)]
             self.assertEqual(len(hrefs), 41)
             self.assertEqual(sum(urlsplit(url).fragment == "page=18" for url in hrefs), 4)
@@ -88,6 +95,69 @@ class AnalysisPublicationTests(unittest.TestCase):
             for href in hrefs:
                 self.assertEqual(urlsplit(href).scheme, "https")
                 self.assertNotRegex(unquote(href), SOURCE_TRACKING)
+
+    def test_publication_date_and_localized_article_covers(self):
+        published = self.record["published_on"]
+        self.assertIsNotNone(published)
+        self.assertGreater(published, self.record["research_cutoff"])
+        self.assertIsNone(self.record["author"])
+        for language, route in self.articles.items():
+            page = self.pages[route]
+            edition = self.record["editions"][language]
+            cover = edition["cover"]
+            url = "https://france2027.app" + cover["path"]
+            data = (ROOT / cover["path"].lstrip("/")).read_bytes()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(unpack(">II", data[16:24]), (1200, 630))
+            for prop, value in {
+                "og:type": "article",
+                "og:url": "https://france2027.app" + route,
+                "og:title": edition["title"],
+                "og:description": edition["subtitle"],
+                "og:image": url,
+                "og:image:width": "1200",
+                "og:image:height": "630",
+                "og:image:alt": cover["alt"],
+                "article:published_time": published,
+            }.items():
+                self.assertIn(f'<meta property="{prop}" content="{escape(value)}">', page)
+            self.assertIn('<meta name="twitter:card" content="summary_large_image">', page)
+            self.assertIn(f'<meta name="twitter:image" content="{url}">', page)
+            schema = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page)[1])
+            self.assertEqual(schema["datePublished"], published)
+            self.assertEqual(schema["headline"], edition["title"])
+            self.assertEqual(schema["inLanguage"], language)
+            archive = self.pages[self.archives[language]]
+            self.assertIn(f'<time datetime="{published}">', page)
+            self.assertIn(f'<time datetime="{published}">', archive)
+            self.assertIn(escape(edition["subtitle"]), archive)
+            self.assertIn('content="https://france2027.app/assets/og-cover.png"', archive)
+            self.assertNotIn('data-analysis-share', archive)
+
+    def test_sharing_is_localized_and_uses_the_article_canonical(self):
+        for language, route in self.articles.items():
+            page = self.pages[route]
+            canonical = "https://france2027.app" + route
+            title = self.record["editions"][language]["title"]
+            heading = "Partager cette analyse" if language == "fr" else "Share this analysis"
+            section = page.split('<section class="analysis-share"', 1)[1].split("</section>", 1)[0]
+            links = [urlsplit(unescape(href)) for href in re.findall(r'href="([^"]+)"', section)]
+            self.assertEqual([(link.scheme, link.netloc, link.path) for link in links], [
+                ("https", "x.com", "/intent/tweet"),
+                ("https", "www.linkedin.com", "/sharing/share-offsite/"),
+                ("mailto", "", ""),
+            ])
+            self.assertEqual([parse_qs(link.query) for link in links], [
+                {"url": [canonical], "text": [title]},
+                {"url": [canonical]},
+                {"subject": [title], "body": [canonical]},
+            ])
+            self.assertNotRegex(unquote(section), SOURCE_TRACKING)
+            self.assertIn(f'id="analysis-share-title">{heading}<', section)
+            self.assertIn(f'<input type="url" readonly value="{canonical}">', section)
+            self.assertIn('role="status"', section)
+            self.assertLess(page.index('class="analysis-cutoff"'), page.index('data-analysis-share'))
+            self.assertLess(page.index('data-analysis-share'), page.index('class="analysis-return"'))
 
     def test_frozen_chart_values_and_axis(self):
         data = json.loads((ROOT / CONTENT / self.record["id"] / "data.json").read_text(encoding="utf-8"))
@@ -137,4 +207,3 @@ class AnalysisPublicationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

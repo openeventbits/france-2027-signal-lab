@@ -11,6 +11,8 @@ from build_candidate_reference import FR27_FAVICON_MARKUP
 from candidate_hub import COPY, render_candidate_masthead, render_candidate_hud
 from fr27_section_launcher import install_section_launcher, FAMILIES
 
+from urllib.parse import quote, urlencode
+
 ROOT = Path(__file__).resolve().parent
 CONTENT = Path("content/analysis")
 ORIGIN = "https://france2027.app"
@@ -84,7 +86,14 @@ def render_page(language, paths, title, description, content, domains, *, record
     locale_code = COPY[language]["og_locale"]
     locale_alternate = COPY["en" if language == "fr" else "fr"]["og_locale"]
     page_title = f"{title} — {SITE_NAME}"
-    image = f"{ORIGIN}/assets/og-cover.png"
+    cover = record["editions"][language].get("cover") if record else None
+    image = f'{ORIGIN}{cover["path"]}' if cover else f"{ORIGIN}/assets/og-cover.png"
+    image_alt = cover["alt"] if cover else SITE_NAME
+    dimensions = (
+        '  <meta property="og:image:width" content="1200">\n'
+        '  <meta property="og:image:height" content="630">\n' if cover else ""
+    )
+    share_script = '  <script src="/assets/analysis-share.js" defer></script>\n' if record else ""
     schema = {
         "@context": "https://schema.org",
         "@type": "Article" if record else "CollectionPage",
@@ -94,6 +103,8 @@ def render_page(language, paths, title, description, content, domains, *, record
         "url": canonical,
         "publisher": {"@type": "Organization", "name": SITE_NAME},
     }
+    if cover:
+        schema["image"] = image
     if record and record.get("author"):
         schema["author"] = {"@type": "Person", "name": record["author"]}
     published = ""
@@ -127,11 +138,12 @@ def render_page(language, paths, title, description, content, domains, *, record
   <meta property="og:locale" content="{locale_code}">
   <meta property="og:locale:alternate" content="{locale_alternate}">
   <meta property="og:image" content="{image}">
-  <meta property="og:image:alt" content="{SITE_NAME}">
-{published}  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:image:alt" content="{escape(image_alt)}">
+{dimensions}{published}  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(title)}">
   <meta name="twitter:description" content="{escape(description)}">
   <meta name="twitter:image" content="{image}">
+  <meta name="twitter:image:alt" content="{escape(image_alt)}">
   <title>{escape(page_title)}</title>
   <script type="application/ld+json">{structured}</script>
   <link rel="stylesheet" href="/assets/fr27-ui.css">
@@ -142,7 +154,7 @@ def render_page(language, paths, title, description, content, domains, *, record
   <script src="/assets/fr27-ui.js" defer></script>
   <script src="/assets/candidate-hub.js" defer></script>
   <script src="/assets/candidate-family-hud.js" defer></script>
-</head>
+{share_script}</head>
 <body class="candidate-page candidate-hub-page analysis-page">
   <a class="analysis-skip" href="#analysis-main">{skip}</a>
   <div class="candidate-shell">
@@ -180,6 +192,51 @@ def archive_content(language, records):
       </ul>"""
 
 
+SHARE_COPY = {
+    "en": ("Share this analysis", "Email", "Copy link", "Link copied.",
+           "Copy the selected link manually.", "Article link", "Back to Analysis"),
+    "fr": ("Partager cette analyse", "Courriel", "Copier le lien", "Lien copié.",
+           "Copiez manuellement le lien sélectionné.", "Lien de l’analyse", "Retour aux analyses"),
+}
+
+SHARE_ICONS = {
+    "x": '<path fill="currentColor" stroke="none" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.25 2.25h6.828l4.713 6.231zm-1.161 17.52h1.833L7.095 4.126H5.127z"/>',
+    "linkedin": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 11v6m0-10h.01M12 17v-6m0 2a2.5 2.5 0 0 1 5 0v4"/>',
+    "email": '<rect x="3.25" y="5.5" width="17.5" height="13" rx="1.7"/><path d="m4.6 7.1 7.4 5.75 7.4-5.75"/>',
+    "copy": '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5H6a2 2 0 0 0-2 2v10"/>',
+}
+
+
+def share_icon(name):
+    return f'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{SHARE_ICONS[name]}</svg>'
+
+
+def article_sharing(record, language):
+    heading, email, copy, success, error, link_label, back = SHARE_COPY[language]
+    canonical = ORIGIN + article_paths(record)[language]
+    title = record["editions"][language]["title"]
+    x = "https://x.com/intent/tweet?" + urlencode({"text": title, "url": canonical})
+    linkedin = "https://www.linkedin.com/sharing/share-offsite/?" + urlencode({"url": canonical})
+    mailto = "mailto:?" + urlencode({"subject": title, "body": canonical}, quote_via=quote)
+    return f"""        <div class="analysis-end">
+          <section class="analysis-share" data-analysis-share aria-labelledby="analysis-share-title"
+            data-copy-success="{escape(success)}" data-copy-error="{escape(error)}">
+            <h2 id="analysis-share-title">{heading}</h2>
+            <div class="analysis-share-controls">
+              <a class="candidate-hub-more analysis-share-control" href="{escape(x)}" target="_blank" rel="noopener noreferrer" aria-label="X">{share_icon('x')}</a>
+              <a class="candidate-hub-more analysis-share-control" href="{escape(linkedin)}" target="_blank" rel="noopener noreferrer">{share_icon('linkedin')}LinkedIn</a>
+              <a class="candidate-hub-more analysis-share-control" href="{escape(mailto)}">{share_icon('email')}{email}</a>
+              <button class="candidate-hub-more analysis-share-control" type="button" data-copy-link hidden>{share_icon('copy')}{copy}</button>
+            </div>
+            <label class="analysis-copy-fallback" data-copy-fallback hidden>{escape(link_label)}
+              <input type="url" readonly value="{escape(canonical)}">
+            </label>
+            <p class="analysis-share-status" role="status"></p>
+          </section>
+          <a class="analysis-return" href="{archive_paths()[language]}"><span aria-hidden="true">←</span> {back}</a>
+        </div>"""
+
+
 def article_content(record, language, directory):
     edition = record["editions"][language]
     body = (directory / f"{language}.html").read_text(encoding="utf-8").strip()
@@ -203,6 +260,7 @@ def article_content(record, language, directory):
         <div class="analysis-prose">
 {body}
         </div>
+{article_sharing(record, language)}
       </article>"""
 
 
@@ -245,4 +303,3 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
