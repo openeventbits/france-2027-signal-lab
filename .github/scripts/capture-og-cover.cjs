@@ -1,4 +1,4 @@
-const fs = require("node:fs");
+const path = require("node:path");
 const { chromium } = require("playwright");
 
 const output = process.env.FR27_OG_OUTPUT;
@@ -14,12 +14,75 @@ const requiredDatasets = [
   "news",
 ];
 
+async function captureAnalysis(browser) {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+  const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
+  if (!response?.ok()) throw new Error("Analysis article preview did not load");
+
+  await page.evaluate(() => {
+    const h1 = document.querySelector(".analysis-heading h1");
+    const logo = document.querySelector(".fr27-section-icon svg");
+    const wordmark = document.querySelector(".candidate-brand-copy strong");
+    const canonical = document.querySelector('link[rel="canonical"]')?.href;
+    if (!h1 || !logo || !wordmark || !canonical) {
+      throw new Error("Analysis cover requires an article and the FR27 masthead");
+    }
+
+    const cover = document.createElement("main");
+    cover.className = "analysis-cover";
+    const brand = document.createElement("div");
+    brand.className = "analysis-cover-brand";
+    const brandCopy = document.createElement("span");
+    brandCopy.className = "candidate-brand-copy";
+    brandCopy.append(wordmark.cloneNode(true));
+    brand.append(logo.cloneNode(true), brandCopy);
+
+    const article = document.createElement("div");
+    article.className = "analysis-cover-article";
+    const label = document.createElement("p");
+    label.className = "analysis-cover-label";
+    label.textContent = document.documentElement.lang === "fr" ? "ANALYSE POLITIQUE" : "POLITICAL ANALYSIS";
+    const title = document.createElement("h1");
+    title.className = "analysis-cover-title";
+    title.textContent = h1.textContent;
+    article.append(label, title);
+
+    const domain = document.createElement("p");
+    domain.className = "analysis-cover-domain";
+    domain.textContent = new URL(canonical).hostname;
+    cover.append(brand, article, domain);
+    document.body.className = "candidate-page analysis-cover-page";
+    document.body.replaceChildren(cover);
+  });
+
+  await page.addStyleTag({ path: path.join(__dirname, "analysis-cover.css") });
+  await page.evaluate(() => document.fonts.ready);
+  const fits = await page.evaluate(() => {
+    const title = document.querySelector(".analysis-cover-title");
+    const heading = title.getBoundingClientRect();
+    const label = document.querySelector(".analysis-cover-label").getBoundingClientRect();
+    const domain = document.querySelector(".analysis-cover-domain").getBoundingClientRect();
+    return title.scrollWidth <= title.clientWidth && heading.left >= 0 && heading.right <= innerWidth &&
+      label.top >= 0 && heading.bottom < domain.top && domain.bottom <= innerHeight &&
+      document.documentElement.scrollWidth === innerWidth && document.documentElement.scrollHeight === innerHeight;
+  });
+  if (!fits) throw new Error("Analysis cover content does not fit the export");
+  await page.screenshot({ path: output, type: "png", animations: "disabled" });
+  console.log(`Analysis OG cover captured: ${output}`);
+}
+
 (async () => {
   const browser = await chromium.launch({
     headless: true,
+    executablePath: process.env.FR27_OG_EXECUTABLE || undefined,
   });
 
   try {
+    if (process.env.FR27_OG_KIND === "analysis") {
+      await captureAnalysis(browser);
+      return;
+    }
+
     const page = await browser.newPage({
       viewport: {
         width: 1600,

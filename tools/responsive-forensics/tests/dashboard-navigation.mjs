@@ -78,7 +78,7 @@ try{
  const routes=JSON.parse(await p.locator('#published-dashboard-navigation').textContent());
  item.geometry=await geometry(p);assert.equal(item.geometry.overflow,0);
  assert.equal(item.geometry.launcher.width,width>=680?52:48);assert.equal(item.geometry.launcher.height,width>=680?52:48);
- assert.equal(await p.locator('#fr27-section-menu a').count(),4);
+ assert.equal(await p.locator('#fr27-section-menu a').count(),5);
  if(width>=1024){
   const panels=item.geometry.panels.map(x=>x.panel);assert(Math.max(...panels.map(x=>x.bottom))-Math.min(...panels.map(x=>x.bottom))<=1);
   assert(Math.abs(item.geometry.panels[1].cta.bottom-item.geometry.panels[2].cta.bottom)<=1);

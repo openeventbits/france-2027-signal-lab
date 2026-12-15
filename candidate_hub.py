@@ -526,7 +526,8 @@ def _breadcrumb_json_ld(lang: str, copy: dict[str, str], canonical: str) -> str:
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
 
-def _masthead(lang: str, copy: dict[str, str]) -> str:
+def render_candidate_masthead(lang: str, copy: dict[str, str], *, paths: dict[str, str] | None = None) -> str:
+    paths = paths or {"fr": "/candidates/", "en": "/en/candidates/"}
     home_path = "/en/" if lang == "en" else "/"
     home_word = "home" if lang == "en" else "accueil"
     return f'''<header class="candidate-masthead" aria-label="France 2027 Signal Lab">
@@ -535,7 +536,7 @@ def _masthead(lang: str, copy: dict[str, str]) -> str:
         <span class="candidate-brand-copy"><strong>FRANCE 2027 <em>SIGNAL LAB</em></strong><small>{_h(copy["brand_note"])}</small></span>
       </a>
       <div class="candidate-masthead-tools">
-        <nav class="candidate-language" aria-label="{_h(copy["language_label"])}"><a href="/candidates/" lang="fr" hreflang="fr" aria-label="Français"{' aria-current="page"' if lang == 'fr' else ''}>FR</a><span aria-hidden="true">|</span><a href="/en/candidates/" lang="en" hreflang="en" aria-label="English"{' aria-current="page"' if lang == 'en' else ''}>EN</a></nav>
+        <nav class="candidate-language" aria-label="{_h(copy["language_label"])}"><a href="{_h(paths["fr"])}" lang="fr" hreflang="fr" aria-label="Français"{' aria-current="page"' if lang == 'fr' else ''}>FR</a><span aria-hidden="true">|</span><a href="{_h(paths["en"])}" lang="en" hreflang="en" aria-label="English"{' aria-current="page"' if lang == 'en' else ''}>EN</a></nav>
         <div class="candidate-countdown" data-countdown aria-label="{_h(copy["countdown_aria"])}">
           <span class="candidate-countdown-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="4" y="6" width="16" height="14" rx="2"></rect><path d="M8 3v5M16 3v5M4 10h16"></path><path d="M8 14h2M12 14h2M16 14h1M8 17h2M12 17h2"></path></svg></span>
           <div class="candidate-countdown-copy"><strong class="candidate-countdown-value">—</strong><div class="candidate-countdown-text"><div class="candidate-countdown-line"><span class="candidate-countdown-unit">{_h(copy["countdown_unit"])}</span><span class="candidate-countdown-label">{_h(copy["countdown_label"])}</span></div><div class="candidate-countdown-date"><span>{_h(copy["countdown_date"])}</span><span class="candidate-tooltip-mark" aria-hidden="true">i</span></div></div></div>
@@ -700,7 +701,7 @@ def render_hub(
 </head>
 <body class="candidate-page candidate-hub-page">
   <main class="candidate-shell">
-    {_masthead(lang, copy)}
+    {render_candidate_masthead(lang, copy)}
 
     <nav class="candidate-hub-breadcrumb" aria-label="Breadcrumb"><a href="{'/en/' if lang == 'en' else '/'}">{_h(copy["home"])}</a><span aria-hidden="true">/</span><span aria-current="page">{_h(copy["breadcrumb"])}</span></nav>
 
