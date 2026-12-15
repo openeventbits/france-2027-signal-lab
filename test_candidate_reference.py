@@ -1403,23 +1403,18 @@ class CandidateReferenceTests(unittest.TestCase):
             sort_keys=True,
         )
 
-        raw_philippe_bardella = [
-            event
-            for event in raw_runoffs["events"]
-            if {
-                "Édouard Philippe",
-                "Jordan Bardella",
-            }.issubset(
-                {
-                    candidate["name"]
-                    for candidate in event["candidates"]
-                }
-            )
-        ]
-        self.assertGreater(
-            len(raw_philippe_bardella),
-            0,
-        )
+        registry = self.sources["candidate_candidacy_status"]
+        aliases = reference.candidate_registry_by_alias(registry)
+        eligible_ids = {row["candidate_id"] for row in reference.active_candidate_records(registry)}
+        expected_opponents = set()
+        for event in raw_runoffs["events"]:
+            candidate_ids = {
+                aliases[key]["candidate_id"]
+                for entry in event["candidates"]
+                if (key := reference.normalized_candidate_key(entry["name"])) in aliases
+            }
+            if len(candidate_ids) == 2 and "edouard-philippe" in candidate_ids:
+                expected_opponents.update((candidate_ids - {"edouard-philippe"}) & eligible_ids)
 
         philippe = reference.build_projection(
             self.sources,
@@ -1443,22 +1438,7 @@ class CandidateReferenceTests(unittest.TestCase):
             for matchup in matchups
         }
 
-        self.assertNotIn(
-            "jordan-bardella",
-            by_id,
-        )
-        self.assertIn(
-            "marine-le-pen",
-            by_id,
-        )
-        self.assertIn(
-            "jean-luc-melenchon",
-            by_id,
-        )
-
-        self.assertFalse(
-            hasattr(reference, "RUNOFF_PORTRAITS_FR")
-        )
+        self.assertEqual(set(by_id), expected_opponents)
 
         for matchup in matchups:
             expected_portrait = (
@@ -1510,10 +1490,6 @@ class CandidateReferenceTests(unittest.TestCase):
             fr_ids,
             en_ids,
         )
-        self.assertNotIn(
-            "jordan-bardella",
-            fr_ids,
-        )
         self.assertEqual(
             fr_ids,
             [
@@ -1540,6 +1516,31 @@ class CandidateReferenceTests(unittest.TestCase):
             expected_header,
             rendered_fr,
         )
+
+    def test_dossier_runoff_eligibility_transition_preserves_source_observation(self):
+        registry = {
+            "candidates": [
+                {"candidate_id": "alice-test", "candidate_name": "Alice Test"},
+                {"candidate_id": "bruno-test", "candidate_name": "Bruno Test"},
+            ]
+        }
+        event = {
+            "event_id": "fixture-poll", "pollster": "Fixture Pollster",
+            "fieldwork_start": "2026-06-01", "fieldwork_end": "2026-06-02",
+            "sample_size": 1000, "source_url": "https://example.com/fixture",
+            "candidates": [{"name": "Alice Test", "score": 48}, {"name": "Bruno Test", "score": 52}],
+        }
+        for active, expected in (({"alice-test", "bruno-test"}, ["bruno-test"]),
+                                 ({"alice-test"}, []),
+                                 ({"alice-test", "bruno-test"}, ["bruno-test"])):
+            projected = reference._runoff_projection(
+                [event], candidate_id="alice-test", candidacy_payload=registry,
+                active_candidate_ids=active, root=ROOT,
+            )
+            self.assertEqual([row["opponent_id"] for row in projected], expected)
+            if expected:
+                self.assertEqual(projected[0]["observations"][0]["source_url"], event["source_url"])
+                self.assertEqual(projected[0]["observations"][0]["opponent_score"], 52)
 
     def test_generic_candidate_identity_helpers_preserve_reference_and_fallbacks(self):
         self.assertEqual(

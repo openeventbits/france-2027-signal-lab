@@ -137,10 +137,15 @@ class CandidateRefreshCycleTests(unittest.TestCase):
             kwargs = dict(snapshot_path=self.root / f"candidate_{provider}.json",
                 mapping_path=self.root / MAPPINGS[provider], registry_path=self.root / "candidate_candidacy_status.json")
             if provider == "polymarket":
-                def fetch(token, start, end):
-                    self.assertIn(token, {c["outcome_id"] for c in self.mapping["polymarket"]["markets"]})
-                    return {"history": []}  # No invented historical source samples.
-                builder.collect(self.root / f"candidate_{provider}_history.json", mode="incremental", fetch=fetch, **kwargs)
+                def fetch_page(params, **kwargs):
+                    self.assertIn(params["token_id"], {
+                        c["outcome_id"] for c in self.mapping["polymarket"]["markets"]
+                    })
+                    # A valid empty source page must not create historical observations.
+                    return {"data": [], "pagination": {"has_more": False, "next_cursor": None}}
+
+                with mock.patch.object(builder, "fetch_page", side_effect=fetch_page):
+                    builder.collect(self.root / f"candidate_{provider}_history.json", mode="incremental", **kwargs)
             else:
                 with mock.patch.object(builder, "build_history", side_effect=HistoryError("injected history validation failure")) if fail_history and provider == "bluesky" else mock.patch.object(builder, "build_history", wraps=builder.build_history):
                     builder.update(self.root / f"candidate_{provider}_history.json", **kwargs)

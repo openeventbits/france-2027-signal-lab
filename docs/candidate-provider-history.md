@@ -36,41 +36,24 @@ are never spliced.
 
 ## Polymarket: official historical backfill
 
-Source: [official CLOB prices-history documentation](https://docs.polymarket.com/api-reference/markets/get-prices-history).
-Only `GET https://clob.polymarket.com/prices-history` is called, without auth.
-`market` is the exact pinned YES `outcome_id` in the existing reviewed mapping;
-current snapshot market/outcome identity is validated against that same mapping
-before requests. The response does not echo identity: binding is established by
-the exact request token, not by a candidate-name lookup.
+Requests use the [Polymarket Data API v2](https://docs.polymarket.com/market-data/prices-order-books)
+at `GET https://data-api.polymarket.com/v2/prices-history`. The exact reviewed
+YES outcome ID is passed as `token_id`. Market and token identity are verified
+against the snapshot before collection.
 
-Requests use absolute integer `startTs`/`endTs` and `fidelity=1440` minutes;
-`interval` is omitted. The initial bound starts at 00:00 UTC on the oldest
-retained date and ends at the committed current snapshot's observation time.
-The live endpoint rejects a single 90-day interval, so requests are split into
-windows no longer than seven days, overlapping by one second to avoid boundary
-loss with exclusive filters. No minute-level series is requested. At most 13
-request windows per mapped token are needed for this initial cutoff.
+Requests use absolute epoch-second `start` and `end` bounds and daily
+`bucket_seconds=86400`. Seven-day request windows are adjacent because start is
+inclusive and end is exclusive. Cursor pages retain the same token and bounds.
+Returned timestamps, bucket resolutions and probabilities are validated.
+Identical samples deduplicate and conflicting prices at the same timestamp fail
+validation. Samples outside the retained observation window are discarded.
 
-All raw points must have valid epoch timestamps and finite numeric probabilities
-in [0, 1]. Exact duplicate timestamps with equal prices deduplicate; conflicting
-prices fail closed. Sampling-edge points outside a chunk may be returned by the
-service. Valid samples are merged and clipped to the overall requested UTC
-window; discarded sample counts are reported. Within each UTC date the latest
-actual returned timestamp wins. This is a daily sampled price, **not** a claim
-to a daily closing price, OHLC, average or continuous market coverage.
-
-Each point retains `source=clob_prices_history` or `source=fr27_snapshot`.
-The existing Gamma snapshot remains authoritative for current card values and
-is never overwritten. Its actual observation is appended to history with its
-timestamp; on that UTC date it supersedes earlier historical samples. Both
-refer to the same reviewed market's YES asset. Different sample times and
-pricing sources can produce different values. Each row also retains a bounded
-`latest_source_point` containing the latest actual CLOB timestamp/price, so the
-source sample and current FR27 price remain independently auditable even when
-they fall on the same date. This raw audit value is not a presentation metric.
-Historical quotes are not claimed
-to equal Gamma prices exactly. No source timestamp is replaced with a day-end
-or execution timestamp. Empty source history creates no fabricated prices.
+New provider points use `data_api_v2_prices_history`. Retained observations keep
+their original provenance, including `clob_prices_history` and `fr27_snapshot`,
+when v2 buckets overlap those dates. Other dates use the latest actual sample
+per UTC day. The current FR27 snapshot remains authoritative on its own date.
+`latest_source_point` retains the latest raw provider observation for comparison
+with the snapshot. Empty responses create no price observations.
 
 `--backfill` requests the bounded initial interval. `--incremental` starts at
 the later of the retention boundary and the day before each token's previous

@@ -143,13 +143,8 @@ class ElectionCoverageModalTests(
             self.dashboard.index("function buildAgendaViewModel()")
         ]
 
-        self.assertIn(
-            "const feedItems = newestNewsItems(\n      electionItems",
-            media_model,
-        )
-
         feed_model = media_model[
-            media_model.index("const feedItems"):
+            media_model.index("const acceptedNews ="):
             media_model.index("const generatedKey")
         ]
 

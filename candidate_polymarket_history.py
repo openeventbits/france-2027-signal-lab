@@ -1,6 +1,6 @@
 """YES-token price history, with explicit CLOB versus FR27 snapshot provenance."""
 from candidate_history import (require, instant, iso, number, validate_history,
-                               roll_points, delta, RETENTION_DAYS)
+                               roll_points, delta, RETENTION_DAYS, POLYMARKET_SOURCE_HISTORY)
 from candidate_polymarket import validate_candidate_polymarket, validate_mapping
 
 
@@ -52,7 +52,13 @@ def build_history(snapshot, mapping, candidate_ids, previous=None, *, source_poi
                 or (prior["market_id"], prior["yes_token_id"]) == identity,
                 "Polymarket identity changed; explicit history review required")
         additions = list(source_points.get(cid, []))
-        require(all(p.get("source") == "clob_prices_history" for p in additions), "invalid source history provenance")
+        require(all(p.get("source") in POLYMARKET_SOURCE_HISTORY for p in additions), "invalid source history provenance")
+        # Keep retained CLOB and FR27 observations when a new API bucket overlaps.
+        if prior:
+            retained_days = {instant(p["observed_at"]).date() for p in prior["points"]
+                             if p["source"] != "data_api_v2_prices_history"}
+            additions = [p for p in additions if p["source"] != "data_api_v2_prices_history"
+                         or instant(p["observed_at"]).date() not in retained_days]
         if row["status"] == "observed":
             require((row["market_id"], row["outcome_id"]) == identity, "snapshot YES-token mismatch")
             additions.append({"observed_at": iso(anchor), "implied_probability": number(row["implied_probability"], probability=True),
@@ -61,7 +67,13 @@ def build_history(snapshot, mapping, candidate_ids, previous=None, *, source_poi
                              value_field="implied_probability", probability=True)
         source_candidates = list(source_points.get(cid, []))
         if prior and prior["latest_source_point"] is not None:
-            source_candidates.append(prior["latest_source_point"])
+            latest_prior = prior["latest_source_point"]
+            if latest_prior["source"] == "clob_prices_history":
+                prior_time = instant(latest_prior["observed_at"])
+                source_candidates = [p for p in source_candidates
+                                     if p["source"] != "data_api_v2_prices_history"
+                                     or instant(p["observed_at"]) != prior_time]
+            source_candidates.append(latest_prior)
         latest_sources = roll_points([], source_candidates, anchor=anchor,
                                      value_field="implied_probability", probability=True)
         latest_source = latest_sources[-1] if latest_sources else None

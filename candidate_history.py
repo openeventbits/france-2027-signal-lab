@@ -49,6 +49,9 @@ def number(value, *, probability=False):
     return value
 
 
+POLYMARKET_SOURCE_HISTORY = {"clob_prices_history", "data_api_v2_prices_history"}
+
+
 def validate_history(payload, *, provider, identity_fields, value_field,
                      candidate_ids=None, identities=None, probability=False):
     require(isinstance(payload, dict) and set(payload) == {
@@ -92,13 +95,13 @@ def validate_history(payload, *, provider, identity_fields, value_field,
                     "point outside retention/observation window")
             number(point[value_field], probability=probability)
             if probability:
-                require(point["source"] in {"clob_prices_history", "fr27_snapshot"}, "unknown price provenance")
+                require(point["source"] in (POLYMARKET_SOURCE_HISTORY | {"fr27_snapshot"}), "unknown price provenance")
             days.append(observed.date())
         require(days == sorted(set(days)), "points must have unique ordered UTC dates")
         if probability and row["latest_source_point"] is not None:
             source = row["latest_source_point"]
             require(isinstance(source, dict) and set(source) == {"observed_at", value_field, "source"}
-                    and source["source"] == "clob_prices_history", "invalid latest source point")
+                    and source["source"] in POLYMARKET_SOURCE_HISTORY, "invalid latest source point")
             source_time = instant(source["observed_at"])
             require(identity[0] is not None and cutoff <= source_time.date() and source_time <= anchor,
                     "latest source point outside retained observation window")

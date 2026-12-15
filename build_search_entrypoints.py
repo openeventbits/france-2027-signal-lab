@@ -447,7 +447,8 @@ def media_snapshot_model(
     dashboard = SOURCE.read_text(encoding="utf-8")
     hybrid = (ROOT / "assets" / "hybrid-dashboard.js").read_text(encoding="utf-8")
     functions = ["viewModelState", "utcDateKey", "formatMediaShare", "formatMediaPeriodRange",
-                 "isGeneralAgendaTopic", "isAgendaNonNegativeInteger", "isValidAgendaBaseTopics",
+                 "isGeneralAgendaTopic", "isAgendaNonNegativeInteger", "isValidAgendaBaseTopics", "agendaDateValue",
+                 "shiftAgendaDate", "isValidAgendaEvolution",
                  "buildMediaViewModel", "topMediaComparisonPresentation", "renderTopMediaPulsePanel",
                  "summaryState"]
     code = "\n".join((ROOT / path).read_text(encoding="utf-8")
