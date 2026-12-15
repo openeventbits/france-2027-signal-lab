@@ -75,7 +75,7 @@ def fetch_history(token, start, end, *, opener=urlopen, sleep=time.sleep, counte
 
 
 def parse_source(raw, start, end):
-    require(isinstance(raw, list) and len(raw) <= MAX_POINTS, "invalid/oversized Polymarket history history")
+    require(isinstance(raw, list) and len(raw) <= MAX_POINTS, "invalid/oversized Polymarket history point list")
     by_time = {}
     for point in raw:
         require(isinstance(point, dict) and set(point) == {"timestamp", "price", "resolution_seconds"}, "malformed Polymarket history point")
