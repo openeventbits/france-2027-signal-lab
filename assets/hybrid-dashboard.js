@@ -350,7 +350,7 @@
   const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const percent = value => Number.isFinite(value) ? formatScore(value) : "—";
   const countLabel = (value, singular, plural = singular + "s") => `${value} ${value === 1 ? singular : plural}`;
-  const formatDay = value => formatDate(String(value).slice(0, 10));
+  const formatDay = candidateDisplayDate;
   const runoffLocaleTag = () =>
     globalThis.FR27I18N?.localeTag || "en-GB";
 
@@ -1205,9 +1205,12 @@
     };
     const changeAvailable = comparisonQuality.status === "comparable";
 
-    const feedItems = newestNewsItems(
-      electionItems
-    ).slice(0, 50);
+    const acceptedNews = newestNewsItems(electionItems);
+    const feedItems = acceptedNews.slice(0, 50);
+    const acceptedNewsPeriod = acceptedNews.length ? {
+      start: acceptedNews[acceptedNews.length - 1].published_at,
+      end: acceptedNews[0].published_at
+    } : null;
 
     const generatedKey = String(
       payload.generated_at || ""
@@ -1388,33 +1391,14 @@
     const topPublishers =
       publisherRanking.slice(0, 5);
 
-    const rawAgendaTopics =
-      Array.isArray(
-        payload.campaign_agenda
-          ?.topics
-      )
-        ? payload.campaign_agenda
-            .topics
-        : [];
-
-    const agendaTopics =
-      isValidAgendaBaseTopics(
-        rawAgendaTopics
-      )
-        ? rawAgendaTopics.filter(
-            topic =>
-              topic.display_eligible
-          )
-        : [];
-
-    const specificAgendaTopics =
-      agendaTopics
-        .filter(
-          topic =>
-            !isGeneralAgendaTopic(
-              topic
-            )
-        )
+    const agenda = payload.campaign_agenda;
+    const baseAgendaTopics = Array.isArray(agenda?.topics) ? agenda.topics : [];
+    const calendarTopicsAvailable = isValidAgendaBaseTopics(baseAgendaTopics)
+      && isValidAgendaEvolution(agenda?.evolution, baseAgendaTopics);
+    const agendaCoverageTopics = calendarTopicsAvailable ? agenda.evolution.topics : [];
+    const specificAgendaTopics = agendaCoverageTopics.filter(
+      topic => topic.display_eligible && !isGeneralAgendaTopic(topic)
+    )
         .sort(
           (a, b) =>
             number(
@@ -1528,11 +1512,12 @@
       windowDays,
       activityWindowDays,
       activityItemCount,
-      electionNewsCount:
-        number(
-          payload.counts
-            ?.election_news
-        ),
+      electionNewsCount: acceptedNews.length,
+      acceptedNewsPeriod,
+      agendaCoverageTopics: agendaCoverageTopics.map(
+        ({ id, label, source_day_count, item_count, publisher_count, display_eligible }) =>
+          ({ id, label, source_day_count, item_count, publisher_count, display_eligible })
+      ),
       candidateWatchCount:
         coverageItems.length,
       corpusAcceptedNewsCount,
@@ -2726,12 +2711,6 @@
       };
     }
 
-    /*
-     * Keep the legacy topic collection unchanged here.
-     * Media Pulse already consumes Agenda model topics, so the
-     * new calendar-day projection must not silently redefine
-     * existing Media Pulse values.
-     */
     const sorted = [...allTopics].sort((a, b) =>
       number(b.source_day_count) - number(a.source_day_count) ||
       number(b.item_count) - number(a.item_count) ||
@@ -2962,10 +2941,7 @@
 
     const diagnostics = {
       activeTopics:
-        evolutionTopics.filter(
-          topic =>
-            number(topic.latestSourceDays) > 0
-        ).length,
+        rawEvolutionTopics.filter(topic => topic.source_day_count > 0).length,
       top3Share,
       risingTopics:
         evolutionTopics.filter(
@@ -9003,7 +8979,7 @@
           <div class="top-media-support-grid">
             <section>
               <div class="top-media-section-heading">
-                <h3>${escapeHtml(translate("media_pulse.topic_coverage", "Topic coverage"))} <small class="media-topic-unit">${escapeHtml(translate("agenda_workspace.source_days", "SOURCE-DAYS"))}</small></h3>
+                <h3>${escapeHtml(translate("media_pulse.topic_coverage", "Topic coverage"))} <small class="media-topic-unit">${escapeHtml(translate("media_pulse.topic_period", "SOURCE-DAYS · 30 UTC DAYS"))}</small></h3>
               </div>
 
               <div class="top-media-topic-list">

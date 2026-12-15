@@ -124,55 +124,16 @@
   };
 
   const deriveCoverageWindow = mediaModel => {
-    const dated = (
-      Array.isArray(mediaModel?.feedItems)
-        ? mediaModel.feedItems
-        : []
-    )
-      .map(item => parseTimestamp(item?.published_at))
-      .filter(Boolean)
-      .sort((a, b) => a.getTime() - b.getTime());
-
-    if (!dated.length) {
-      return {
-        label: translate(
-          "coverage_analysis.value_unavailable",
-          "Unavailable"
-        ),
-        days: 0
-      };
+    const oldest = parseTimestamp(mediaModel?.acceptedNewsPeriod?.start);
+    const newest = parseTimestamp(mediaModel?.acceptedNewsPeriod?.end);
+    if (!oldest || !newest || oldest > newest) {
+      return translate("coverage_analysis.value_unavailable", "Unavailable");
     }
-
-    const oldest = dated[0];
-    const newest = dated[dated.length - 1];
-
-    const oldestDay = Date.UTC(
-      oldest.getUTCFullYear(),
-      oldest.getUTCMonth(),
-      oldest.getUTCDate()
-    );
-    const newestDay = Date.UTC(
-      newest.getUTCFullYear(),
-      newest.getUTCMonth(),
-      newest.getUTCDate()
-    );
-
-    const days =
-      Math.floor(
-        (newestDay - oldestDay) /
-        (24 * 60 * 60 * 1000)
-      ) + 1;
 
     const oldestLabel = formatWindowDate(oldest);
     const newestLabel = formatWindowDate(newest);
 
-    return {
-      label:
-        oldestLabel === newestLabel
-          ? newestLabel
-          : `${oldestLabel} – ${newestLabel}`,
-      days
-    };
+    return oldestLabel === newestLabel ? newestLabel : `${oldestLabel} – ${newestLabel}`;
   };
 
   const shareFormatter = new Intl.NumberFormat(
@@ -367,23 +328,13 @@
           )}`
         )}
         ${renderMetric(
-          coverageWindow.label,
+          coverageWindow,
+          translate("coverage_analysis.coverage_window", "Coverage window"),
           translate(
-            "coverage_analysis.coverage_window",
-            "Coverage window"
-          ),
-          coverageWindow.days
-            ? `${coverageWindow.days} ${translate(
-                coverageWindow.days === 1
-                  ? "coverage_analysis.day"
-                  : "coverage_analysis.days",
-                coverageWindow.days === 1 ? "day" : "days"
-              )}`
-            : translate(
-                "coverage_analysis.current_record_range",
-                "Current record range"
-              ),
-          "is-window"
+            "coverage_analysis.rolling_window",
+            "{days}-day rolling corpus",
+            { days: mediaModel.windowDays }
+          )
         )}
       </section>
     `;
@@ -1184,8 +1135,9 @@
         ]
       : [];
 
-    topics = Array.isArray(agendaModel?.topics)
-      ? agendaModel.topics
+    const coverageTopics = mediaModel.agendaCoverageTopics ?? agendaModel?.topics;
+    topics = Array.isArray(coverageTopics)
+      ? coverageTopics
           .filter(item => item?.display_eligible)
           .filter(item => !isGeneralTopic(item))
           .map(normalizeTopic)

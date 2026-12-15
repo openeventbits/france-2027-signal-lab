@@ -96,7 +96,7 @@ class TopicCoverageModalTests(unittest.TestCase):
     def test_complete_model_arrays_feed_scrollable_modules(self):
         for contract in (
             "mediaModel.activeFieldVisibility?.primary",
-            "agendaModel.topics",
+            "mediaModel.agendaCoverageTopics",
             "mediaModel.publisherRanking",
             "mediaModel.dailyActivity",
         ):
