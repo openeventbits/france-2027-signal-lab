@@ -65,6 +65,8 @@ class RouteRegistryTests(unittest.TestCase):
         )
         expected_issue_routes = self.issue_manifest["page_count"]
         expected_agenda_routes = self.agenda_manifest["page_count"]
+        from build_analysis_pages import publications
+        expected_analysis_routes = 2 + 2 * len(publications(ROOT))
         self.assertEqual(
             expected_agenda_routes,
             4 + 4 * self.agenda_manifest["public_topic_count"],
@@ -76,6 +78,7 @@ class RouteRegistryTests(unittest.TestCase):
             + expected_poll_routes
             + expected_issue_routes
             + expected_agenda_routes
+            + expected_analysis_routes
         )
 
         self.assertEqual(
@@ -87,6 +90,7 @@ class RouteRegistryTests(unittest.TestCase):
             self.registry["family_counts"],
             {
                 "agenda": expected_agenda_routes,
+                "analysis": expected_analysis_routes,
                 "core": 2,
                 "candidates": expected_candidate_routes,
                 "issues": expected_issue_routes,

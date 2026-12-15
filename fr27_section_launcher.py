@@ -17,6 +17,7 @@ FAMILIES = (
     ("polls", ("SONDAGES", "/sondages/"), ("POLLS", "/en/sondages/")),
     ("issues", ("ENJEUX", "/enjeux/"), ("ISSUES", "/en/issues/")),
     ("agenda", ("AGENDA", "/agenda/"), ("AGENDA", "/en/agenda/")),
+    ("analysis", ("ANALYSES", "/analyses/"), ("ANALYSIS", "/en/analysis/")),
 )
 ELECTION_DATE_COPY = {
     "fr": ("18 avr. 2027", "date annoncée", "Le décret de convocation fixera les dates du scrutin."),
@@ -150,15 +151,30 @@ def install_section_launcher(document: str, language: str) -> str:
     return qualify_election_countdowns(document, language)
 
 
+def rendered_section_pages(root: Path):
+    """Find static family pages that already use the shared masthead."""
+    for _, fr, en in FAMILIES:
+        for language, (_, route) in (("fr", fr), ("en", en)):
+            for path in sorted((root / route.strip("/")).rglob("index.html")):
+                yield language, path.relative_to(root)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--all-pages", action="store_true", help="Refresh the launcher on existing static family pages")
     args = parser.parse_args()
-    for language, relative in (("fr", "index.html"), ("en", "en/index.html"),
-                               ("fr", "sondages/index.html"), ("en", "en/sondages/index.html")):
+    pages = [("fr", Path("index.html")), ("en", Path("en/index.html"))]
+    if args.all_pages:
+        pages.extend(rendered_section_pages(args.root))
+    else:
+        pages.extend((("fr", Path("sondages/index.html")), ("en", Path("en/sondages/index.html"))))
+    for language, relative in pages:
         target = args.root / relative
         source = target.read_text(encoding="utf-8")
+        if args.all_pages and "<!-- FR27_SECTION_MENU_START -->" not in source:
+            continue
         rendered = install_section_launcher(source, language)
         if args.check:
             if rendered != source:

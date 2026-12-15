@@ -13,10 +13,10 @@ from fr27_section_launcher import (
 
 ROOT = Path(__file__).resolve().parent
 EXPECTED = {
-    "fr": (("CANDIDATS", "SONDAGES", "ENJEUX", "AGENDA"),
-           ("/candidates/", "/sondages/", "/enjeux/", "/agenda/")),
-    "en": (("CANDIDATES", "POLLS", "ISSUES", "AGENDA"),
-           ("/en/candidates/", "/en/sondages/", "/en/issues/", "/en/agenda/")),
+    "fr": (("CANDIDATS", "SONDAGES", "ENJEUX", "AGENDA", "ANALYSES"),
+           ("/candidates/", "/sondages/", "/enjeux/", "/agenda/", "/analyses/")),
+    "en": (("CANDIDATES", "POLLS", "ISSUES", "AGENDA", "ANALYSIS"),
+           ("/en/candidates/", "/en/sondages/", "/en/issues/", "/en/agenda/", "/en/analysis/")),
 }
 
 
@@ -34,7 +34,7 @@ class SectionLauncherContracts(unittest.TestCase):
         cls.js = (ROOT / "assets/fr27-section-launcher.js").read_text(encoding="utf-8")
 
     def test_registry_order_routes_and_labels(self):
-        self.assertEqual(tuple(row[0] for row in FAMILIES), ("candidates", "polls", "issues", "agenda"))
+        self.assertEqual(tuple(row[0] for row in FAMILIES), ("candidates", "polls", "issues", "agenda", "analysis"))
         for language, (labels, hrefs) in EXPECTED.items():
             rendered = render_section_menu(language, "/")
             self.assertEqual(tuple(re.findall(r'class="fr27-section-label">([^<]+)', rendered)), labels)
@@ -61,7 +61,7 @@ class SectionLauncherContracts(unittest.TestCase):
                 self.assertEqual(document.count('/assets/fr27-section-launcher.css"'), 1)
                 self.assertEqual(document.count('/assets/fr27-section-launcher.js"'), 1)
 
-    def test_four_static_ordinary_anchors_correct_active_family_and_language(self):
+    def test_five_static_ordinary_anchors_correct_active_family_and_language(self):
         for route, document in self.documents:
             with self.subTest(path=route["path"]):
                 panel = menu(document)

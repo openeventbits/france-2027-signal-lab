@@ -194,6 +194,14 @@ def _semantic_html_bytes(data: bytes) -> bytes:
     )
 
     text = text.replace("\r\n", "\n").replace("\r", "\n")
+    # This shared launcher row adds a destination without modifying existing
+    # page content. Keep their stored semantic hashes and sitemap dates stable.
+    text = re.sub(
+        r'^ *<a class="fr27-section-row"[^>]*data-section-family="analysis"[^>]*>[^\n]*</a>\n',
+        "",
+        text,
+        flags=re.MULTILINE,
+    )
 
     return text.encode("utf-8")
 
@@ -488,6 +496,22 @@ def discover_routes(
 
     if candidate_and_core_only:
         return routes
+
+    from build_analysis_pages import CONTENT as ANALYSIS_CONTENT, archive_paths, article_paths, publications
+
+    if (root / ANALYSIS_CONTENT / "publications.json").is_file():
+        archive = archive_paths()
+        routes.extend(_route_pair(
+            route_key="analysis", family="analysis", kind="hub", entity_id="analysis",
+            path_fr=archive["fr"], path_en=archive["en"],
+        ))
+        for publication in publications(root):
+            paths = article_paths(publication)
+            routes.extend(_route_pair(
+                route_key=f"analysis:{publication['id']}", family="analysis",
+                kind="analysis-article", entity_id=publication["id"],
+                path_fr=paths["fr"], path_en=paths["en"],
+            ))
 
     routes.extend(
         _route_pair(
