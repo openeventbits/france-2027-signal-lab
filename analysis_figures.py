@@ -138,6 +138,9 @@ def render_figures(data, copy, language):
                     key, data[key], copy[key], language, maximum=spec["maximum"],
                     emphasize=spec.get("emphasize"),
                 )
+            elif spec["kind"] == "electorate":
+                from analysis_electorate import render
+                graphic = render(key, data[key], copy[key], language)
             elif spec["kind"] == "line":
                 graphic = line_chart(key, data[key], copy[key], language)
             else:

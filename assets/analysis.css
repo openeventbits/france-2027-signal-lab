@@ -340,3 +340,15 @@
 .analysis-share-status:empty { margin: 0; }
 
 .analysis-return { display: inline-block; margin-bottom: 12px; }
+
+/* Each plot follows its reading column, including at high zoom. */
+[data-publication-id="david-lisnard-electorate"] .analysis-deck { font-style: italic; }
+.electorate-plot { container-type: inline-size; }
+.electorate-plot svg { display: block; width: 100%; height: auto; margin-inline: auto; }
+.electorate-plot .electorate-compact { display: none; max-width: 355px; }
+.electorate-plot + details .analysis-table { table-layout: fixed; overflow-wrap: anywhere; }
+.electorate-plot + details p { font-size: .875rem; }
+@container (max-width: 509px) {
+  .electorate-plot .electorate-wide { display: none; }
+  .electorate-plot .electorate-compact { display: block; }
+}
