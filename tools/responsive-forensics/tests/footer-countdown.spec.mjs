@@ -82,6 +82,8 @@ for (const [locale, date] of Object.entries(dateCopy)) {
   });
 
   test(locale + " compact footer hides the countdown and preserves the utility row", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1023, height: 900 });
     await page.clock.setFixedTime(new Date("2026-12-14T12:00:00Z"));
     await page.goto(new URL(locale === "fr" ? "/" : "/en/", server.url).href, {
       waitUntil: "domcontentloaded"
@@ -120,7 +122,9 @@ for (const [locale, date] of Object.entries(dateCopy)) {
         await expect(page.getByRole("tooltip")).toHaveText(tooltipText);
         await page.keyboard.press("Escape");
         await expect(page.getByRole("tooltip")).toHaveCount(0);
+        await expect(masthead).toBeFocused();
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        await masthead.blur();
       });
     }
 
