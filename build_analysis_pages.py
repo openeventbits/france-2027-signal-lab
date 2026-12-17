@@ -7,8 +7,7 @@ from pathlib import Path
 import re
 
 from analysis_figures import date_label, render_figures
-from build_candidate_reference import FR27_FAVICON_MARKUP
-from candidate_hub import COPY, render_candidate_masthead, render_candidate_hud
+from candidate_hub import COPY, FR27_FAVICON_MARKUP, render_candidate_masthead, render_candidate_hud
 from fr27_section_launcher import install_section_launcher, FAMILIES
 
 from urllib.parse import quote, urlencode
