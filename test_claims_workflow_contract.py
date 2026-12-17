@@ -1,3 +1,5 @@
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -60,6 +62,21 @@ class ClaimsWorkflowContractTests(unittest.TestCase):
         current_validation = self.text[current_start:comparison_start]
         self.assertIn("candidacy_payload=None", current_validation)
         self.assertNotIn("candidacy_payload=candidacy", current_validation)
+
+    def test_analysis_routes_build_without_third_party_packages(self):
+        result = subprocess.run(
+            [
+                sys.executable, "-ESB", "-c",
+                "from build_route_registry import ROOT, POLL_MANIFEST_PATH, current_snapshot\n"
+                "routes = current_snapshot(root=ROOT, poll_manifest_path=POLL_MANIFEST_PATH)\n"
+                "print(sorted(r['language'] for r in routes if r['route_key'] == 'analysis'))",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "['en', 'fr']")
 
     def test_publication_safety_contract_is_preserved(self):
         self.assertIn("semantic_public_content", self.text)

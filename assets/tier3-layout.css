@@ -5868,32 +5868,10 @@
   }
 }
 
-/* Put the countdown term above the utility controls in the existing last track. */
+/* The compact layout shows the election countdown in the masthead. */
 @media (width < 1024px) {
-  html.fr27-tier3-active .fr27-app-hud .fr27-app-hud-content.fr27-linear-console {
-    position: relative;
-  }
-
   html.fr27-tier3-active .fr27-app-hud .fr27-zone-countdown {
-    display: block;
-    position: absolute;
-    grid-area: 1 / -2 / 2 / -1;
-    inset: 2px 0 auto;
-    width: max-content;
-    max-width: 100%;
-    height: auto;
-    margin-inline: auto;
-    padding: 0;
-    border: 0;
-  }
-
-  html.fr27-tier3-active .fr27-app-hud .fr27-countdown-label {
-    display: block;
-    padding: 2px 4px;
-  }
-
-  html.fr27-tier3-active .fr27-app-hud .fr27-countdown-main {
-    display: none;
+    display: none !important;
   }
 }
 

@@ -48,6 +48,7 @@ from candidate_candidacy_status import (
     candidate_registry_by_alias,
     validate_candidate_candidacy_status,
 )
+from candidate_hub import FR27_FAVICON_MARKUP
 from candidate_identity import normalized_candidate_key
 from candidate_portraits import resolve_candidate_portrait
 from candidate_page_contract import (
@@ -68,7 +69,6 @@ CANDIDATE_ID = "marine-le-pen"
 SCHEMA_VERSION = "1.0"
 ROOT = Path(__file__).resolve().parent
 PUBLIC_ORIGIN = "https://france2027.app"
-FR27_FAVICON_MARKUP = '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3QgeD0iMSIgeT0iMSIgd2lkdGg9IjMwIiBoZWlnaHQ9IjMwIiByeD0iOCIgZmlsbD0iIzA3MTUyMiIvPjxwYXRoIGQ9Ik02IDE2QTEwIDEwIDAgMCAxIDE2IDZNMjYgMTZBMTAgMTAgMCAwIDEgMTYgMjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzI2OGNmZiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNMTAgMTZBNiA2IDAgMCAxIDE2IDEwTTIyIDE2QTYgNiAwIDAgMSAxNiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMzVkNWZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjE2IiBjeT0iMTYiIHI9IjIuNSIgZmlsbD0iIzM1ZDVmZiIvPjwvc3ZnPg==">'
 DEFAULT_OG_IMAGE = 'https://france2027.app/assets/og-cover.png?v=20260919-053105'
 OUTPUT_PATH = ROOT / "candidates" / CANDIDATE_ID / "data.json"
 HTML_OUTPUT_PATH = ROOT / "candidates" / CANDIDATE_ID / "index.html"
