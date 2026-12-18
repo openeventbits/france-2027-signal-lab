@@ -248,7 +248,7 @@ result = {
     href: node.href
   })),
   supportingLinks: byClass(list, "changes-ledger-supporting-link").map(node => ({
-    text: node.textContent, href: node.href, published: node.getAttribute("title")
+    text: node.textContent, href: node.href, published: node.children.find(child => child.tagName === "TIME")?.dateTime
   })),
   supportingDisclosures: byClass(list, "changes-ledger-support").map(node => node.children[0].textContent),
   wordmarks: byClass(list, "changes-ledger-wordmark").map(node => node.textContent),
