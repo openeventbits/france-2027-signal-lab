@@ -39,6 +39,9 @@ ELABE_10430_IDENTITY = {
     "survey_metadata": {"fieldwork_start": "2026-12-10", "fieldwork_end": "2026-12-11"},
 }
 CURRENT_PENDING_NOTICE_METHODS = {
+    "commission:10433": "no_exact_published_wave",
+    "commission:10434": "no_exact_published_wave",
+    "commission:10436": "missing_structured_metadata",
     ELABE_10430_ID: "no_exact_published_wave",
     "commission:10362": "no_exact_published_wave",
     "commission:10371": "no_exact_published_wave",

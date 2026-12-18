@@ -2923,6 +2923,28 @@ class FrozenFixtureTests(unittest.TestCase):
     def current_source(self):
         return load_mediawiki_fixture((ROOT / "test_fixtures/fr27_polling") / "fr_mediawiki_240287946.json", 240287946)
 
+    def test_split_quarter_table_ownership(self):
+        fixture = (ROOT / "test_fixtures/fr27_polling/fr_split_quarter.html").read_text("utf8")
+
+        def plan(source):
+            tree = lxml_html.fromstring(source)
+            return [_preceding_heading(table) for table in
+                    _french_first_round_table_plan(tree.xpath("//table"))]
+
+        self.assertEqual(plan(fixture), [
+            "decembre 2026", "octobre novembre 2026", "juillet septembre 2026",
+        ])
+        spring = (fixture.replace("2026", "2027").replace("Second", "Premier")
+                  .replace("Décembre", "Juin").replace("Octobre-novembre", "Avril-mai")
+                  .replace("Juillet-septembre", "Janvier-mars"))
+        self.assertEqual(plan(spring), ["juin 2027", "avril mai 2027", "janvier mars 2027"])
+        for invalid in ("Décembre", "Novembre-octobre", "Octobre-décembre",
+                        "Septembre-octobre", "Juin", "Octobre-octobre", "Fin novembre"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                plan(fixture.replace("Octobre-novembre", invalid))
+        with self.assertRaises(ValueError):
+            plan(fixture.replace("Décembre 2026", "Décembre 2025"))
+
     def test_current_fixture_bytes_and_h5_leaf_ownership(self):
         parsed = self.current_source()
         self.assertEqual(hashlib.sha256(((ROOT / "test_fixtures/fr27_polling") / "fr_mediawiki_240287946.json").read_bytes()).hexdigest(),
