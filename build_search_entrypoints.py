@@ -228,8 +228,10 @@ def construct_semantic_model(
 
     board = candidate_signals["featured_poll_board"]
     changes = recent_changes["items"][:MAX_RECENT_CHANGES]
+    news = _load_json(ROOT / "news_wire.json")
     return {
-        "media": media_snapshot_model(candidate_signals),
+        "media": media_snapshot_model(candidate_signals, news_payload=news),
+        "dashboard": dashboard_summary(news, _load_json(ROOT / "candidate_agenda_history.json")),
         "race": {
             "pollster": board["pollster"],
             "fieldwork_start": board["fieldwork_start"],
@@ -507,14 +509,33 @@ def media_snapshot_model(
         raise SearchEntrypointError(f"Shared Media snapshot failed: {error}\n{detail}") from error
 
 
+def dashboard_summary(news: dict[str, Any], history: dict[str, Any]) -> dict[str, Any]:
+    """Publish the workspace inputs alongside the Media Pulse from the same build."""
+    from candidate_agenda_history_contract import validate_candidate_agenda_history
+
+    validate_candidate_agenda_history(history)
+    return {
+        "news": {key: news[key] for key in (
+            "generated_at", "window_days", "counts", "feed_coverage", "discovery",
+            "campaign_agenda", "policy_agenda", "corpus_counts",
+        )},
+        "profiles": [
+            {key: row[key] for key in ("candidate_id", "tracking_start", "cumulative_profile")}
+            for row in history["candidates"]
+        ],
+    }
+
+
 def render_media_snapshot(model: dict[str, Any], language: str) -> str:
     media = model["media"][language]
+    summary_json = json.dumps(model["dashboard"], ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     snapshot_json = json.dumps(media["model"], ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     return f'''      <article class="panel top-media-pulse" aria-labelledby="top-media-pulse-title">
         <div class="panel-head top-media-pulse-head">
           <div class="top-media-pulse-title-block"><h2 id="top-media-pulse-title" data-i18n="media_pulse.title">{_escape(media["title"])}</h2><p data-i18n="media_pulse.subtitle">{_escape(media["subtitle"])}</p></div>
           <div class="top-media-pulse-metrics" id="top-media-pulse-metrics">{media["metrics"]}</div>
         </div>
+        <script type="application/json" id="published-dashboard-summary">{summary_json}</script>
         <script type="application/json" id="published-media-snapshot">{snapshot_json}</script>
         <div class="top-media-pulse-content" id="top-media-pulse-content" aria-busy="false" data-fr27-semantic-snapshot="true">{media["html"]}</div>
         <div id="top-media-pulse-status" class="dashboard-refresh-status" role="status" aria-live="polite"></div>

@@ -318,6 +318,10 @@
   const candidateAgendaHistoryRequest =
     Promise.resolve()
       .then(() => {
+        const profiles = window.FR27DashboardSummary?.profiles;
+        if (Array.isArray(profiles)) {
+          return { status: "ready", payload: { candidates: profiles }, reason: null };
+        }
         const loader =
           window.France2027CandidateAgendaHistory;
 
@@ -440,7 +444,7 @@
         runoffArchiveState.status = "ready";
         runoffArchiveState.events = payload.events.slice();
         runoffArchiveState.error = "";
-        if (typeof mount.querySelectorAll === "function") renderAll();
+        if (state.activeView === "runoff" && typeof mount.querySelectorAll === "function") renderAll();
         return runoffArchiveState;
       })
       .catch(error => {
@@ -448,7 +452,7 @@
         runoffArchiveState.events = [];
         runoffArchiveState.error = error instanceof Error ? error.message : "Archive enrichment unavailable";
         console.warn("Runoff archive enrichment unavailable.", error);
-        if (typeof mount.querySelectorAll === "function") renderAll();
+        if (state.activeView === "runoff" && typeof mount.querySelectorAll === "function") renderAll();
         return runoffArchiveState;
       });
     return runoffArchiveRequest;
@@ -1181,6 +1185,9 @@
     }
 
     const payload = dashboardState.news;
+
+    // The entrypoint builder computes this exact model from the complete wire.
+    if (payload.summary) return payload.summary;
 
     const electionItems = Array.isArray(
       payload.election_news
@@ -3512,6 +3519,7 @@
   }
 
   function safelyBuildViewModel(domain, builder) {
+    if (domain !== state.activeView) return null;
     try {
       return builder();
     } catch (error) {
@@ -3523,7 +3531,6 @@
   function buildAllViewModels() {
     return {
       runoff: safelyBuildViewModel("runoff", buildRunoffViewModel),
-      media: safelyBuildViewModel("media", buildMediaViewModel),
       events: safelyBuildViewModel("events", buildEventsViewModel),
       agenda: safelyBuildViewModel("agenda", buildAgendaViewModel),
       issues: safelyBuildViewModel("issues", buildPolicyAgendaViewModel)
@@ -4162,6 +4169,7 @@
     </section>`;
   }
   function renderRunoffPanel(model) {
+    if (!model) return "";
     if (model.state !== "ready" && model.status !== "insufficient") {
       if (model.state === "loading" && window.FR27UI) {
         return window.FR27UI.skeletonElement(
@@ -6290,6 +6298,7 @@
   }
 
   function renderIssuesPanel(model) {
+    if (!model) return "";
     if (
       model.state !== "ready"
     ) {
@@ -6313,6 +6322,7 @@
   }
 
   function renderAgendaPanel(model) {
+    if (!model) return "";
     if (model.state !== "ready") {
       if (model.state === "loading" && window.FR27UI) {
         return window.FR27UI.skeletonElement(
@@ -7285,6 +7295,7 @@
   }
 
   function renderEventsPanel(model) {
+    if (!model) return "";
     if (model.state !== "ready") {
       if (model.state === "loading" && window.FR27UI) {
         return window.FR27UI.skeletonElement(
@@ -8111,6 +8122,7 @@
   }
 
   function renderCandidateSignalsPanel() {
+    if (state.activeView !== "candidates") return null;
     closeCandidateScrutinyPopover({
       restoreFocus: false
     });
@@ -8178,6 +8190,13 @@
     }
 
     state.activeView = view;
+    if (previousView !== view) {
+      if (view === "runoff" && runoffArchiveState.status === "unavailable") {
+        runoffArchiveRequest = null;
+        runoffArchiveState.status = "loading";
+      }
+      renderWorkspace();
+    }
 
     if (
       !workspaceExposureTracked ||
@@ -9415,6 +9434,10 @@
 
   function renderAll(event = null) {
     const datasetLane = event?.detail?.name || "";
+    // Independent dashboard arrivals must not rebuild the selected workspace.
+    if (datasetLane && datasetLane !== "news" &&
+        !(datasetLane === "campaignEvents" && state.activeView === "events") &&
+        !(datasetLane === "runoff" && state.activeView === "runoff")) return;
     if (!datasetLane || datasetLane === "news") {
       try {
         const media = buildMediaViewModel();
@@ -9426,15 +9449,19 @@
         updateTopMediaStatus({ state: "unavailable" });
       }
     }
-    try {
-      state.activeView = resolveSignalViewFromHash();
-      const models = buildAllViewModels();
-      mount.innerHTML =
-        renderFocusWorkspace(models);
-        renderCandidateSignalsPanel();
+    state.activeView = resolveSignalViewFromHash();
+    renderWorkspace();
+    setActiveSignalView(state.activeView);
+  }
 
+  function renderWorkspace() {
+    try {
+      if (state.activeView === "runoff") loadRunoffArchive();
+      if (state.activeView === "events") window.FR27LoadCampaignEvents?.();
+      const models = buildAllViewModels();
+      mount.innerHTML = renderFocusWorkspace(models);
+      renderCandidateSignalsPanel();
       bindInteractions();
-      setActiveSignalView(state.activeView);
     } catch (error) {
       console.error(
         "Hybrid Signal Board render failed",
@@ -9455,7 +9482,6 @@
     setActiveSignalView(next, { scrollWorkspace: shouldScroll });
   }
 
-  loadRunoffArchive();
   renderAll();
   window.addEventListener("hashchange", handleSignalHashChange);
   document.addEventListener("hybrid:dataset", renderAll);

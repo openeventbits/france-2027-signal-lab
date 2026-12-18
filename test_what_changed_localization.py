@@ -60,6 +60,9 @@ class Element {
     callbacks.push(callback);
     this.listeners.set(type, callbacks);
   }
+  removeEventListener(type, callback) {
+    this.listeners.set(type, (this.listeners.get(type) || []).filter(fn => fn !== callback));
+  }
   click() {
     for (const callback of this.listeners.get("click") || []) callback();
   }
@@ -201,6 +204,8 @@ const context = {
   result: null
 };
 
+vm.runInNewContext(fs.readFileSync("assets/public-poll-citations.js", "utf8"), context);
+context.fr27PublicPollEvidenceSource = windowObject.fr27PublicPollEvidenceSource;
 vm.runInNewContext(fs.readFileSync("locales/en.js", "utf8"), context);
 vm.runInNewContext(fs.readFileSync("locales/fr.js", "utf8"), context);
 vm.runInNewContext(fs.readFileSync("assets/localization.js", "utf8"), context);
