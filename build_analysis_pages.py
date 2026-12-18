@@ -1,6 +1,7 @@
 """Build the static bilingual Analysis archive and article editions."""
 import argparse
-from html import escape
+from hashlib import sha256
+from html import escape, unescape
 import json
 from pathlib import Path
 import re
@@ -198,7 +199,49 @@ def article_sharing(record, language):
         </div>"""
 
 
-def article_content(record, language, directory, records=()):
+def chart_actions(record, language, chart, root):
+    """Use the existing heading ID so old links and graphic descriptions stay valid."""
+    match = re.search(r'<h3 id="([a-z0-9-]+)-title">([^<]+)</h3>', chart)
+    if not match or chart.count("</figcaption>") != 1:
+        raise ValueError(f"Missing chart title or caption for {record['id']}")
+    key, title = match.groups()
+    anchor = f"{key}-title"
+    url = f"{ORIGIN}{article_paths(record)[language]}#{anchor}"
+    published = record.get("published_on")
+    day = date_label(published, language, year=True) if published else ""
+    citation = " — ".join(filter(None, [
+        SITE_NAME, unescape(title), record["editions"][language]["title"], day, url,
+    ]))
+    # A change to the chart, its source, date or route cannot leave a stale image linked.
+    digest = sha256((chart + "\n" + citation).encode()).hexdigest()[:16]
+    asset = f'/assets/analysis/{record["id"]}/charts/{key}.{language}.{digest}.png'
+    fr = language == "fr"
+    link = "Lien du graphique" if fr else "Chart link"
+    copy = "Copier le lien" if fr else "Copy link"
+    cite = "Copier la référence" if fr else "Copy citation"
+    copied = "Copié." if fr else "Copied."
+    manual = "Copiez le texte sélectionné." if fr else "Copy the selected text."
+    png = "Télécharger le PNG" if fr else "Download PNG"
+    download = ""
+    if (root / asset.lstrip("/")).is_file():
+        filename = f'FR27-{record["id"]}-{key}-{language}.png'
+        download = f'<a class="chart-download" href="{asset}" download="{filename}">{png}</a>'
+    controls = f"""    <div class="chart-actions" role="group" aria-labelledby="{anchor}"
+         data-chart-asset="{asset}" data-chart-date="{escape(day)}"
+         data-success="{copied}" data-manual="{manual}">
+      <div class="chart-buttons">
+        <a class="chart-link" href="{url}">{link}</a>
+        <button type="button" data-chart-copy="{url}" hidden>{copy}</button>
+        <button type="button" data-chart-copy="{escape(citation)}" hidden>{cite}</button>
+        {download}
+      </div>
+      <input type="text" readonly hidden aria-label="{manual}">
+      <span role="status"></span>
+    </div>"""
+    return chart.replace("</figcaption>", controls.lstrip() + "\n  </figcaption>")
+
+
+def article_content(record, language, directory, records=(), *, root=ROOT):
     edition = record["editions"][language]
     body = (directory / f"{language}.html").read_text(encoding="utf-8").strip()
     if record.get("figures"):
@@ -209,7 +252,7 @@ def article_content(record, language, directory, records=()):
             marker = f"<!-- figure:{name} -->"
             if body.count(marker) != 1:
                 raise ValueError(f"Expected one {marker} for {record['id']} ({language})")
-            body = body.replace(marker, chart)
+            body = body.replace(marker, chart_actions(record, language, chart, root))
     if "<!-- figure:" in body:
         raise ValueError(f"Unresolved analysis figure for {record['id']} ({language})")
     return f"""      <article class="analysis-article" data-publication-id="{record["id"]}">
@@ -241,7 +284,7 @@ def build_pages(root):
             directory = root / CONTENT / record["id"]
             pages[paths[language]] = render_page(
                 language, paths, edition["title"], edition["subtitle"],
-                article_content(record, language, directory, records), domains, record=record,
+                article_content(record, language, directory, records, root=root), domains, record=record,
             )
     return pages
 

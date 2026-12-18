@@ -159,6 +159,46 @@ class AnalysisPublicationTests(unittest.TestCase):
             self.assertLess(page.index('class="analysis-cutoff"'), page.index('data-analysis-share'))
             self.assertLess(page.index('data-analysis-share'), page.index('class="analysis-return"'))
 
+    def test_chart_sharing_targets_and_downloads_in_both_languages(self):
+        from lxml import html
+
+        editions = {
+            "david-lisnard": ["contenders", "fillon", "favorability"],
+            "david-lisnard-electorate": ["origins", "composition", "runoffs"],
+        }
+        for slug, keys in editions.items():
+            record = next(r for r in publications(ROOT) if r["id"] == slug)
+            for lang, route in article_paths(record).items():
+                page = html.fromstring(self.pages[route])
+                charts = page.xpath('//figure[@class="analysis-figure"]')
+                self.assertEqual([e.get("aria-labelledby") for e in charts], [k+"-title" for k in keys])
+                for key, figure in zip(keys, charts, strict=True):
+                    target = f"{key}-title"
+                    link = f"https://france2027.app{route}#{target}"
+                    self.assertEqual(len(page.xpath('//*[@id=$name]', name=target)), 1)
+                    self.assertEqual(figure.xpath('.//a[@class="chart-link"]/@href'), [link])
+                    copied, citation = figure.xpath('.//button/@data-chart-copy')
+                    self.assertEqual(copied, link)
+                    self.assertTrue(citation.endswith(link))
+                    self.assertIn(figure.xpath('string(h3)'), citation)
+                    self.assertIn(record["editions"][lang]["title"], citation)
+                    self.assertNotRegex(citation, SOURCE_TRACKING)
+                    asset, = figure.xpath('.//a[@download]/@href')
+                    self.assertRegex(asset, rf"^/assets/analysis/{slug}/charts/{key}[.]{lang}[.][0-9a-f]{{16}}[.]png$")
+                    self.assertEqual(figure.xpath('.//div/@data-chart-asset'), [asset])
+                    self.assertNotIn(asset, page.xpath('//@src'))
+                    png = (ROOT / asset.lstrip("/")).read_bytes()
+                    self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+                    self.assertEqual(unpack(">II", png[16:24])[0], 1600)
+
+    def test_modified_figure_cannot_offer_an_old_png(self):
+        from build_analysis_pages import chart_actions
+        sample = '<h3 id="contenders-title">Changed finding</h3><figcaption>  </figcaption>'
+        changed = chart_actions(self.record, "fr", sample, ROOT)
+        self.assertNotIn(" download=", changed)
+        self.assertIn("Changed finding", changed)
+        self.assertIn('class="chart-link"', changed)
+
     def test_frozen_chart_values_and_axis(self):
         data = json.loads((ROOT / CONTENT / self.record["id"] / "data.json").read_text(encoding="utf-8"))
         self.assertEqual([row[1] for row in data["fillon"]["rows"]], [39, 21, 18, 12, 10])

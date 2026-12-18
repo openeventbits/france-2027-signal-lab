@@ -352,3 +352,60 @@
   .electorate-plot .electorate-wide { display: none; }
   .electorate-plot .electorate-compact { display: block; }
 }
+
+/* Keep the heading, chart, note and original sources together when linked. */
+.analysis-figure h3[id] { scroll-margin-block-start: 2rem; }
+.analysis-figure:has(h3:target) { border-color: var(--final-cyan); }
+.chart-actions {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--final-line);
+}
+.chart-buttons { display: flex; flex-wrap: wrap; gap: 7px; }
+.chart-actions [hidden] { display: none; }
+.chart-buttons :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  font: 640 13px/1.3 var(--fr27-type-sans, system-ui);
+  background: #102739;
+  color: #c4edff;
+  border: 1px solid #27516b;
+  text-decoration: none;
+  cursor: pointer;
+}
+.chart-buttons a.chart-download { background: #113646; color: #84edff; }
+.chart-buttons :is(a,button):hover { border-color: var(--final-cyan); }
+.chart-actions :focus-visible { outline: 2px solid #ffde93; outline-offset: 2px; }
+.chart-actions input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 10px;
+  padding: 8px;
+  color: var(--final-text);
+  background: var(--final-panel);
+  border: 1px solid var(--final-line-strong);
+  font-size: 16px;
+}
+.chart-actions [role=status]:not(:empty) { display: block; padding-top: 6px; }
+@media (max-width: 560px) {
+  .chart-buttons :is(a,button) { flex: 1 1 auto; padding-inline: 8px; min-height: 44px; }
+  .chart-buttons a.chart-download { flex-basis: 100%; }
+}
+@media print { .chart-actions { display: none; } }
+/* Keep the first value clear of the zero label on the December line chart. */
+.analysis-figure[aria-labelledby="favorability-title"] .analysis-series-1 text:first-of-type {
+  transform: translate(8px, -2px);
+}
+.analysis-figure table.analysis-bars thead th {
+  font-size: max(.78rem, .96em);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
