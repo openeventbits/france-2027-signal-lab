@@ -114,3 +114,43 @@
     animation: none;
   }
 }
+
+/* Keep the shared button's hit area and keyboard disclosure behavior intact. */
+[data-fr27-section-launcher] .fr27-section-launcher-trigger .fr27-section-icon svg {
+  width: 25px;
+  height: 25px;
+  transform: translateY(-6px);
+}
+[data-fr27-section-launcher] .fr27-section-launcher-trigger::after {
+  content: "Menu";
+  position: absolute;
+  bottom: 3px;
+  left: 4px;
+  font: 650 10px/1.2 system-ui, sans-serif;
+  color: #e5f5ff;
+}
+
+/* Fit the countdown beside the language switch when room permits. */
+@media (min-width: 358px) and (max-width: 679px) {
+  html.fr27-tier3-active .masthead .masthead-tools,
+  .polling-page .candidate-masthead .candidate-masthead-tools {
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  html.fr27-tier3-active .masthead .masthead-countdown,
+  .polling-page .candidate-masthead .candidate-countdown {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 6px;
+    gap: 5px;
+  }
+}
+@media (min-width: 358px) and (max-width: 389px) {
+  html.fr27-tier3-active .masthead .masthead-countdown {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html.fr27-tier3-active .masthead .masthead-countdown-icon,
+  .polling-page .candidate-masthead .candidate-countdown-icon {
+    display: none;
+  }
+}

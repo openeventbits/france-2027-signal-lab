@@ -4956,9 +4956,33 @@ h1 {
 /* Keep every leader reachable. Four complete rows retain the desktop overview
  * composition; extra leaders use the same scroll viewport rather than display:none. */
 @media (min-width: 1024px) {
+  .race-glance .race-footer > button.fr27-copy-poll {
+    margin-left: auto !important;
+    padding-inline: 8px !important;
+  }
+  .race-glance .race-footer > button.fr27-copy-poll[hidden],
+  .race-glance .race-footer:has(.fr27-poll-link:not([hidden])) > button.fr27-copy-poll {
+    display: none !important;
+  }
+  .top-media-pulse .top-media-pulse-title-block {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+  }
+  .top-media-pulse .top-media-pulse-title-block h2 {
+    white-space: normal !important;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .top-media-pulse #top-media-overview-panel .media-bases-disclosure {
+    margin-block: 0;
+  }
+  .top-media-pulse #top-media-overview-panel .top-media-shift {
+    padding-block: 0 !important;
+  }
   .top-media-pulse #top-media-overview-panel .top-media-shift-list {
     grid-template-rows: none !important;
-    grid-auto-rows: 22px;
+    grid-auto-rows: 25%;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     scrollbar-width: thin;

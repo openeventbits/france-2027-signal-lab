@@ -2075,6 +2075,8 @@
     const setInfoOpen = open => {
       if (!infoToggle || !infoPopover) return;
       infoToggle.setAttribute("aria-expanded", String(open));
+      if (!open && infoPopover.contains(document.activeElement)) infoToggle.focus({ preventScroll: true });
+      infoPopover.inert = !open;
       infoPopover.setAttribute("aria-hidden", String(!open));
     };
     const closeInfo = () => setInfoOpen(false);
@@ -2082,6 +2084,8 @@
     const setContactOpen = open => {
       if (!emailToggle || !contactPopover) return;
       emailToggle.setAttribute("aria-expanded", String(open));
+      if (!open && contactPopover.contains(document.activeElement)) emailToggle.focus({ preventScroll: true });
+      contactPopover.inert = !open;
       contactPopover.setAttribute("aria-hidden", String(!open));
     };
     const closeContact = () => setContactOpen(false);
@@ -2224,6 +2228,8 @@
       }
     });
 
+    closeContact();
+    closeInfo();
     renderHudState();
     syncHudGeometry();
     window.addEventListener("resize", syncHudGeometry, { passive: true });

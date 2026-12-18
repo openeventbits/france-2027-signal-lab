@@ -481,7 +481,7 @@
     if (!portrait) return `<span class="hybrid-portrait" aria-hidden="true">${fallback}</span>`;
     return `<span class="hybrid-portrait">
       <span aria-hidden="true">${fallback}</span>
-      <img src="${escapeAttribute(portrait)}" alt="${escapeAttribute(accessibleLabel || `AI-generated portrait of ${name}`)}"
+      <img srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}" alt="${escapeAttribute(accessibleLabel || `AI-generated portrait of ${name}`)}"
            loading="${eager ? "eager" : "lazy"}" decoding="async" onerror="this.remove()">
     </span>`;
   }

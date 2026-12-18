@@ -7344,16 +7344,16 @@
         </span><span class="fr27-section-caret" aria-hidden="true"></span></button>
         <div class="masthead-brand-copy">
           <h1>FRANCE 2027 <span>SIGNAL LAB</span></h1>
-          <div class="masthead-tagline" data-i18n="dashboard.source_linked_signals_from_the_french_presidential_race">Source-linked signals from the French presidential race.</div>
+          <div class="masthead-tagline" data-i18n="dashboard.source_linked_signals_from_the_french_presidential_race">Signaux sourcés de la présidentielle française.</div>
         </div>
       </div>
       <div class="masthead-tools">
-        <nav class="masthead-language" data-i18n-aria-label="common.interface_language" aria-label="Interface language">
+        <nav class="masthead-language" data-i18n-aria-label="common.interface_language" aria-label="Langue de l’interface">
           <a href="/" data-fr27-language="fr" lang="fr" hreflang="fr" aria-label="Français">FR</a>
           <span class="masthead-language-divider" aria-hidden="true">|</span>
           <a href="/en/" data-fr27-language="en" lang="en" hreflang="en" aria-label="English">EN</a>
         </nav>
-        <div class="masthead-countdown" id="masthead-countdown" data-clock-target="first" data-i18n-aria-label="dashboard.first_round_election_countdown" aria-label="First-round election countdown" data-i18n-fr27-tooltip="masthead_freshness.loading" data-fr27-tooltip="Loading snapshot and evidence freshness" aria-describedby="election-date-status" tabindex="0">
+        <div class="masthead-countdown" id="masthead-countdown" data-clock-target="first" data-i18n-aria-label="dashboard.first_round_election_countdown" aria-label="Compte à rebours avant le premier tour" data-i18n-fr27-tooltip="masthead_freshness.loading" data-fr27-tooltip="Loading snapshot and evidence freshness" aria-describedby="election-date-status" tabindex="0">
           <span id="election-date-status" class="visually-hidden">Premier tour annoncé le 18 avril et second tour le 2 mai 2027. Le décret de convocation fixera les dates.</span>
           <span class="masthead-countdown-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" focusable="false">
@@ -7367,7 +7367,7 @@
             <div class="masthead-countdown-text">
               <div class="masthead-countdown-line">
                 <span class="clock-unit"></span>
-                <span class="masthead-countdown-label">to first round</span>
+                <span class="masthead-countdown-label">avant le 1er tour</span>
               </div>
               <div class="masthead-countdown-date">
                 <span>18 avr. 2027 · date annoncée</span>
@@ -7388,7 +7388,11 @@
       <!-- FR27_SECTION_MENU_END -->
     </header>
 
-    <section class="hero-grid" data-i18n-aria-label="dashboard.top_briefing" aria-label="Top briefing">
+<!-- FR27 FEATURE START -->
+    <nav class="fr27-quick" aria-label="Explorer"><div class="fr27-destinations"><a href="/sondages/">Sondages</a><a href="/analyses/">Analyses</a></div><div class="fr27-feature"><strong>À lire</strong><a href="/analyses/david-lisnard-electorate/">Jusqu’où peut aller David Lisnard ?</a></div></nav>
+<!-- FR27 FEATURE END -->
+
+    <section class="hero-grid" data-i18n-aria-label="dashboard.top_briefing" aria-label="Les faits marquants">
       <article class="panel what-changed" aria-labelledby="what-changed-title">
         <!-- FR27 SEMANTIC SNAPSHOT: WHAT CHANGED START -->
       <div class="panel-head">
@@ -8916,12 +8920,12 @@
 
             <div class="fr27-zone-meta">
               <span>PARIS</span>
-              <span>/ <span id="fr27-hud-paris-zone">UTC+2</span></span>
+              <span>/ <span id="fr27-hud-paris-zone">—</span></span>
             </div>
 
             <div class="fr27-zone-main fr27-live-main">
-              <strong id="fr27-hud-paris-time">19:38:26</strong>
-              <span id="fr27-hud-paris-date">22 AUG 2026</span>
+              <strong id="fr27-hud-paris-time">—</strong>
+              <span id="fr27-hud-paris-date">—</span>
             </div>
           </section>
 
@@ -8930,7 +8934,7 @@
             class="fr27-linear-zone fr27-zone-countdown"
             data-clock-target="first"
             data-i18n-aria-label="hud.election_countdown"
-            aria-label="Election countdown"
+            aria-label="Compte à rebours électoral"
           >
             <span class="fr27-countdown-label fr27-hud-label-with-info" id="fr27-hud-countdown-info" data-fr27-tooltip="" data-fr27-tooltip-affordance="term" tabindex="0"><span data-i18n="hud.countdown">COMPTE À REBOURS</span></span>
 
@@ -8939,8 +8943,8 @@
                 <strong
                   class="clock-count"
                   id="fr27-hud-countdown-days"
-                >239</strong>
-                <span class="clock-unit fr27-countdown-unit">DAYS</span>
+                >—</strong>
+                <span class="clock-unit fr27-countdown-unit">JOURS</span>
               </div>
             </div>
           </section>
@@ -9727,10 +9731,12 @@
       if (portrait) {
         marker.classList.add("has-portrait");
         const image = document.createElement("img");
-        image.src = portrait;
         image.alt = candidatePortraitAlt(candidateName);
         image.loading = "lazy";
         image.decoding = "async";
+        const sources = globalThis.FR27UI?.portraitSources?.(portrait);
+        if (sources) image.srcset = sources;
+        image.src = portrait;
         image.onerror = () => image.remove();
         marker.appendChild(image);
       } else {
@@ -12071,7 +12077,7 @@
         <div class="runoff-monogram has-portrait">
           <span class="runoff-monogram-fallback" aria-hidden="true">${initials}</span>
           <img
-            src="${escapeAttribute(portrait)}"
+            srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}"
             alt="${escapeAttribute(candidatePortraitAlt(candidateName))}"
             loading="eager"
             decoding="async"
@@ -12092,7 +12098,7 @@
         <div class="candidate-monogram has-portrait">
           <span class="candidate-monogram-fallback" aria-hidden="true">${initials}</span>
           <img
-            src="${escapeAttribute(portrait)}"
+            srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}"
             alt="${escapeAttribute(candidatePortraitAlt(candidateName))}"
             loading="lazy"
             decoding="async"
@@ -12199,7 +12205,7 @@
       const initials = escapeHtml(candidateMonogram(candidateName));
       const portrait = candidatePortraits[candidateName];
       if (!portrait) return `<span class="claim-portrait" aria-hidden="true">${initials}</span>`;
-      return `<span class="claim-portrait"><span aria-hidden="true">${initials}</span><img src="${escapeAttribute(portrait)}" alt="${escapeAttribute(candidatePortraitAlt(candidateName))}" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
+      return `<span class="claim-portrait"><span aria-hidden="true">${initials}</span><img srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}" alt="${escapeAttribute(candidatePortraitAlt(candidateName))}" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
     }
 
     function claimAssociation(association) {
@@ -13347,7 +13353,7 @@
         <span class="candidate-monogram has-portrait">
           <span class="candidate-monogram-fallback" aria-hidden="true">${initials}</span>
           <img
-            src="${escapeAttribute(portrait)}"
+            srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}"
             alt="${escapeAttribute(candidatePortraitAlt(candidateName))}"
             loading="lazy"
             decoding="async"
@@ -14597,7 +14603,7 @@
         return `
           <div class="pe-portrait">
             <span aria-hidden="true">${initials}</span>
-            <img src="${escapeAttribute(portrait)}" alt="${escapeAttribute(candidatePortraitAlt(name))}" loading="lazy" decoding="async" onerror="this.remove()">
+            <img srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}" alt="${escapeAttribute(candidatePortraitAlt(name))}" loading="lazy" decoding="async" onerror="this.remove()">
           </div>`;
       }
 
@@ -15285,6 +15291,7 @@
   <script src="assets/candidate-visibility-history.js"></script>
   <script src="assets/candidate-agenda-history.js"></script>
     <script src="assets/hybrid-dashboard.js"></script>
+    <script src="assets/poll-share.js"></script>
     <script src="assets/tier2-layout.js"></script>
     <script src="assets/tier3-layout.js"></script>
 <!-- FR27 APPLICATION HUD CONTROLLER -->
@@ -15383,6 +15390,8 @@
       String(open)
     );
 
+    if (!open && infoPopover.contains(document.activeElement)) infoToggle.focus({ preventScroll: true });
+    infoPopover.inert = !open;
     infoPopover.setAttribute(
       "aria-hidden",
       String(!open)
@@ -15401,6 +15410,8 @@
       String(open)
     );
 
+    if (!open && contactPopover.contains(document.activeElement)) emailToggle.focus({ preventScroll: true });
+    contactPopover.inert = !open;
     contactPopover.setAttribute(
       "aria-hidden",
       String(!open)
@@ -15925,6 +15936,8 @@
     }
   );
 
+  closeContact();
+  closeInfo();
   renderHudState();
   syncHudGeometry();
 

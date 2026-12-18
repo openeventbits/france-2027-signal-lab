@@ -1624,15 +1624,18 @@ class LocalizationFoundationTests(unittest.TestCase):
 
         self.assertEqual(len(targets), 5)
 
+        english_html = (ROOT / "en/index.html").read_text(encoding="utf-8")
         for key, english in targets.items():
-            self.assertEqual(
-                INDEX_TEXT.count(f'data-i18n="{key}"'),
-                1,
-            )
-            self.assertEqual(
-                INDEX_TEXT.count(english),
-                1,
-            )
+            attribute = f'data-i18n="{key}"'
+            self.assertEqual(INDEX_TEXT.count(attribute), 1)
+            self.assertEqual(english_html.count(attribute), 1)
+            self.assertEqual(english_html.count(english), 1)
+            if key == "dashboard.source_linked_signals_from_the_french_presidential_race":
+                self.assertIn(attribute + ">Signaux sourcés de la présidentielle française.<", INDEX_TEXT)
+                self.assertIn(attribute + ">" + english + "<", english_html)
+                self.assertNotIn(english, INDEX_TEXT)
+            else:
+                self.assertEqual(INDEX_TEXT.count(english), 1)
 
     def test_poll_semantics_copy_is_catalogued(self):
         messages = catalog_messages()

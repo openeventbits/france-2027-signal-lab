@@ -92,7 +92,8 @@ try{
  await p.screenshot({path:path.join(out,`${lang}-${width}-race.png`)});
  await p.locator('.top-media-pulse [data-top-media-tab="coverage"]').click();
  await p.locator('.top-media-pulse .ecm-open').click();
- item.mediaSources=await p.locator('#election-coverage-modal .ecm-feed-source').evaluateAll(es=>es.map(e=>e.getAttribute('href')));
+ // The archive pagination button shares the source styling with external anchors.
+ item.mediaSources=await p.locator('#election-coverage-modal a.ecm-feed-source').evaluateAll(es=>es.map(e=>e.getAttribute('href')));
  assert(item.mediaSources.length>0&&item.mediaSources.every(h=>/^https?:/.test(h)));
  await p.locator('#election-coverage-modal [data-ecm-close]').click();
  await p.locator('.top-media-pulse [data-top-media-tab="overview"]').click();

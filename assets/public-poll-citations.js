@@ -404,6 +404,539 @@
     return source;
   };
   const runoffEvidence = {
+  "08d6fc3f6be744b30ef380b73f94fa06f14a9fbb91be909e080a1a99dce68020": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10434-pres-iv-ifop-16-decembre.pdf#page=5",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1703
+        ],
+        [
+          "Inscrits",
+          1605
+        ],
+        [
+          "Choix exprim\u00e9s",
+          1026
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          821
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1703
+        ],
+        [
+          "Registered voters",
+          1605
+        ],
+        [
+          "Expressed choices",
+          1026
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          821
+        ]
+      ]
+    }
+  },
+  "7a698b5a3ce28514dc84e250c7fb5d977f15f1e9a51a9c1bd4377db80612579d": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10434-pres-iv-ifop-16-decembre.pdf#page=4",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1703
+        ],
+        [
+          "Inscrits",
+          1605
+        ],
+        [
+          "Choix exprim\u00e9s",
+          1022
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          821
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1703
+        ],
+        [
+          "Registered voters",
+          1605
+        ],
+        [
+          "Expressed choices",
+          1022
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          821
+        ]
+      ]
+    }
+  },
+  "3da058ad041d9c032e05b969165721d00245574616d3e6491ec12a2fe3aa6bf8": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10434-pres-iv-ifop-16-decembre.pdf#page=4",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1703
+        ],
+        [
+          "Inscrits",
+          1605
+        ],
+        [
+          "Choix exprim\u00e9s",
+          1149
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          922
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1703
+        ],
+        [
+          "Registered voters",
+          1605
+        ],
+        [
+          "Expressed choices",
+          1149
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          922
+        ]
+      ]
+    }
+  },
+  "afc9bef1a11a227da46f4af03c98490effdadf6886a7371e8e3ce2972d70b93c": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10434-pres-iv-ifop-16-decembre.pdf#page=5",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1703
+        ],
+        [
+          "Inscrits",
+          1605
+        ],
+        [
+          "Choix exprim\u00e9s",
+          1105
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          886
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1703
+        ],
+        [
+          "Registered voters",
+          1605
+        ],
+        [
+          "Expressed choices",
+          1105
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          886
+        ]
+      ]
+    }
+  },
+  "114abe3fbf342ea25db6753849c1a99ae05b791eefd5feba31a68de92b254f79": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10433-pres-iv-opinionway-cnews-15-decembre.pdf#page=15",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1032
+        ],
+        [
+          "Inscrits",
+          1001
+        ],
+        [
+          "Certains de voter",
+          757
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          517
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1032
+        ],
+        [
+          "Registered voters",
+          1001
+        ],
+        [
+          "Certain to vote",
+          757
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          517
+        ]
+      ]
+    }
+  },
+  "8332c00fb2ce24fe57f59706f28163e13bbca8f8dea2fd19fede42c864181b13": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10433-pres-iv-opinionway-cnews-15-decembre.pdf#page=13",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1032
+        ],
+        [
+          "Inscrits",
+          1001
+        ],
+        [
+          "Certains de voter",
+          757
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          520
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1032
+        ],
+        [
+          "Registered voters",
+          1001
+        ],
+        [
+          "Certain to vote",
+          757
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          520
+        ]
+      ]
+    }
+  },
+  "dff1ef1ea4627a68f87566aa9958d4a26d42335539b7817de1b3b27a3abe5ce0": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10433-pres-iv-opinionway-cnews-15-decembre.pdf#page=14",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1032
+        ],
+        [
+          "Inscrits",
+          1001
+        ],
+        [
+          "Certains de voter",
+          757
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          587
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1032
+        ],
+        [
+          "Registered voters",
+          1001
+        ],
+        [
+          "Certain to vote",
+          757
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          587
+        ]
+      ]
+    }
+  },
+  "fc0df9c0e45e2ea792f3f2517e3da8afe21b04548d5603fc0e0c87170125329e": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10436-pres-iv-yougov-le-huffpost-17-decembre.pdf#page=30",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1135
+        ],
+        [
+          "Inscrits",
+          1045
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          633
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          561
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1135
+        ],
+        [
+          "Registered voters",
+          1045
+        ],
+        [
+          "Decided voters, unweighted base",
+          633
+        ],
+        [
+          "Decided voters, weighted base",
+          561
+        ]
+      ]
+    }
+  },
+  "1514515f3878c4e45ef0aaf72cff9681f425e649514f51de8bf14dd67825e3e2": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10436-pres-iv-yougov-le-huffpost-17-decembre.pdf#page=29",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1135
+        ],
+        [
+          "Inscrits",
+          1045
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          669
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          597
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1135
+        ],
+        [
+          "Registered voters",
+          1045
+        ],
+        [
+          "Decided voters, unweighted base",
+          669
+        ],
+        [
+          "Decided voters, weighted base",
+          597
+        ]
+      ]
+    }
+  },
+  "a826cc703cfd0682357ba89afcbec328f5dbc696c59327a0667f80e7653ef3e2": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10436-pres-iv-yougov-le-huffpost-17-decembre.pdf#page=28",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1135
+        ],
+        [
+          "Inscrits",
+          1045
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          733
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          647
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1135
+        ],
+        [
+          "Registered voters",
+          1045
+        ],
+        [
+          "Decided voters, unweighted base",
+          733
+        ],
+        [
+          "Decided voters, weighted base",
+          647
+        ]
+      ]
+    }
+  },
+  "2c633508c37dbcc1d8d2bb7d1baa6e4641c2c77d2489c7015c5cc423ca05603f": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10436-pres-iv-yougov-le-huffpost-17-decembre.pdf#page=28",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1135
+        ],
+        [
+          "Inscrits",
+          1045
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          669
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          594
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1135
+        ],
+        [
+          "Registered voters",
+          1045
+        ],
+        [
+          "Decided voters, unweighted base",
+          669
+        ],
+        [
+          "Decided voters, weighted base",
+          594
+        ]
+      ]
+    }
+  },
+  "fb05b31e79af87c097446a1c486669c59c1d0c8759ecdc7ba4755e0c4d7d8817": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10436-pres-iv-yougov-le-huffpost-17-decembre.pdf#page=30",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1135
+        ],
+        [
+          "Inscrits",
+          1045
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          520
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          461
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1135
+        ],
+        [
+          "Registered voters",
+          1045
+        ],
+        [
+          "Decided voters, unweighted base",
+          520
+        ],
+        [
+          "Decided voters, weighted base",
+          461
+        ]
+      ]
+    }
+  },
+  "73272c4c9b61dcfc90381df0462fa4b3fcbb21acbd2469ca8eb1d80e4af1bb2c": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10436-pres-iv-yougov-le-huffpost-17-decembre.pdf#page=29",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1135
+        ],
+        [
+          "Inscrits",
+          1045
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, effectif brut",
+          658
+        ],
+        [
+          "Votants d\u00e9cid\u00e9s, base pond\u00e9r\u00e9e",
+          583
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1135
+        ],
+        [
+          "Registered voters",
+          1045
+        ],
+        [
+          "Decided voters, unweighted base",
+          658
+        ],
+        [
+          "Decided voters, weighted base",
+          583
+        ]
+      ]
+    }
+  },
   "bd99ba0c73047db62f1a71bb19d26bfd9cf9ad72454c7113afca3eab4271ca9d": {
     "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10430-pres-les-francais-et-l-election-presidentielle-elabe-12-decembre.pdf#page=10",
     "populations": {

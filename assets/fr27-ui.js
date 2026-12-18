@@ -188,5 +188,21 @@
     return wrapper;
   }
 
-  window.FR27UI = Object.freeze({ skeletonElement, skeletonMarkup, hideTooltip: hide });
+  // Keep the original PNG in src for fallback. Set srcset before assigning src.
+  function portraitSources(path) {
+    const match = /^\/?assets\/candidates\/([a-z0-9_-]+)\.png$/.exec(path);
+    if (!match) return "";
+    const prefix = "/assets/candidates/thumbs/" + match[1];
+    return prefix + "-96.webp 1x, " + prefix + "-192.webp 2x";
+  }
+
+  // A partial deployment should still display the original, then the initials.
+  document.addEventListener("error", event => {
+    const img = event.target;
+    if (img?.tagName !== "IMG" || !img.srcset?.startsWith("/assets/candidates/thumbs/")) return;
+    event.stopImmediatePropagation();
+    img.removeAttribute("srcset");
+  }, true);
+
+  window.FR27UI = Object.freeze({ portraitSources, skeletonElement, skeletonMarkup, hideTooltip: hide });
 })();

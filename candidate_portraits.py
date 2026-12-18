@@ -63,3 +63,14 @@ def resolve_candidate_portrait(
     """Return a verified root-relative portrait path, or ``None``."""
 
     return load_candidate_portraits(index_path).get(candidate_name)
+
+
+def thumbnail_attributes(path: str, *, large: bool = False) -> str:
+    """Supply responsive alternatives without altering the canonical portrait URL."""
+    match = re.fullmatch(r"/?assets/candidates/([a-z0-9_-]+)\.png", path)
+    if not match:
+        return ""
+    prefix = f"/assets/candidates/thumbs/{match[1]}"
+    if large:
+        return f'srcset="{prefix}-192.webp 1x" '
+    return f'srcset="{prefix}-96.webp 1x, {prefix}-192.webp 2x" '

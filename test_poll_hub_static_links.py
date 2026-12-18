@@ -173,6 +173,28 @@ class PollHubStaticLinksTests(unittest.TestCase):
 
 
 
+    def test_recent_links_precede_the_controls_and_match_the_current_corpus(self):
+        from lxml import html
+
+        waves = [wave for wave in static_links.directory_entries(self.waves)
+                 if wave.get("wave_id") and any(
+                     row.get("election_scope") != "retrospective_2022_revote"
+                     for row in wave["scenarios"])]
+        for language, path in static_links.HUBS.items():
+            document = path.read_text(encoding="utf-8")
+            self.assertLess(document.index("fr27-recent-polls"), document.index('id="compare-title"'))
+            links = html.fromstring(document).xpath(
+                '//section[@class="fr27-recent-polls"]//a[starts-with(@href, "/")]/@href')
+            self.assertEqual(links, [wave[f"page_path_{language}"] for wave in waves[:3]])
+            self.assertEqual(len(waves), self.explorer["default_2027"]["metrics"]["wave_count"])
+
+    def test_poll_workflow_tracks_the_generated_browser_citations(self):
+        workflow = (ROOT / ".github/workflows/update-polls.yml").read_text(encoding="utf-8")
+        for command in ("git status --porcelain --", "git add --", "git diff --exit-code --"):
+            block = next(part for part in workflow.split(command)[1:]
+                         if "poll_pages_manifest.json" in part.split("\n\n", 1)[0])
+            self.assertIn("assets/public-poll-citations.js", block.split("\n\n", 1)[0])
+
     def test_update_polls_workflow_regenerates_static_links(self):
         workflow = (
             ROOT

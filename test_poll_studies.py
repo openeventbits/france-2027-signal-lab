@@ -2,6 +2,7 @@
 import calendar
 import copy
 import gzip
+import hashlib
 from datetime import date
 import json
 from pathlib import Path
@@ -193,9 +194,18 @@ class Notice10393ProjectionTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.before = read("polls.json")
-        previous_second = read("second_round_polls.json")["events"]
-        fixture = ROOT / "test_fixtures/fr27_polling/fr_mediawiki_241955474.json.gz"
+        # Replay the November source against its frozen pre-correction corpus.
+        # Pairing it with live December inputs trips the production drift guard.
+        fixtures = ROOT / "test_fixtures/fr27_polling"
+        baseline = gzip.decompress((fixtures / "notice_10400_previous_387_123.json.gz").read_bytes())
+        if hashlib.sha256(baseline).hexdigest() != (
+            "71f9ef2046eabc889b18ac49efd41a4e72357e7d5d30e6f4cfbff73d39dc05c6"
+        ):
+            raise AssertionError("Notice 10393 replay baseline changed")
+        prior = json.loads(baseline)
+        cls.before = prior["first_round"]
+        previous_second = prior["second_round"]
+        fixture = fixtures / "fr_mediawiki_241955474.json.gz"
         parsed = json.loads(gzip.decompress(fixture.read_bytes()))["parse"]
         corrected, second, _, _ = integrate_french_migration_source(
             parsed, cls.before, previous_second, [], retain_published_history=True,
@@ -210,6 +220,16 @@ class Notice10393ProjectionTests(unittest.TestCase):
         cls.explorer_before = explorer.build_poll_explorer(cls.before)
         cls.explorer_after = explorer.build_poll_explorer(cls.after)
         cls.wave = next(w for w in cls.explorer_after["waves"] if w["wave_id"] == cls.wave_id)
+
+    def test_live_data_retains_reviewed_bases(self):
+        current = {row["event_id"]: row for row in read("polls.json")}
+        for key, count in self.ballot_bases.items():
+            self.assertEqual(current[key]["respondent_bases"]["expressed_certain_voters"], count)
+            self.assertEqual(current[key]["sample_size"], 2088)
+            self.assertEqual(current[key]["sample_scope"], "registered_voters")
+        runoff = {row["event_id"]: row for row in read("second_round_polls.json")["events"]}
+        row = runoff["c1b6ce406113413245d224cb33b1ac325866955400f5044511912ceb2936aceb"]
+        self.assertEqual((row["sample_size"], row["sample_scope"]), (1208, "matchup_respondents"))
 
     def test_reviewed_ballots_preserve_wave_routes_and_candidate_history(self):
         by_id = {wave["wave_id"]: wave for wave in self.explorer_before["waves"]}

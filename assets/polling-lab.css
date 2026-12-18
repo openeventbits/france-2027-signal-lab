@@ -2668,3 +2668,34 @@ body {
   font-weight: 700;
   line-height: 1.4;
 }
+
+/* Three static study links remain available before the interactive lab starts. */
+.fr27-recent-polls { margin-bottom: 16px; }
+.fr27-recent-polls > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fr27-recent-polls h2 { font-size: 16px; color: #f0f7ff; margin: 0; }
+.fr27-recent-polls a { color: #53deff; font-size: 14px; padding-block: 10px; }
+.fr27-recent-polls a:focus-visible { outline: 2px solid #ffe398; outline-offset: 2px; }
+.fr27-recent-polls > div:last-of-type { align-items: stretch; }
+.fr27-recent-polls > div:last-of-type a {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  padding: 12px;
+  color: #d1e1ee;
+  background: #091c2c;
+  border: 1px solid #214961;
+  border-radius: 6px;
+  text-decoration: none;
+}
+.fr27-recent-polls strong { color: #5ce3ff; font-size: 16px; }
+.fr27-recent-polls > div:last-of-type a:hover { border-color: #5ce3ff; }
+@media (max-width: 740px) {
+  .fr27-recent-polls > div:last-of-type { flex-direction: column; }
+  .fr27-recent-polls > div:last-of-type a {
+    grid-template-columns: minmax(0, 1fr) auto; padding: 9px 12px;
+    gap: 3px 10px; font-size: 13px; overflow-wrap: anywhere;
+  }
+  .fr27-recent-polls a span:first-of-type { grid-column: 1; }
+  .fr27-recent-polls a span:last-child { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+}
+.fr27-recent-polls p { color: #b4cdda; font-size: 13px; line-height: 1.5; margin: 10px 0 0; }

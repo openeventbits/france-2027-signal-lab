@@ -424,3 +424,64 @@ html body :is(.poll-detail-scenario-summary, .poll-detail-side-summary,
              .poll-detail-related-card, .candidate-related-card):focus-visible {
   outline-offset: -3px;
 }
+
+/* Editorial links are ordinary anchors in the initial document. */
+.fr27-quick, .fr27-reading, .fr27-feature, .fr27-destinations {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  min-width: 0;
+}
+.fr27-quick, .fr27-reading {
+  margin: 0 0 10px;
+  padding: 4px 12px;
+  background: #091c2c;
+  border: 1px solid #1a425b;
+  border-radius: 6px;
+  font: 600 14px/1.4 system-ui, sans-serif;
+}
+.fr27-feature { margin-left: auto; column-gap: 10px; }
+.fr27-quick a, .fr27-reading a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: #57ddff;
+  overflow-wrap: anywhere;
+  text-underline-offset: 3px;
+}
+.fr27-quick a:hover, .fr27-reading a:hover { text-decoration: underline; }
+.fr27-feature a { color: #f1f7ff; }
+.fr27-feature strong, .fr27-reading strong {
+  color: #a3bed3;
+  font-size: 11px;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.fr27-reading { margin-block: 18px; padding-block: 10px; }
+.fr27-reading strong { flex-basis: 100%; }
+.fr27-copy-poll, .fr27-poll-link {
+  flex: 0 0 auto;
+  margin-left: auto;
+  border: 1px solid #2a5976;
+  border-radius: 5px;
+  background: #0b2439;
+  color: #83e4ff;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  padding: 4px 7px;
+  min-height: 26px;
+}
+.fr27-copy-poll { cursor: pointer; }
+.fr27-poll-link { width: 35%; margin-left: 5px; }
+.race-footer:has(.fr27-poll-link:not([hidden])) .fr27-copy-poll { display: none; }
+.race-footer:has(.fr27-poll-link:not([hidden])) .fr27-poll-link { flex: 1; min-width: 0; }
+:is(.fr27-quick a, .fr27-reading a, .fr27-copy-poll, .fr27-poll-link):focus-visible {
+  outline: 2px solid #ffe398;
+  outline-offset: 2px;
+}
+@media (max-width: 740px) {
+  .fr27-feature { width: 100%; margin: 0; border-top: 1px solid #1a425b; }
+  .fr27-feature a { flex: 1 1 0; padding-block: 5px; }
+  .fr27-quick { font-size: 13px; }
+  .fr27-destinations { column-gap: 24px; }
+}

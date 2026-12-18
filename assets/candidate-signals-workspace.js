@@ -344,10 +344,12 @@
       : null;
     if (typeof path === "string" && path) {
       const image = createElement("img", "candidate-signals-portrait-image");
-      image.src = path;
       image.alt = "";
       image.loading = "lazy";
       image.decoding = "async";
+      const sources = globalThis.FR27UI?.portraitSources?.(path);
+      if (sources) image.srcset = sources;
+      image.src = path;
       image.addEventListener("error", () => image.remove(), { once: true });
       frame.append(image);
     }
