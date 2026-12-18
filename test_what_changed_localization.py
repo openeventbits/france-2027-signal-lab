@@ -60,6 +60,9 @@ class Element {
     callbacks.push(callback);
     this.listeners.set(type, callbacks);
   }
+  removeEventListener(type, callback) {
+    this.listeners.set(type, (this.listeners.get(type) || []).filter(fn => fn !== callback));
+  }
   click() {
     for (const callback of this.listeners.get("click") || []) callback();
   }
@@ -201,6 +204,8 @@ const context = {
   result: null
 };
 
+vm.runInNewContext(fs.readFileSync("assets/public-poll-citations.js", "utf8"), context);
+context.fr27PublicPollEvidenceSource = windowObject.fr27PublicPollEvidenceSource;
 vm.runInNewContext(fs.readFileSync("locales/en.js", "utf8"), context);
 vm.runInNewContext(fs.readFileSync("locales/fr.js", "utf8"), context);
 vm.runInNewContext(fs.readFileSync("assets/localization.js", "utf8"), context);
@@ -243,7 +248,7 @@ result = {
     href: node.href
   })),
   supportingLinks: byClass(list, "changes-ledger-supporting-link").map(node => ({
-    text: node.textContent, href: node.href, published: node.getAttribute("title")
+    text: node.textContent, href: node.href, published: node.children.find(child => child.tagName === "TIME")?.dateTime
   })),
   supportingDisclosures: byClass(list, "changes-ledger-support").map(node => node.children[0].textContent),
   wordmarks: byClass(list, "changes-ledger-wordmark").map(node => node.textContent),

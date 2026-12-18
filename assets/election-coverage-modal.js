@@ -4,6 +4,8 @@
   let modal = null;
   let returnFocus = null;
   let records = [];
+  let archiveAvailable = false;
+  const pageSize = 50;
 
   const localizer = globalThis.FR27I18N;
   const localeTag =
@@ -410,7 +412,7 @@
     );
   };
 
-  const updateFeed = () => {
+  const updateFeed = (offset = 0) => {
     const list = modal?.querySelector(
       "[data-ecm-feed-list]"
     );
@@ -429,7 +431,7 @@
 
     list.innerHTML =
       selected.length
-        ? selected
+        ? selected.slice(offset, offset + pageSize)
             .map(renderFeedRow)
             .join("")
         : `
@@ -456,6 +458,50 @@
           </div>
         `;
 
+    const fr = localeTag.startsWith("fr");
+    const action = (label, handler) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ecm-feed-source";
+      button.textContent = label;
+      button.onclick = handler;
+      list.appendChild(button);
+      return button;
+    };
+    if (archiveAvailable) {
+      const more = action(fr ? "Charger toute la période" : "Load full period", async () => {
+        more.disabled = true;
+        more.textContent = fr ? "Chargement…" : "Loading…";
+        try {
+          const items = await window.FR27ElectionArchive();
+          // The reader may have closed or the filters may have changed.
+          if (!more.isConnected) return;
+          records = normalizeRecords({ feedItems: items.map(item => ({
+            ...item, candidate_names: item.candidate_names ?? item.candidates
+          })) });
+          archiveAvailable = false;
+          modal.querySelector(".ecm-body").innerHTML = renderBody();
+          bindControls();
+          for (const [key, value] of Object.entries(state)) {
+            const control = modal.querySelector(`[data-ecm-${key === "query" ? "search" : key}]`);
+            if (control) control.value = value;
+          }
+          updateFeed();
+          modal.querySelector("[data-ecm-feed-list]").focus();
+        } catch {
+          more.disabled = false;
+          more.textContent = fr ? "Données indisponibles · Réessayer" : "Data unavailable · Retry";
+        }
+      });
+    }
+    const move = next => {
+      updateFeed(next);
+      list.focus();
+    };
+    if (offset > 0) action(fr ? "Précédent" : "Previous", () => move(offset - pageSize));
+    if (offset + pageSize < selected.length) {
+      action(fr ? "Suivant" : "Next", () => move(offset + pageSize));
+    }
     list.scrollTop = 0;
   };
 
@@ -1052,8 +1098,9 @@
     ensureModal();
     resetState();
 
-    records =
-      normalizeRecords(model);
+    records = normalizeRecords(model);
+    archiveAvailable = model.electionNewsCount > records.length &&
+      typeof window.FR27ElectionArchive === "function";
 
     returnFocus =
       trigger instanceof HTMLElement
