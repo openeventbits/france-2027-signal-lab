@@ -452,6 +452,7 @@ jobs:
           if [[ -n "$(git status --porcelain -- \
             poll_explorer.json \
             poll_pages_manifest.json \
+            assets/public-poll-citations.js \
             sondages \
             en/sondages)" ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -602,6 +603,7 @@ jobs:
             commission_notice_registry.json \
             recent_changes.json candidate_signals.json \
             poll_explorer.json poll_pages_manifest.json \
+            assets/public-poll-citations.js \
             sondages en/sondages \
             index.html en/index.html \
             route_registry.json \
@@ -653,6 +655,7 @@ jobs:
           git diff --exit-code -- \
             candidate_signals.json \
             poll_explorer.json poll_pages_manifest.json \
+            assets/public-poll-citations.js \
             sondages en/sondages \
             index.html en/index.html \
             route_registry.json \

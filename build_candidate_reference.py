@@ -50,7 +50,8 @@ from candidate_candidacy_status import (
 )
 from candidate_hub import FR27_FAVICON_MARKUP
 from candidate_identity import normalized_candidate_key
-from candidate_portraits import resolve_candidate_portrait
+from analysis_links import publications, related_reading
+from candidate_portraits import resolve_candidate_portrait, thumbnail_attributes
 from candidate_page_contract import (
     is_archived_candidacy_status,
     project_candidate_page_index,
@@ -1611,7 +1612,7 @@ def _candidate_portrait_html(
             '<img class="candidate-portrait" '
             f'src="{_h(portrait_path)}" '
             f'alt="Portrait illustré de {_h(candidate_name)}" '
-            'width="160" height="160">'
+            f'{thumbnail_attributes(portrait_path, large=True)}width="160" height="160">'
         )
 
     return (
@@ -1649,7 +1650,7 @@ def _candidate_related_portrait_html(
             '<img '
             f'src="{_h(portrait_path)}" '
             f'alt="Portrait illustré de {_h(candidate_name)}" '
-            'width="52" height="52">'
+            f'{thumbnail_attributes(portrait_path)}width="52" height="52" loading="lazy" decoding="async">'
             '</span>'
         )
 
@@ -2193,7 +2194,7 @@ def _render_candidate_structure_html(
             opponent_portrait_html = (
                 '<span class="candidate-runoff-opponent-portrait" aria-hidden="true">'
                 f'<span>{_h(opponent_initials)}</span>'
-                f'<img src="{_h(opponent_portrait)}" alt="" '
+                f'<img src="{_h(opponent_portrait)}" alt="" {thumbnail_attributes(opponent_portrait)}'
                 'loading="lazy" decoding="async" onerror="this.remove()">'
                 '</span>'
             )
@@ -4110,6 +4111,11 @@ def render_html(
         lang,
         payload,
     )
+
+    reading = related_reading(publications(root), lang, payload["candidate"]["candidate_id"])
+    if reading:
+        marker = '<nav class="candidate-local-nav"'
+        raw = raw.replace(marker, reading + "\n    " + marker, 1)
 
     if poll_wave_index is None:
         poll_wave_index = load_poll_wave_link_index(root)

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from fr27_section_launcher import install_section_launcher
+from analysis_links import homepage_reading, publications
 from dashboard_navigation import navigation_model, poll_href
 
 from build_candidate_signals import (
@@ -657,6 +658,13 @@ def build_english_entrypoint(
         render_navigation(render_semantic_regions(source, semantic_model, "en"), "en")
     )
     for french, english in (
+        ('Signaux sourcés de la présidentielle française.', 'Source-linked signals from the French presidential race.'),
+        ('aria-label="Langue de l’interface"', 'aria-label="Interface language"'),
+        ('aria-label="Compte à rebours avant le premier tour"', 'aria-label="First-round election countdown"'),
+        ('class="masthead-countdown-label">avant le 1er tour<', 'class="masthead-countdown-label">to first round<'),
+        ('aria-label="Les faits marquants"', 'aria-label="Top briefing"'),
+        ('aria-label="Compte à rebours électoral"', 'aria-label="Election countdown"'),
+        ('class="clock-unit fr27-countdown-unit">JOURS<', 'class="clock-unit fr27-countdown-unit">DAYS<'),
         ("18 avr. 2027 · date annoncée", "18 Apr 2027 · announced date"),
         ('data-i18n="hud.countdown">COMPTE À REBOURS', 'data-i18n="hud.countdown">COUNTDOWN'),
         ("Premier tour annoncé le 18 avril et second tour le 2 mai 2027. Le décret de convocation fixera les dates.",
@@ -719,6 +727,10 @@ def build_documents(
 
 
 def render_navigation(source: str, language: str) -> str:
+    source = _replace_owned_region(
+        source, "<!-- FR27 FEATURE START -->", "<!-- FR27 FEATURE END -->",
+        homepage_reading(publications(ROOT), language), "Featured analysis",
+    )
     routes = navigation_model()
     data = json.dumps(
         routes, ensure_ascii=False, separators=(",", ":"), sort_keys=True,

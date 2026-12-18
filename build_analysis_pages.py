@@ -1,6 +1,5 @@
 """Build the static bilingual Analysis archive and article editions."""
 import argparse
-from datetime import date
 from html import escape
 import json
 from pathlib import Path
@@ -8,19 +7,16 @@ import re
 
 from analysis_figures import date_label, render_figures
 from candidate_hub import COPY, FR27_FAVICON_MARKUP, render_candidate_masthead, render_candidate_hud
-from fr27_section_launcher import install_section_launcher, FAMILIES
+from fr27_section_launcher import install_section_launcher
+from analysis_links import (
+    ARCHIVES, CONTENT, archive_paths, article_paths, publications, related_reading,
+)
 
 from urllib.parse import quote, urlencode
 
 ROOT = Path(__file__).resolve().parent
-CONTENT = Path("content/analysis")
 ORIGIN = "https://france2027.app"
 SITE_NAME = "France 2027 Signal Lab"
-ARCHIVES = {
-    language: destination
-    for family, fr, en in FAMILIES if family == "analysis"
-    for language, destination in (("fr", fr), ("en", en))
-}
 ARCHIVE_DESCRIPTION = {
     "fr": "Analyses sourcées de la présidentielle française de 2027.",
     "en": "Source-linked analysis of the 2027 French presidential election.",
@@ -29,40 +25,6 @@ ARCHIVE_DESCRIPTION = {
 
 def load_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def publications(root):
-    manifest = root / CONTENT / "publications.json"
-    records = load_json(manifest) if manifest.is_file() else []
-    ids = set()
-    slugs = {"fr": set(), "en": set()}
-    for record in records:
-        article_id = record["id"]
-        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", article_id) or article_id in ids:
-            raise ValueError(f"Invalid or duplicate analysis ID: {article_id}")
-        ids.add(article_id)
-        cutoff = date.fromisoformat(record["research_cutoff"])
-        if record["published_on"] and date.fromisoformat(record["published_on"]) < cutoff:
-            raise ValueError(f"Publication date precedes research cutoff: {article_id}")
-        if set(record["editions"]) != set(ARCHIVES):
-            raise ValueError(f"Analysis must have both editions: {article_id}")
-        for language, edition in record["editions"].items():
-            slug = edition["slug"]
-            if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or slug in slugs[language]:
-                raise ValueError(f"Invalid or duplicate {language} analysis slug: {slug}")
-            slugs[language].add(slug)
-    return sorted(records, key=lambda record: record["published_on"] or "", reverse=True)
-
-
-def archive_paths():
-    return {language: route for language, (_, route) in ARCHIVES.items()}
-
-
-def article_paths(record):
-    return {
-        language: f'{route}{record["editions"][language]["slug"]}/'
-        for language, route in archive_paths().items()
-    }
 
 
 def metadata_line(record, language):
@@ -236,7 +198,7 @@ def article_sharing(record, language):
         </div>"""
 
 
-def article_content(record, language, directory):
+def article_content(record, language, directory, records=()):
     edition = record["editions"][language]
     body = (directory / f"{language}.html").read_text(encoding="utf-8").strip()
     if record.get("figures"):
@@ -260,6 +222,7 @@ def article_content(record, language, directory):
 {body}
         </div>
 {article_sharing(record, language)}
+{related_reading(records, language, record.get("candidate_id"), current=record)}
       </article>"""
 
 
@@ -278,7 +241,7 @@ def build_pages(root):
             directory = root / CONTENT / record["id"]
             pages[paths[language]] = render_page(
                 language, paths, edition["title"], edition["subtitle"],
-                article_content(record, language, directory), domains, record=record,
+                article_content(record, language, directory, records), domains, record=record,
             )
     return pages
 

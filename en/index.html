@@ -7389,6 +7389,10 @@
       <!-- FR27_SECTION_MENU_END -->
     </header>
 
+<!-- FR27 FEATURE START -->
+    <nav class="fr27-quick" aria-label="Explore"><div class="fr27-destinations"><a href="/en/sondages/">Polls</a><a href="/en/analysis/">Analysis</a></div><div class="fr27-feature"><strong>Latest analysis</strong><a href="/en/analysis/david-lisnard-electorate/">How Far Can David Lisnard Go?</a></div></nav>
+<!-- FR27 FEATURE END -->
+
     <section class="hero-grid" data-i18n-aria-label="dashboard.top_briefing" aria-label="Top briefing">
       <article class="panel what-changed" aria-labelledby="what-changed-title">
         <!-- FR27 SEMANTIC SNAPSHOT: WHAT CHANGED START -->
@@ -8917,12 +8921,12 @@
 
             <div class="fr27-zone-meta">
               <span>PARIS</span>
-              <span>/ <span id="fr27-hud-paris-zone">UTC+2</span></span>
+              <span>/ <span id="fr27-hud-paris-zone">—</span></span>
             </div>
 
             <div class="fr27-zone-main fr27-live-main">
-              <strong id="fr27-hud-paris-time">19:38:26</strong>
-              <span id="fr27-hud-paris-date">22 AUG 2026</span>
+              <strong id="fr27-hud-paris-time">—</strong>
+              <span id="fr27-hud-paris-date">—</span>
             </div>
           </section>
 
@@ -8940,7 +8944,7 @@
                 <strong
                   class="clock-count"
                   id="fr27-hud-countdown-days"
-                >239</strong>
+                >—</strong>
                 <span class="clock-unit fr27-countdown-unit">DAYS</span>
               </div>
             </div>
@@ -9728,10 +9732,12 @@
       if (portrait) {
         marker.classList.add("has-portrait");
         const image = document.createElement("img");
-        image.src = portrait;
         image.alt = candidatePortraitAlt(candidateName);
         image.loading = "lazy";
         image.decoding = "async";
+        const sources = globalThis.FR27UI?.portraitSources?.(portrait);
+        if (sources) image.srcset = sources;
+        image.src = portrait;
         image.onerror = () => image.remove();
         marker.appendChild(image);
       } else {
@@ -12072,7 +12078,7 @@
         <div class="runoff-monogram has-portrait">
           <span class="runoff-monogram-fallback" aria-hidden="true">${initials}</span>
           <img
-            src="${escapeAttribute(portrait)}"
+            srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}"
             alt="${escapeAttribute(candidatePortraitAlt(candidateName))}"
             loading="eager"
             decoding="async"
@@ -12093,7 +12099,7 @@
         <div class="candidate-monogram has-portrait">
           <span class="candidate-monogram-fallback" aria-hidden="true">${initials}</span>
           <img
-            src="${escapeAttribute(portrait)}"
+            srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}"
             alt="${escapeAttribute(candidatePortraitAlt(candidateName))}"
             loading="lazy"
             decoding="async"
@@ -12200,7 +12206,7 @@
       const initials = escapeHtml(candidateMonogram(candidateName));
       const portrait = candidatePortraits[candidateName];
       if (!portrait) return `<span class="claim-portrait" aria-hidden="true">${initials}</span>`;
-      return `<span class="claim-portrait"><span aria-hidden="true">${initials}</span><img src="${escapeAttribute(portrait)}" alt="${escapeAttribute(candidatePortraitAlt(candidateName))}" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
+      return `<span class="claim-portrait"><span aria-hidden="true">${initials}</span><img srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}" alt="${escapeAttribute(candidatePortraitAlt(candidateName))}" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
     }
 
     function claimAssociation(association) {
@@ -13348,7 +13354,7 @@
         <span class="candidate-monogram has-portrait">
           <span class="candidate-monogram-fallback" aria-hidden="true">${initials}</span>
           <img
-            src="${escapeAttribute(portrait)}"
+            srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}"
             alt="${escapeAttribute(candidatePortraitAlt(candidateName))}"
             loading="lazy"
             decoding="async"
@@ -14598,7 +14604,7 @@
         return `
           <div class="pe-portrait">
             <span aria-hidden="true">${initials}</span>
-            <img src="${escapeAttribute(portrait)}" alt="${escapeAttribute(candidatePortraitAlt(name))}" loading="lazy" decoding="async" onerror="this.remove()">
+            <img srcset="${globalThis.FR27UI?.portraitSources?.(portrait) || ""}" src="${escapeAttribute(portrait)}" alt="${escapeAttribute(candidatePortraitAlt(name))}" loading="lazy" decoding="async" onerror="this.remove()">
           </div>`;
       }
 
@@ -15286,6 +15292,7 @@
   <script src="assets/candidate-visibility-history.js"></script>
   <script src="assets/candidate-agenda-history.js"></script>
     <script src="assets/hybrid-dashboard.js"></script>
+    <script src="assets/poll-share.js"></script>
     <script src="assets/tier2-layout.js"></script>
     <script src="assets/tier3-layout.js"></script>
 <!-- FR27 APPLICATION HUD CONTROLLER -->
@@ -15384,6 +15391,8 @@
       String(open)
     );
 
+    if (!open && infoPopover.contains(document.activeElement)) infoToggle.focus({ preventScroll: true });
+    infoPopover.inert = !open;
     infoPopover.setAttribute(
       "aria-hidden",
       String(!open)
@@ -15402,6 +15411,8 @@
       String(open)
     );
 
+    if (!open && contactPopover.contains(document.activeElement)) emailToggle.focus({ preventScroll: true });
+    contactPopover.inert = !open;
     contactPopover.setAttribute(
       "aria-hidden",
       String(!open)
@@ -15926,6 +15937,8 @@
     }
   );
 
+  closeContact();
+  closeInfo();
   renderHudState();
   syncHudGeometry();
 

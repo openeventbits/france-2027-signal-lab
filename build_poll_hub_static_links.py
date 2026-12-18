@@ -374,6 +374,44 @@ def replace_container(
     )
 
 
+def recent_polls(entries: list[dict[str, Any]], language: str) -> str:
+    """A short, static path to the newest 2027 waves, independent of the charts."""
+    fr = language == "fr"
+    heading = "Derniers sondages" if fr else "Latest polls"
+    compare = "Comparer" if fr else "Compare"
+    cards = []
+    for wave in entries:
+        if not wave.get("wave_id"):
+            continue
+        count = sum(row.get("election_scope") != "retrospective_2022_revote"
+                    for row in wave["scenarios"])
+        if not count:
+            continue
+        dates = format_date_range(wave["fieldwork_start"], wave["fieldwork_end"], language)
+        unit = ("scénario" if fr else "scenario") + ("s" if count > 1 else "")
+        cards.append(
+            f'<a href="{escape(wave_path(wave, language))}">'
+            f'<strong>{escape(wave["pollster"])}</strong>'
+            f'<span>{escape(dates)}</span><span>{count} {unit}</span></a>'
+        )
+        if len(cards) == 3:
+            break
+    if not cards:
+        return ""
+    waves = [entry for entry in entries if entry.get("wave_id")]
+    current = sum(any(s.get("election_scope") != "retrospective_2022_revote"
+                      for s in wave["scenarios"]) for wave in waves)
+    note = (f"Le compteur général inclut les archives. La vue 2027 couvre {current} vagues sur {len(waves)}."
+            if fr else
+            f"The overall count includes archives. The 2027 view covers {current} of {len(waves)} waves.")
+    return (
+        '<section class="fr27-recent-polls" aria-labelledby="recent-polls-heading">'
+        f'<div><h2 id="recent-polls-heading">{heading}</h2>'
+        f'<a href="#compare-title">{compare} ↓</a></div>'
+        f'<div>{"".join(cards)}</div><p>{note}</p></section>'
+    )
+
+
 def render_hub(
     original: str,
     *,
@@ -403,7 +441,11 @@ def render_hub(
         ),
     )
 
-    return document
+    marker = '<section class="polling-metrics"'
+    if document.count(marker) != 1:
+        raise StaticPollHubError("Expected one coverage section")
+    intro = recent_polls(entries, language)
+    return document.replace(marker, f"{START}\n{intro}\n{END}\n    {marker}", 1)
 
 
 def render_source_links(language, waves=None):
@@ -482,6 +524,8 @@ def expected_document(
     current = path.read_text(encoding="utf-8")
 
     template = normalized_template(current)
+    template = re.sub(r'\n(?:[ \t]*\n)+[ \t]*<section class="polling-metrics"',
+                      '\n\n    <section class="polling-metrics"', template)
 
     # Remove whitespace left behind from a previous generated block,
     # while preserving the surrounding container.

@@ -378,8 +378,16 @@ class CommissionRelocationTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.first = json.loads((ROOT / "polls.json").read_bytes())
-        cls.second = json.loads((ROOT / "second_round_polls.json").read_bytes())["events"]
+        # Pair the November source with historical inputs. Keep testing the live
+        # records against the exact same pinned relocation evidence below.
+        baseline = gzip.decompress((FIXTURES / "notice_10400_previous_387_123.json.gz").read_bytes())
+        assert hashlib.sha256(baseline).hexdigest() == (
+            "71f9ef2046eabc889b18ac49efd41a4e72357e7d5d30e6f4cfbff73d39dc05c6"
+        )
+        prior = json.loads(baseline)
+        cls.first = prior["first_round"]
+        cls.second = prior["second_round"]
+        live_first = json.loads((ROOT / "polls.json").read_bytes())
         historical_bytes = (FIXTURES / "pre_cutover_commission_notice_registry.json").read_bytes()
         assert hashlib.sha256(historical_bytes).hexdigest() == (
             "bad7e3924f82b60d6972d24537ace73071a73c049fb4b155df7d8cb392f992d9"
@@ -395,6 +403,11 @@ class CommissionRelocationTests(unittest.TestCase):
         }
         cls.retained = {
             event["event_id"]: event for event in cls.first
+            if event.get("official_notice_id") in cls.CURRENT_LISTINGS
+            or event["event_id"] == cls.EXTRA_ELABE_ID
+        }
+        assert cls.retained == {
+            event["event_id"]: event for event in live_first
             if event.get("official_notice_id") in cls.CURRENT_LISTINGS
             or event["event_id"] == cls.EXTRA_ELABE_ID
         }

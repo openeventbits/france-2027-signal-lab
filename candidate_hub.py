@@ -6,6 +6,7 @@ import html
 import json
 from typing import Any
 
+from candidate_portraits import thumbnail_attributes
 from candidate_page_contract import (
     ARCHIVED_CANDIDACY_STATUSES,
     PUBLIC_ORIGIN,
@@ -473,7 +474,7 @@ def _portrait(candidate: dict[str, Any], copy: dict[str, str]) -> str:
     return (
         '<div class="candidate-hub-portrait">'
         f"{fallback}"
-        f'<img src="{_h(portrait_path)}" '
+        f'<img src="{_h(portrait_path)}" {thumbnail_attributes(portrait_path, large=True)}'
         f'alt="{_h(copy["portrait_alt"].format(name=name))}" '
         'width="112" height="112" loading="lazy" decoding="async" '
         'onerror="this.remove()"></div>'
