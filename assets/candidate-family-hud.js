@@ -28,13 +28,13 @@
     if (!hudPollsValue) return;
 
     try {
-      const response = await fetch("/poll_explorer.json", {
+      const response = await fetch("/poll_pages_manifest.json", {
         cache: "no-store",
         credentials: "same-origin"
       });
       if (!response.ok) return;
       const payload = await response.json();
-      const metrics = payload?.metrics;
+      const metrics = payload;
       if (
         !metrics ||
         !Number.isFinite(metrics.wave_count) ||
@@ -43,7 +43,7 @@
       ) return;
       hudPollsValue.textContent = formatInteger(metrics.wave_count);
     } catch (_) {
-      // The semantic placeholder remains visible when the explorer is unavailable.
+      // The semantic placeholder remains visible when the manifest is unavailable.
     }
   };
 
@@ -62,7 +62,8 @@
     const root = document.body;
     if (!shell || !toggle || !content || !root) return;
 
-    let expanded = true;
+    let expanded = !(root.classList.contains("analysis-page") &&
+      window.matchMedia?.("(max-width: 767px)")?.matches);
 
     const syncHudGeometry = () => {
       const rect = shell.getBoundingClientRect();

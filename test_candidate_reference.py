@@ -2256,7 +2256,7 @@ class CandidateReferenceTests(unittest.TestCase):
             'content.setAttribute("aria-hidden"',
             '"inert" in content',
             "fr27-app-hud-collapsed",
-            'fetch("/poll_explorer.json"',
+            'fetch("/poll_pages_manifest.json"',
             "metrics.wave_count",
             "hudPollsValue.textContent = formatInteger(metrics.wave_count)",
         ):

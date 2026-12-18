@@ -441,12 +441,12 @@ class CandidateHubTests(unittest.TestCase):
             template_source,
             r'id="fr27-hud-polls-value">(?:65|66)</strong>',
         )
-        self.assertIn('fetch("/poll_explorer.json"', self.hud_javascript)
+        self.assertIn('fetch("/poll_pages_manifest.json"', self.hud_javascript)
         self.assertIn("metrics.wave_count", self.hud_javascript)
         self.assertNotIn("poll_packages", self.hud_javascript)
         self.assertNotIn("polls.json", self.hud_javascript)
 
-    def test_runtime_poll_metric_follows_only_explorer_payload(self):
+    def test_runtime_poll_metric_follows_only_manifest_payload(self):
         harness = r'''
 const hudPollsValue = { textContent: "—" };
 global.window = globalThis;
@@ -459,7 +459,7 @@ global.document = {
   getElementById: id => id === "fr27-hud-polls-value" ? hudPollsValue : null
 };
 global.fetch = async url => ({
-  ok: url === "/poll_explorer.json",
+  ok: url === "/poll_pages_manifest.json",
   json: async () => JSON.parse(process.argv[1])
 });
 require(process.argv[2]);
@@ -467,7 +467,7 @@ setTimeout(() => process.stdout.write(hudPollsValue.textContent), 20);
 '''
         observed = []
         for wave_count in (17, 18):
-            test_payload = json.dumps({"metrics": {"wave_count": wave_count}})
+            test_payload = json.dumps({"wave_count": wave_count})
             result = subprocess.run(
                 [
                     "node",

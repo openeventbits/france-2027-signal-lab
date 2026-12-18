@@ -183,7 +183,8 @@ def _head(
         f'<script type="application/ld+json">{_json_script(item)}</script>'
         for item in structured
     )
-    return f'''<head>
+    from social_preview import with_preview
+    return with_preview(f'''<head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
@@ -221,7 +222,7 @@ def _head(
   <script src="/assets/poll-page.js" defer></script>
   <script src="/assets/issues.js" defer></script>
 {SECTION_LAUNCHER_ASSETS}
-</head>'''
+</head>''')
 
 
 def _breadcrumb_json(

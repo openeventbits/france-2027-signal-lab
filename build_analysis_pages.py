@@ -130,7 +130,8 @@ def render_page(language, paths, title, description, content, domains, *, record
 </body>
 </html>
 """
-    return install_section_launcher(document, language)
+    from social_preview import with_preview
+    return install_section_launcher(with_preview(document), language)
 
 
 def archive_content(language, records):

@@ -133,7 +133,7 @@ class PollPageGeneratorTests(unittest.TestCase):
                     document,
                 )
 
-    def test_polling_routes_share_site_og_cover(self):
+    def test_polling_hubs_share_site_cover_and_studies_use_matching_previews(self):
         root_document = (
             ROOT / "index.html"
         ).read_text(encoding="utf-8")
@@ -200,14 +200,14 @@ class PollPageGeneratorTests(unittest.TestCase):
                     root / relative
                 ).read_text(encoding="utf-8")
 
-                self.assertEqual(
-                    document.count(expected_og),
-                    1,
-                )
-                self.assertEqual(
-                    document.count(expected_twitter),
-                    1,
-                )
+                from social_preview import catalog
+                card = catalog().get(wave[key])
+                url = og_image_url
+                if card and card["title"] == routes._extract_title(document):
+                    url = "https://france2027.app/assets/social/" + card["file"]
+                    self.assertTrue((ROOT / "assets/social" / card["file"]).is_file())
+                self.assertEqual(document.count(f'<meta property="og:image" content="{url}">'), 1)
+                self.assertEqual(document.count(f'<meta name="twitter:image" content="{url}">'), 1)
                 self.assertEqual(
                     document.count(expected_card),
                     1,

@@ -1,6 +1,7 @@
 """Analytics foundation contracts for FR27."""
 
 from pathlib import Path
+import json
 import re
 import unittest
 
@@ -45,18 +46,30 @@ class AnalyticsFoundationTests(unittest.TestCase):
         )
 
     def test_posthog_capture_configuration_is_deliberate(self):
-        required = (
-            'person_profiles: "identified_only"',
-            'persistence: "localStorage+cookie"',
-            "autocapture: false",
-            "disable_session_recording: true",
-            "capture_pageview: true",
-            "capture_pageleave: true",
-        )
+        for contract in ('credentials: "omit"', 'referrerPolicy: "no-referrer"',
+                         'redirect: "error"', '$process_person_profile: false',
+                         '$geoip_disable: true', 'crypto.randomUUID()', 'send("$pageview")',
+                         'send("$pageleave")', 'window.top === window', 'canonical === origin + path'):
+            self.assertIn(contract, ANALYTICS)
+        for forbidden in ('posthog.init', 'array.js', 'document.cookie', 'localStorage+cookie',
+                          'candidate_id', 'event_id', 'utm_term', 'location.hash', 'document.title'):
+            self.assertNotIn(forbidden, ANALYTICS)
 
-        for contract in required:
-            with self.subTest(contract=contract):
-                self.assertIn(contract, ANALYTICS)
+    def test_single_adapter_and_settings_host_on_every_canonical(self):
+        for route in json.loads((ROOT / "route_registry.json").read_text("utf8"))["routes"]:
+            with self.subTest(route=route["path"]):
+                html = (ROOT / route["source_file"]).read_text("utf8")
+                self.assertEqual(html.count('fr27-analytics.js"'), 1)
+                self.assertEqual(html.count('id="fr27-hud-contact-popover"'), 1)
+                self.assertIn('name="twitter:card"', html)
+                self.assertIn('property="og:image:alt"', html)
+
+    def test_lightweight_count_matches_full_explorer(self):
+        manifest = json.loads((ROOT / 'poll_pages_manifest.json').read_text('utf8'))
+        explorer = json.loads((ROOT / 'poll_explorer.json').read_text('utf8'))
+        self.assertEqual(manifest['wave_count'], explorer['metrics']['wave_count'])
+        self.assertEqual(manifest['wave_count'], len(explorer['waves']))
+        self.assertNotIn('poll_explorer.json', (ROOT / 'assets/candidate-family-hud.js').read_text('utf8'))
 
     def test_consent_is_explicit_and_persistent(self):
         self.assertIn(
@@ -80,11 +93,11 @@ class AnalyticsFoundationTests(unittest.TestCase):
             ANALYTICS,
         )
         self.assertIn(
-            "window.posthog.opt_in_capturing()",
+            "localStorage.setItem(CONSENT_KEY",
             ANALYTICS,
         )
         self.assertIn(
-            "window.posthog.opt_out_capturing()",
+            "if (blocked) reset()",
             ANALYTICS,
         )
         self.assertRegex(
@@ -190,11 +203,11 @@ class AnalyticsFoundationTests(unittest.TestCase):
             "utm_medium",
             "utm_campaign",
             "utm_content",
-            "utm_term",
+            "fr27_weekly",
         ):
             with self.subTest(parameter=parameter):
                 self.assertIn(
-                    f'"{parameter}"',
+                    parameter,
                     ANALYTICS,
                 )
 

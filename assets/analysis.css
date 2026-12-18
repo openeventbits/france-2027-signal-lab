@@ -409,3 +409,18 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Keep a reachable handle without hiding the article or chart captions. */
+@media (max-width: 767px) {
+  .analysis-page #candidate-app-hud .fr27-app-hud-toggle {
+    top: -35px;
+    height: 36px;
+    width: 82px;
+    border-radius: 8px 8px 0 0;
+    clip-path: none;
+  }
+  .analysis-page #candidate-app-hud .fr27-app-hud-toggle:focus-visible {
+    outline-offset: -3px;
+  }
+  .analysis-page { --fr27-app-hud-closed-safe: 52px; --fr27-app-hud-open-safe: 155px; }
+}

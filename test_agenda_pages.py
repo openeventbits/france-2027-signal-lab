@@ -1251,7 +1251,7 @@ class AgendaPageTests(unittest.TestCase):
             self.assertIn('<meta name="twitter:card" content="summary_large_image">', text)
             self.assertIn('<meta name="twitter:title" content="', text)
             self.assertIn('<meta name="twitter:description" content="', text)
-            self.assertIn('/assets/og-cover.png', text)
+            self.assertIn(f'/assets/social/agenda-{language}-', text)
 
     def test_hubs_have_collection_itemlist_and_all_pages_have_breadcrumb_jsonld(self):
         for relative, content in self.artifacts.items():

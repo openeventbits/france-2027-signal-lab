@@ -47,8 +47,9 @@ def qualify_election_countdowns(document: str, language: str) -> str:
     return document
 
 
+ANALYTICS = '  <script src="/assets/fr27-analytics.js" defer></script>'
 ASSETS = '''  <link rel="stylesheet" href="/assets/fr27-section-launcher.css">
-  <script src="/assets/fr27-section-launcher.js" defer></script>'''
+  <script src="/assets/fr27-section-launcher.js" defer></script>''' + '\n' + ANALYTICS
 
 
 def family_for_path(path: str) -> str | None:
@@ -148,6 +149,10 @@ def install_section_launcher(document: str, language: str) -> str:
         raise ValueError("launcher requires exactly one masthead")
     if '/assets/fr27-section-launcher.css"' not in document:
         document = document.replace("</head>", ASSETS + "\n</head>", 1)
+    # The dashboards already own their early adapter. Upgrade authored hubs too.
+    if "fr27-analytics.js" not in document:
+        anchor = '<script src="/assets/fr27-section-launcher.js" defer></script>'
+        document = document.replace(anchor, anchor + "\n" + ANALYTICS, 1)
     return qualify_election_countdowns(document, language)
 
 
