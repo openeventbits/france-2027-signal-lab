@@ -131,7 +131,7 @@ class AnalysisPublicationTests(unittest.TestCase):
             self.assertIn(f'<time datetime="{published}">', page)
             self.assertIn(f'<time datetime="{published}">', archive)
             self.assertIn(escape(edition["subtitle"]), archive)
-            self.assertIn('content="https://france2027.app/assets/og-cover.png"', archive)
+            self.assertIn(f'content="https://france2027.app/assets/social/analysis-{language}-', archive)
             self.assertNotIn('data-analysis-share', archive)
 
     def test_sharing_is_localized_and_uses_the_article_canonical(self):

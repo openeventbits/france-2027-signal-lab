@@ -154,3 +154,41 @@
     display: none;
   }
 }
+
+/* Choice remains available from the contact popover in every family. */
+#fr27-analytics-consent {
+  position: fixed;
+  z-index: 10000;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(385px, calc(100vw - 24px));
+  max-height: 75vh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 14px;
+  color: #e4f1ff;
+  background: #061421;
+  border: 1px solid #386781;
+  border-radius: 8px;
+  box-shadow: 0 6px 26px #0007;
+  font: 14px/1.4 system-ui, sans-serif;
+  text-align: left;
+}
+#fr27-analytics-consent strong { color: #56dbff; }
+#fr27-analytics-consent p { margin: 4px 0; font: inherit; color: inherit; }
+#fr27-analytics-consent summary { cursor: pointer; color: #8ce2ff; padding: 4px 0; }
+#fr27-analytics-consent > div { display: flex; gap: 10px; margin-top: 8px; }
+#fr27-analytics-consent button, #fr27-analytics-settings {
+  flex: 1;
+  min-height: 44px;
+  padding: 6px 10px;
+  background: #102b40;
+  color: #e6f6ff;
+  border: 1px solid #4b829e;
+  border-radius: 4px;
+  cursor: pointer;
+  font: 600 14px/1.2 system-ui, sans-serif;
+}
+#fr27-analytics-settings { display: block; margin-top: 8px; width: 100%; }
+#fr27-analytics-consent :is(button, summary):focus-visible,
+#fr27-analytics-settings:focus-visible { outline: 2px solid #59e0ff; outline-offset: 2px; }

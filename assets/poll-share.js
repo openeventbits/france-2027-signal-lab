@@ -43,6 +43,7 @@
       await navigator.clipboard.writeText(url);
       if (scenario() !== url) return;
       input.hidden = true;
+      window.FR27Analytics?.track("share_action", {method: "scenario_copy"});
       button.textContent = fr ? "Lien copié" : "Copied";
       clearTimeout(timeout);
       timeout = setTimeout(reset, 2500);

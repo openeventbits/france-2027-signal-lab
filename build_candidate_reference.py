@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from fr27_section_launcher import install_section_launcher
+from social_preview import with_preview
 from candidate_public_signal_trend import load_histories as load_signal_histories, render_movement, method_note
 
 from build_candidate_signals import validate_candidate_signals
@@ -4151,7 +4152,7 @@ def render_html(
 
     if lang == "fr":
         raw = raw.replace("<!-- candidate-public-signals -->", render_public_signals(payload, lang, signal_histories))
-        return install_section_launcher(raw, lang).encode("utf-8")
+        return install_section_launcher(with_preview(raw), lang).encode("utf-8")
 
     parser = _CandidateEnglishHTMLParser()
     parser.feed(raw)
@@ -4201,7 +4202,7 @@ def render_html(
         )
 
     rendered = rendered.replace("<!-- candidate-public-signals -->", render_public_signals(payload, lang, signal_histories))
-    return install_section_launcher(rendered, lang).encode("utf-8")
+    return install_section_launcher(with_preview(rendered), lang).encode("utf-8")
 
 
 def build_all_active_artifacts(

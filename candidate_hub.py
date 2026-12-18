@@ -762,4 +762,5 @@ def render_hub(
 '''
     from fr27_section_launcher import install_section_launcher
 
-    return install_section_launcher(document, lang).encode("utf-8")
+    from social_preview import with_preview
+    return install_section_launcher(with_preview(document), lang).encode("utf-8")

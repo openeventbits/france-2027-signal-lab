@@ -890,6 +890,8 @@ def render_document(*, language, head, content, asset_prefix, header, footer,
 </body>
 </html>
 '''
+    from social_preview import with_preview
+    document = with_preview(document)
     return ("\n".join(line.rstrip() for line in document.splitlines()) + "\n").encode("utf-8")
 
 
@@ -1568,6 +1570,14 @@ def render_published_source_page(notice, *, language, template_root=ROOT):
   <meta property="og:description" content="{_escape(description)}">
   <meta property="og:url" content="{canonical}">
   <meta property="og:image" content="{_site_og_image_url(root)}">
+  <meta property="og:image:alt" content="{"Tableau de bord électoral FR27" if fr else "FR27 election dashboard"}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{_escape(title)}">
+  <meta name="twitter:description" content="{_escape(description)}">
+  <meta name="twitter:image" content="{_site_og_image_url(root)}">
+  <meta name="twitter:image:alt" content="{"Tableau de bord électoral FR27" if fr else "FR27 election dashboard"}">
 '''
     return render_document(language=language, head=head, content=core, asset_prefix="/assets",
                            header=prepare_header(shell["header"], language, paths),

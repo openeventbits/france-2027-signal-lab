@@ -157,7 +157,8 @@ def _semantic_html_bytes(data: bytes) -> bytes:
     updates should not make every historical route appear modified.
     """
 
-    text = data.decode("utf-8")
+    from social_preview import semantic_head
+    text = semantic_head(data.decode("utf-8").replace("\r\n", "\n"))
 
     patterns = (
         (
@@ -194,6 +195,8 @@ def _semantic_html_bytes(data: bytes) -> bytes:
     )
 
     text = text.replace("\r\n", "\n").replace("\r", "\n")
+    # A shared consent script does not represent an editorial update.
+    text = text.replace('  <script src="/assets/fr27-analytics.js" defer></script>\n', '')
     # This shared launcher row adds a destination without modifying existing
     # page content. Keep their stored semantic hashes and sitemap dates stable.
     text = re.sub(

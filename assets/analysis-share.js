@@ -12,6 +12,7 @@ for (const share of document.querySelectorAll("[data-analysis-share]")) {
     try {
       await navigator.clipboard.writeText(input.value);
       fallback.hidden = true;
+      window.FR27Analytics?.track("share_action", {method: "article_copy"});
       status.textContent = share.dataset.copySuccess;
     } catch {
       fallback.hidden = false;
@@ -39,7 +40,11 @@ for (const group of document.querySelectorAll(".chart-actions")) {
       input.hidden = true;
       try {
         await navigator.clipboard.writeText(value);
-        if (ticket === request) status.textContent = group.dataset.success;
+        if (ticket === request) {
+          status.textContent = group.dataset.success;
+          const method = value === group.querySelector(".chart-link").href ? "chart_copy" : "citation_copy";
+          window.FR27Analytics?.track("share_action", {method});
+        }
       } catch {
         if (ticket !== request) return;
         trigger = button;
