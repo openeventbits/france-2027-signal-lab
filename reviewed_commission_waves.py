@@ -15,7 +15,7 @@ from poll_contract import normalize_identity
 ROOT = Path(__file__).resolve().parent
 REVIEW = ROOT / "fr27_reviewed_commission_waves.json"
 PDF_DIR = ROOT / "test_fixtures/fr27_polling"
-REVIEW_SHA256 = "a2d6a3197925027ce8cb0e112c3f61b0956f9c03e745bf16755f604d2b83f31d"
+REVIEW_SHA256 = "f497741362be3dbbe880dd19ff2e16de080ce200f00014dc5d9de34da258fb14"
 COMPLETE = "reviewed_exact_presidential_wave_configurations"
 BOUNDED = "reviewed_10424_published_bounds_without_complete_point_scores"
 
@@ -89,16 +89,23 @@ def admit_reviewed_waves(first, runoff, registry, previous_registry):
         _reviewed_notice(number, record, registry)
         missing = _checked_events(number, record, [*first, *runoff])
         previous = previous_ids.get(record["identity"]["notice_id"], {})
-        if missing and previous.get("coverage", {}).get("method") == COMPLETE:
+        if missing and previous.get("coverage", {}).get("method") in {
+            COMPLETE, reviewed_decision(record)["method"],
+        }:
             raise ValueError(f"Commission {number} previous admission is missing")
         added.extend(missing)
     if not added:
-        return first, {}
+        return first, runoff, {}
     counts = {}
     for event in added:
         notice_id = event["official_notice_id"]
         counts[notice_id] = counts.get(notice_id, 0) + 1
-    return sorted([*first, *added], key=_order), counts
+
+    def merge(events, round_name):
+        additions = [event for event in added if event["round"] == round_name]
+        return sorted([*events, *additions], key=_order) if additions else events
+
+    return merge(first, "first_round"), merge(runoff, "second_round"), counts
 
 
 def reconcile_reviewed_waves(registry, events):
@@ -113,7 +120,11 @@ def reconcile_reviewed_waves(registry, events):
 
 def reviewed_decision(record):
     if "documentary_obligations" in record:
-        return unresolved_coverage(BOUNDED)
+        return unresolved_coverage({
+            "commission:10424": BOUNDED,
+            "commission:10433": "reviewed_10433_first_round_arthaud_below_one_percent",
+            "commission:10434": "reviewed_10434_h2_h4_arthaud_source_dash",
+        }[record["identity"]["notice_id"]])
     return {
         "state": "reconciled",
         "matched_event_ids": sorted(item["event_id"] for item in record["observations"]),

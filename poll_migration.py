@@ -1423,27 +1423,36 @@ def _french_first_round_table_plan(tables: list[object]) -> list[object]:
     if not selected:
         raise ValueError("French source lacks first-round tables")
     by_context: dict[str, list[object]] = {}
+    owned_months = set()
     for table in selected:
         if table.get("role") == "presentation" or {"navbox", "infobox"} & set(table.get("class", "").split()):
             raise ValueError("French first-round presentation table cannot supply poll evidence")
         context = _preceding_heading(table)
+        period = re.fullmatch(r"([a-z]+)(?: ([a-z]+))? (20\d{2})", context)
         if not (
             context == "autres"
             or re.fullmatch(r"(?:premier|second) semestre 20\d{2}", context)
             or re.fullmatch(r"annee 20\d{2}", context)
-            or re.fullmatch(r"(?:janvier mars|avril juin|juillet septembre|octobre decembre) 20\d{2}", context)
         ):
-            raise ValueError(
-                f"French first-round table has invalid context {context!r}"
-            )
-        if re.fullmatch(r"(?:janvier mars|avril juin|juillet septembre|octobre decembre) 20\d{2}", context):
+            # A quarter can be split into smaller, disjoint h5 tables.
+            if not period:
+                raise ValueError(f"French first-round table has invalid context {context!r}")
+            start, end, year = period.groups()
+            first = FRENCH_MONTHS.get(start)
+            last = FRENCH_MONTHS.get(end or start)
+            if (not first or not last or (end and last <= first)
+                    or (first - 1) // 3 != (last - 1) // 3):
+                raise ValueError(f"French first-round table has invalid context {context!r}")
+            months = {(year, month) for month in range(first, last + 1)}
+            if months & owned_months:
+                raise ValueError("French first-round child periods overlap")
+            owned_months.update(months)
             heading = table.xpath("preceding::*[self::h2 or self::h3 or self::h4 or self::h5 or self::h6]")[-1]
             parents = heading.xpath("preceding::*[self::h2 or self::h3 or self::h4]")
             if not parents:
                 raise ValueError("French first-round child period lacks heading ancestry")
             parent = parents[-1]
-            year = context[-4:]
-            semester = "premier" if context.startswith(("janvier", "avril")) else "second"
+            semester = "premier" if first <= 6 else "second"
             years = parent.xpath("preceding::*[self::h2 or self::h3]")
             if not years:
                 raise ValueError("French first-round child period lacks year ancestry")

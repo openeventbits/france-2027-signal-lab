@@ -2337,7 +2337,7 @@ def main() -> None:
                 french_report["odoxa_10419_admitted"] = admitted_odoxa
                 from reviewed_commission_waves import admit_reviewed_waves
 
-                events, reviewed_wave_admissions = admit_reviewed_waves(
+                events, second_round_events, reviewed_wave_admissions = admit_reviewed_waves(
                     events, second_round_events, discovery.registry, previous_registry,
                 )
                 french_report["reviewed_wave_admissions"] = reviewed_wave_admissions

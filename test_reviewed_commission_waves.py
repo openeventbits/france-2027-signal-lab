@@ -21,31 +21,35 @@ class ReviewedCommissionWavesTests(unittest.TestCase):
         cls.review = load_review()
 
     def test_complete_admissions_and_documentary_associations(self):
-        first, added = admit_reviewed_waves(self.first, self.runoff, self.registry, self.registry)
-        self.assertIn(added, ({}, {"commission:10430": 5, "commission:10404": 1, "commission:10166a": 4}))
+        first, runoff, added = admit_reviewed_waves(self.first, self.runoff, self.registry, self.registry)
+        self.assertIn(added, ({}, {"commission:10433": 3, "commission:10434": 6, "commission:10436": 12}))
         prior = {event["event_id"]: event for event in self.first + self.runoff}
-        after = {event["event_id"]: event for event in first + self.runoff}
+        after = {event["event_id"]: event for event in first + runoff}
         self.assertEqual(wanted := {key: after[key] for key in prior}, prior)
         self.assertEqual(len(wanted) + sum(added.values()), len(after))
         registry = copy.deepcopy(self.registry)
-        reconcile_reviewed_waves(registry, first + self.runoff)
+        reconcile_reviewed_waves(registry, first + runoff)
         notice_by_id = {notice["notice_id"]: notice for notice in registry["notices"]}
         for number, record in self.review.items():
             decision = notice_by_id["commission:" + number]["coverage"]
             if number == "10424":
                 self.assertEqual(decision, {"state": "unresolved", "method": BOUNDED, "matched_event_ids": []})
                 self.assertEqual([row["published_bound"] for row in record["documentary_obligations"]], ["<1%"] * 3)
+            elif number in ("10433", "10434"):
+                self.assertEqual(decision["state"], "unresolved")
+                self.assertEqual([item["candidates"][0]["score"] for item in record["documentary_obligations"]],
+                                 ["<1%"] if number == "10433" else ["-", "-"])
             else:
                 self.assertEqual(decision["method"], COMPLETE)
                 self.assertEqual(decision["matched_event_ids"], sorted(row["event_id"] for row in record["observations"]))
         self.assertEqual(
-            admit_reviewed_waves(first, self.runoff, registry, registry), (first, {})
+            admit_reviewed_waves(first, runoff, registry, registry), (first, runoff, {})
         )
 
     def test_altered_missing_and_duplicate_evidence_is_rejected(self):
-        first, _ = admit_reviewed_waves(self.first, self.runoff, self.registry, self.registry)
+        first, runoff, _ = admit_reviewed_waves(self.first, self.runoff, self.registry, self.registry)
         registry = copy.deepcopy(self.registry)
-        reconcile_reviewed_waves(registry, first + self.runoff)
+        reconcile_reviewed_waves(registry, first + runoff)
         elabe = [event for event in first if event.get("official_notice_id") == "commission:10430"]
         self.assertEqual(len(elabe), 5)
         replacements = (
@@ -58,16 +62,34 @@ class ReviewedCommissionWavesTests(unittest.TestCase):
         )
         for candidate in replacements:
             with self.subTest(size=len(candidate)), self.assertRaises(ValueError):
-                admit_reviewed_waves(candidate, self.runoff, registry, registry)
+                admit_reviewed_waves(candidate, runoff, registry, registry)
         for field, invalid in (("listed_url", "https://example.test/incorrect"),
                                ("content_sha256", "a" * 64),
                                ("survey_metadata", {})):
             changed = copy.deepcopy(registry)
             next(notice for notice in changed["notices"] if notice["notice_id"] == "commission:10430")[field] = invalid
             with self.subTest(field=field), self.assertRaises(ValueError):
-                admit_reviewed_waves(first, self.runoff, changed, registry)
+                admit_reviewed_waves(first, runoff, changed, registry)
         with patch("reviewed_commission_waves.REVIEW_SHA256", "0" * 64), self.assertRaisesRegex(ValueError, "catalog"):
             load_review()
+
+    def test_december_rounds_bases_and_retention(self):
+        first, runoff, _ = admit_reviewed_waves(self.first, self.runoff, self.registry, self.registry)
+        registry = copy.deepcopy(self.registry)
+        reconcile_reviewed_waves(registry, first + runoff)
+        for number, expected in (("10433", (0, 3)), ("10434", (2, 4)), ("10436", (6, 6))):
+            notice = "commission:" + number
+            self.assertEqual(tuple(sum(e.get("official_notice_id") == notice for e in rows)
+                                   for rows in (first, runoff)), expected)
+            reduced = [[e for e in rows if e.get("official_notice_id") != notice]
+                       for rows in (first, runoff)]
+            with self.assertRaisesRegex(ValueError, "previous admission"):
+                admit_reviewed_waves(*reduced, registry, registry)
+        yougov = self.review["10436"]["observations"]
+        self.assertEqual([row["bases"]["weighted_decided"] for row in yougov],
+                         [712, 698, 700, 684, 670, 703, 594, 647, 597, 583, 461, 561])
+        self.assertEqual([row["admission"]["reported_total"] for row in yougov[:6]],
+                         [101, 100, 100, 101, 101, 99])
 
     def test_public_citations_remain_authenticated(self):
         self.assertEqual(len(load_reviews()), 30)
