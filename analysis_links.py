@@ -30,6 +30,10 @@ def publications(root):
         cutoff = date.fromisoformat(record["research_cutoff"])
         if record["published_on"] and date.fromisoformat(record["published_on"]) < cutoff:
             raise ValueError(f"Publication date precedes research cutoff: {article_id}")
+        if record.get("modified_on") and (
+            not record["published_on"] or date.fromisoformat(record["modified_on"]) < date.fromisoformat(record["published_on"])
+        ):
+            raise ValueError(f"Invalid editorial revision date: {article_id}")
         if set(record["editions"]) != set(ARCHIVES):
             raise ValueError(f"Analysis must have both editions: {article_id}")
         for language, edition in record["editions"].items():
@@ -37,7 +41,8 @@ def publications(root):
             if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or slug in slugs[language]:
                 raise ValueError(f"Invalid or duplicate {language} analysis slug: {slug}")
             slugs[language].add(slug)
-    return sorted(records, key=lambda record: record["published_on"] or "", reverse=True)
+    return sorted((r for r in records if r["published_on"]),
+                  key=lambda r: (r["published_on"], r.get("publication_merge_time_utc", "")), reverse=True)
 
 
 def archive_paths():
@@ -73,19 +78,27 @@ def homepage_reading(records, language):
             f'<div class="fr27-destinations">{actions}</div>{feature}</nav>')
 
 
-def related_reading(records, language, candidate_id, *, current=None):
+def related_reading(records, language, candidate_id, *, current=None, wave=None):
     """Only join explicitly tagged, published stories, never infer from headlines."""
-    if not candidate_id:
+    if not candidate_id and not wave:
         return ""
     fr = language == "fr"
     heading = "À lire aussi" if fr else "Further reading"
     links = [story_link(record, language) for record in records
-             if record["published_on"] and record.get("candidate_id") == candidate_id
+             if candidate_id and record["published_on"] and record.get("candidate_id") == candidate_id
              and (not current or record["id"] != current["id"])]
     if current:
+        links = links[:3]
+    if current and candidate_id:
         prefix = "" if fr else "/en"
-        label = "Voir les sondages du candidat" if fr else "View the candidate’s polls"
+        label = "Dossier et sondages du candidat" if fr else "Candidate profile and polls"
         links.append(f'<a href="{prefix}/candidates/{candidate_id}/#polling">{label}</a>')
+    if wave:
+        from analysis_figures import date_label
+        end = date_label(wave["fieldwork_end"], language, year=True)
+        label = "Sondage" if fr else "Poll"
+        links.append(f'<a href="{escape(wave["page_path_" + language])}">'
+                     f'{label} · {escape(wave["pollster"])} · {end}</a>')
     if not links:
         return ""
     return (f'<nav class="fr27-reading" aria-label="{heading}"><strong>{heading}</strong>'

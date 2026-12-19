@@ -228,6 +228,108 @@ class AnalysisPublicationTests(unittest.TestCase):
             {f"https://france2027.app{route}" for route in self.pages},
         )
 
+    def test_published_rss_matches_archive_and_canonicals(self):
+        from email.utils import parsedate_to_datetime
+        from build_analysis_pages import build_feeds, feed_path, ORIGIN
+        from lxml import html
+
+        records = publications(ROOT)
+        feeds = build_feeds(records)
+        seen = set()
+        for lang, archive in self.archives.items():
+            path = feed_path(lang)
+            self.assertEqual((ROOT / path[1:]).read_text("utf8"), feeds[path])
+            rss = ElementTree.fromstring(feeds[path])
+            self.assertEqual((rss.tag, rss.get("version")), ("rss", "2.0"))
+            channel = rss.find("channel")
+            self.assertEqual(channel.findtext("language"), lang)
+            self.assertEqual(channel.findtext("link"), ORIGIN + archive)
+            self.assertEqual(channel.find("{http://www.w3.org/2005/Atom}link").get("href"), ORIGIN + path)
+            index = html.fromstring(self.pages[archive])
+            paths = [article_paths(record)[lang] for record in records]
+            self.assertEqual(index.xpath('//article[@class="analysis-entry"]//a/@href'), paths)
+            items = channel.findall("item")
+            self.assertEqual(len(items), len(records))
+            for item, record, route in zip(items, records, paths):
+                self.assertEqual(item.findtext("link"), ORIGIN + route)
+                self.assertEqual(item.findtext("title"), record["editions"][lang]["title"])
+                self.assertEqual(item.findtext("description"), record["editions"][lang]["subtitle"])
+                self.assertEqual(parsedate_to_datetime(item.findtext("pubDate")).date().isoformat(),
+                                 record["published_on"])
+                guid = item.find("guid")
+                self.assertEqual(guid.get("isPermaLink"), "false")
+                self.assertNotIn(guid.text, seen)
+                seen.add(guid.text)
+
+            for route in [archive, *paths]:
+                page = html.fromstring(self.pages[route])
+                self.assertEqual(page.xpath('//link[@type="application/rss+xml"]/@href'), [ORIGIN + path])
+                self.assertEqual(page.xpath('//main//a[@type="application/rss+xml"]/@href'), [path])
+                schema, crumbs = [json.loads(s) for s in page.xpath('//script[@type="application/ld+json"]/text()')]
+                self.assertEqual(crumbs["@type"], "BreadcrumbList")
+                self.assertEqual(crumbs["itemListElement"][-1]["item"], ORIGIN + route)
+                self.assertEqual(schema["url"], ORIGIN + route)
+                self.assertEqual(schema["publisher"]["name"], "France 2027 Signal Lab")
+                if route == archive:
+                    self.assertEqual(schema["@type"], "CollectionPage")
+                    self.assertEqual([e["url"] for e in schema["mainEntity"]["itemListElement"]],
+                                     [ORIGIN + p for p in paths])
+                    continue
+                record = records[paths.index(route)]
+                self.assertEqual(schema["@type"], "Article")
+                self.assertEqual(schema.get("dateModified"), record.get("modified_on"))
+                self.assertEqual(schema.get("author", {}).get("name"), record.get("author"))
+                self.assertIn(schema["publisher"]["name"], page.xpath('//p[@class="analysis-byline"]')[0].text_content())
+                links = page.xpath('//nav[@class="fr27-reading"]/a/@href')
+                self.assertEqual(len(links), len(set(links)))
+                self.assertNotIn(route, links)
+                if record.get("poll_wave_id"):
+                    self.assertTrue(any("/sondages/" in href for href in links))
+                for href in links:
+                    parts = urlsplit(href)
+                    destination = ROOT / parts.path.strip("/") / "index.html"
+                    self.assertTrue(destination.is_file(), href)
+                    if parts.fragment:
+                        self.assertIsNotNone(html.parse(str(destination)).find(f'.//*[@id="{parts.fragment}"]'))
+
+    def test_new_article_drafts_and_explicit_revision(self):
+        from build_analysis_pages import build_feeds, feed_path, main
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "candidates").mkdir()
+            (root / "candidates/index.html").write_text('<strong id="fr27-hud-domains-value">1</strong>')
+            entry = {"id": "example", "published_on": "2027-01-02", "research_cutoff": "2027-01-01",
+                     "modified_on": "2027-01-03", "editions": {
+                         lang: {"slug": "example", "title": "A & B", "subtitle": "A < B & C"}
+                         for lang in self.archives}}
+            directory = root / CONTENT / entry["id"]
+            directory.mkdir(parents=True)
+            for lang in self.archives:
+                (directory / f"{lang}.html").write_text("<p>Example</p>")
+            draft = {"id": "draft", "published_on": None, "research_cutoff": "2027-01-01",
+                     "editions": {lang: {"slug": "draft"} for lang in self.archives}}
+            manifest = root / CONTENT / "publications.json"
+            manifest.write_text(json.dumps([draft, entry]))
+            with patch("sys.argv", ["build_analysis_pages.py", "--root", folder]):
+                main()
+            for lang, path in article_paths(entry).items():
+                article = (root / path.strip("/") / "index.html").read_text("utf8")
+                self.assertIn('article:modified_time" content="2027-01-03"', article)
+                self.assertIn('"dateModified": "2027-01-03"', article)
+                self.assertIn('<time datetime="2027-01-03">', article)
+                feed = feed_path(lang)
+                rss = ElementTree.parse(root / feed[1:])
+                self.assertEqual([i.text for i in rss.findall("./channel/item/title")], ["A & B"])
+                entry["editions"][lang]["slug"] = "renamed"
+                updated = ElementTree.fromstring(build_feeds([entry])[feed])
+                self.assertEqual(rss.findtext("./channel/item/guid"), updated.findtext("./channel/item/guid"))
+            manifest.write_text(json.dumps([{**entry, "modified_on": "2026-12-30"}]))
+            with self.assertRaises(ValueError):
+                publications(root)
+
+
     def test_new_publications_are_sorted_by_publication_date(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

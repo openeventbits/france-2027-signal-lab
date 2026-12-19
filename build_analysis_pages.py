@@ -1,5 +1,8 @@
 """Build the static bilingual Analysis archive and article editions."""
 import argparse
+from datetime import datetime, timezone
+from email.utils import format_datetime
+from xml.etree import ElementTree as ET
 from hashlib import sha256
 from html import escape, unescape
 import json
@@ -18,10 +21,87 @@ from urllib.parse import quote, urlencode
 ROOT = Path(__file__).resolve().parent
 ORIGIN = "https://france2027.app"
 SITE_NAME = "France 2027 Signal Lab"
-ARCHIVE_DESCRIPTION = {
-    "fr": "Analyses sourcées de la présidentielle française de 2027.",
-    "en": "Source-linked analysis of the 2027 French presidential election.",
+ARCHIVE_TITLE = {
+    "fr": "Analyses de la présidentielle 2027",
+    "en": "2027 French presidential election analysis",
 }
+ARCHIVE_DESCRIPTION = {
+    "fr": "Comment évoluent les électorats et les rapports de force ? FR27 analyse les sondages et les stratégies des candidats, avec les sources et les graphiques à télécharger.",
+    "en": "How are voters shifting between candidates? Explore FR27’s analysis of French presidential polls and campaign strategies, with original sources and downloadable charts.",
+}
+REPOSITORY = "https://github.com/openeventbits/france-2027-signal-lab"
+
+
+def feed_path(language):
+    return archive_paths()[language] + "feed.xml"
+
+
+def feed_title(language):
+    return "FR27 · " + ARCHIVE_TITLE[language]
+
+
+def build_feeds(records):
+    """Use the same ordered publication manifest as the archive. No build clock."""
+    feeds = {}
+    for lang, archive in archive_paths().items():
+        path = feed_path(lang)
+        rss = ET.Element("rss", version="2.0", attrib={"xmlns:atom": "http://www.w3.org/2005/Atom"})
+        channel = ET.SubElement(rss, "channel")
+        ET.SubElement(channel, "title").text = feed_title(lang)
+        ET.SubElement(channel, "link").text = ORIGIN + archive
+        ET.SubElement(channel, "description").text = ARCHIVE_DESCRIPTION[lang]
+        ET.SubElement(channel, "language").text = lang
+        ET.SubElement(channel, "atom:link", href=ORIGIN + path, rel="self", type="application/rss+xml")
+        for record in records:
+            if not record["published_on"]:
+                continue
+            edition = record["editions"][lang]
+            item = ET.SubElement(channel, "item")
+            ET.SubElement(item, "title").text = edition["title"]
+            ET.SubElement(item, "link").text = ORIGIN + article_paths(record)[lang]
+            # Keep identity independent of future title, date or slug changes.
+            ET.SubElement(item, "guid", isPermaLink="false").text = f'france2027.app:analysis:{lang}:{record["id"]}'
+            # RSS requires a clock even for a date-only publication.
+            clock = record.get("publication_merge_time_utc", "00:00:00")
+            stamp = datetime.strptime(record["published_on"] + " " + clock, "%Y-%m-%d %H:%M:%S")
+            ET.SubElement(item, "pubDate").text = format_datetime(stamp.replace(tzinfo=timezone.utc), usegmt=True)
+            ET.SubElement(item, "description").text = edition["subtitle"]
+        ET.indent(rss)
+        feeds[path] = ET.tostring(rss, encoding="utf-8", xml_declaration=True).decode() + "\n"
+    return feeds
+
+
+def subscribe(language):
+    label = "Suivre les analyses par RSS" if language == "fr" else "Follow analysis via RSS"
+    return (f'<a class="analysis-rss" href="{feed_path(language)}" type="application/rss+xml">'
+            '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">'
+            '<circle cx="3" cy="13" r="1.7" fill="currentColor"/>'
+            '<path d="M2 7a7 7 0 0 1 7 7M2 2a12 12 0 0 1 12 12" stroke="currentColor" stroke-width="2"/>'
+            f'</svg>{label}</a>')
+
+
+def about(language):
+    fr = language == "fr"
+    title = "À propos de FR27" if fr else "About FR27"
+    note = ("France 2027 Signal Lab est un projet indépendant, sans affiliation avec les candidats, "
+            "partis ou instituts étudiés. Chaque analyse renvoie aux sources citées. Pour comparer deux "
+            "sondages, nous examinons les candidatures testées et les dates de terrain."
+            if fr else "France 2027 Signal Lab is an independent project with no affiliation to the candidates, "
+            "parties or polling firms it covers. Each analysis links to its sources. When comparing polls, "
+            "we check who was on each ballot and when the fieldwork took place.")
+    method = "Méthode de recherche" if fr else "Research methods"
+    sources = "Sources et couverture des sondages" if fr else "Poll sources and coverage"
+    fixes = "Signaler une erreur" if fr else "Report an error"
+    guide = "Consignes de correction" if fr else "Correction guidelines"
+    prefix = "" if fr else "/en"
+    return f"""      <aside class="analysis-about" aria-labelledby="about-fr27">
+        <h2 id="about-fr27">{title}</h2>
+        <p>{note}</p>
+        <div><a href="{REPOSITORY}#research-design">{method}</a>
+          <a href="{prefix}/sondages/#poll-coverage">{sources}</a>
+          <a href="{REPOSITORY}/blob/main/CONTRIBUTING.md#issues">{guide}</a>
+          <a href="{REPOSITORY}/issues/new">{fixes}</a></div>
+      </aside>"""
 
 
 def load_json(path):
@@ -29,16 +109,19 @@ def load_json(path):
 
 
 def metadata_line(record, language):
-    parts = []
+    fr = language == "fr"
+    publisher = "Publié par" if fr else "Published by"
+    parts = [f'<span>{publisher} <strong>{SITE_NAME}</strong></span>']
     if record.get("author"):
-        parts.append(escape(record["author"]))
-    if record["published_on"]:
-        value = record["published_on"]
-        parts.append(f'<time datetime="{value}">{date_label(value, language, year=True)}</time>')
-    return '<p class="analysis-byline">' + " · ".join(parts) + "</p>" if parts else ""
+        parts.insert(0, escape(record["author"]))
+    for key in ("published_on", "modified_on"):
+        if value := record.get(key):
+            label = "" if key == "published_on" else ("Mis à jour le " if fr else "Updated ")
+            parts.append(f'<span>{label}<time datetime="{value}">{date_label(value, language, year=True)}</time></span>')
+    return '<p class="analysis-byline">' + "".join(parts) + "</p>"
 
 
-def render_page(language, paths, title, description, content, domains, *, record=None):
+def render_page(language, paths, title, description, content, domains, *, record=None, records=()):
     path = paths[language]
     canonical = ORIGIN + path
     alternate = "".join(
@@ -48,6 +131,9 @@ def render_page(language, paths, title, description, content, domains, *, record
     locale_code = COPY[language]["og_locale"]
     locale_alternate = COPY["en" if language == "fr" else "fr"]["og_locale"]
     page_title = f"{title} — {SITE_NAME}"
+    if record:
+        election = "Présidentielle 2027" if language == "fr" else "French election 2027"
+        page_title = f"{title} — {election} | FR27"
     cover = record["editions"][language].get("cover") if record else None
     image = f'{ORIGIN}{cover["path"]}' if cover else f"{ORIGIN}/assets/og-cover.png"
     image_alt = cover["alt"] if cover else SITE_NAME
@@ -65,6 +151,20 @@ def render_page(language, paths, title, description, content, domains, *, record
         "url": canonical,
         "publisher": {"@type": "Organization", "name": SITE_NAME},
     }
+    schema["@id"] = canonical + ("#article" if record else "#collection")
+    schema["publisher"]["url"] = ORIGIN + "/"
+    if record:
+        schema["mainEntityOfPage"] = canonical
+        schema["isPartOf"] = {"@id": ORIGIN + archive_paths()[language] + "#collection"}
+    else:
+        schema["mainEntity"] = {
+            "@type": "ItemList", "numberOfItems": len(records),
+            "itemListElement": [
+                {"@type": "ListItem", "position": i, "name": row["editions"][language]["title"],
+                 "url": ORIGIN + article_paths(row)[language]}
+                for i, row in enumerate(records, 1)
+            ],
+        }
     if cover:
         schema["image"] = image
     if record and record.get("author"):
@@ -73,6 +173,9 @@ def render_page(language, paths, title, description, content, domains, *, record
     if record and record["published_on"]:
         schema["datePublished"] = record["published_on"]
         published = f'  <meta property="article:published_time" content="{record["published_on"]}">\n'
+    if record and record.get("modified_on"):
+        schema["dateModified"] = record["modified_on"]
+        published += f'  <meta property="article:modified_time" content="{record["modified_on"]}">\n'
     structured = json.dumps(schema, ensure_ascii=False).replace("<", "\\u003c")
     header = render_candidate_masthead(language, COPY[language], paths=paths)
     site_label = "Fil d’Ariane" if language == "fr" else "Breadcrumb"
@@ -80,6 +183,14 @@ def render_page(language, paths, title, description, content, domains, *, record
     section, archive = ARCHIVES[language]
     home_path = "/" if language == "fr" else "/en/"
     crumb = f'<a href="{archive}">{section}</a>' if record else f'<span aria-current="page">{section}</span>'
+    trail = [(COPY[language]["home"], home_path), (ARCHIVE_TITLE[language], archive)]
+    if record:
+        trail.append((title, path))
+    breadcrumb = json.dumps({
+        "@context": "https://schema.org", "@type": "BreadcrumbList",
+        "itemListElement": [{"@type": "ListItem", "position": i, "name": name, "item": ORIGIN + url}
+                            for i, (name, url) in enumerate(trail, 1)],
+    }, ensure_ascii=False).replace("<", "\\u003c")
     document = f"""<!doctype html>
 <html lang="{language}">
 <head>
@@ -89,6 +200,7 @@ def render_page(language, paths, title, description, content, domains, *, record
   <meta name="description" content="{escape(description)}">
   <link rel="canonical" href="{canonical}">
 {alternate}  <link rel="alternate" hreflang="x-default" href="{ORIGIN}{paths["fr"]}">
+  <link rel="alternate" type="application/rss+xml" title="{escape(feed_title(language))}" href="{ORIGIN}{feed_path(language)}">
   {FR27_FAVICON_MARKUP}
   <meta name="theme-color" content="#050b14">
   <meta name="color-scheme" content="dark">
@@ -108,6 +220,7 @@ def render_page(language, paths, title, description, content, domains, *, record
   <meta name="twitter:image:alt" content="{escape(image_alt)}">
   <title>{escape(page_title)}</title>
   <script type="application/ld+json">{structured}</script>
+  <script type="application/ld+json">{breadcrumb}</script>
   <link rel="stylesheet" href="/assets/fr27-ui.css">
   <link rel="stylesheet" href="/assets/candidate-page-shell.css">
   <link rel="stylesheet" href="/assets/candidate-page.css">
@@ -124,6 +237,7 @@ def render_page(language, paths, title, description, content, domains, *, record
     <nav class="candidate-hub-breadcrumb" aria-label="{site_label}"><a href="{home_path}">{COPY[language]["home"]}</a><span aria-hidden="true">/</span>{crumb}</nav>
     <main id="analysis-main" tabindex="-1">
 {content}
+{about(language)}
     </main>
   </div>
   {render_candidate_hud(language, domains)}
@@ -135,24 +249,45 @@ def render_page(language, paths, title, description, content, domains, *, record
 
 
 def archive_content(language, records):
-    section, _ = ARCHIVES[language]
-    action = "Lire l’analyse" if language == "fr" else "Read the analysis"
+    fr = language == "fr"
+    latest = "Dernière analyse" if fr else "Latest analysis"
+    earlier = "Analyses précédentes" if fr else "Earlier analysis"
+    action = "Lire l’analyse" if fr else "Read analysis"
     items = []
-    for record in records:
+    for i, record in enumerate(records):
         edition = record["editions"][language]
         path = article_paths(record)[language]
-        items.append(f"""      <li class="candidate-hub-card analysis-entry">
-        <h2><a href="{path}">{escape(edition["title"])}</a></h2>
-        {metadata_line(record, language)}
-        <p>{escape(edition["subtitle"])}</p>
-        <a class="analysis-read-link" href="{path}" aria-label="{action} — {escape(edition["title"])}">{action} <span aria-hidden="true">→</span></a>
-      </li>""")
-    return f"""      <div class="candidate-hub-intro">
-        <div class="candidate-hub-title-row"><h1>{section}</h1></div>
-      </div>
-      <ul class="analysis-directory">
-{chr(10).join(items)}
-      </ul>"""
+        cover = edition.get("cover")
+        image = ""
+        if cover:
+            load = 'loading="lazy"' if i else 'fetchpriority="high"'
+            image = f'<img src="{escape(cover["path"])}" width="1200" height="630" alt="" {load}>'
+        tag = "h3" if i else "h2"
+        label = "" if i else f'<span class="analysis-kicker">{latest}</span>'
+        items.append(f"""        <article class="analysis-entry">
+          {image}
+          <div>{label}
+            <{tag}><a href="{path}">{escape(edition["title"])}</a></{tag}>
+            {metadata_line(record, language)}
+            <p class="analysis-summary">{escape(edition["subtitle"])}</p>
+            <span class="analysis-read-link" aria-hidden="true">{action} →</span>
+          </div>
+        </article>""")
+    archive = ""
+    if len(items) > 1:
+        archive = f"""        <h2 class="analysis-earlier">{earlier}</h2>
+        <div class="analysis-directory">
+{chr(10).join(items[1:])}
+        </div>"""
+    return f"""      <div class="analysis-index">
+        <header class="analysis-intro">
+          <h1>{ARCHIVE_TITLE[language]}</h1>
+          <p>{ARCHIVE_DESCRIPTION[language]}</p>
+          {subscribe(language)}
+        </header>
+{items[0] if items else ""}
+{archive}
+      </div>"""
 
 
 SHARE_COPY = {
@@ -197,6 +332,7 @@ def article_sharing(record, language):
             <p class="analysis-share-status" role="status"></p>
           </section>
           <a class="analysis-return" href="{archive_paths()[language]}"><span aria-hidden="true">←</span> {back}</a>
+          {subscribe(language)}
         </div>"""
 
 
@@ -242,9 +378,14 @@ def chart_actions(record, language, chart, root):
     return chart.replace("</figcaption>", controls.lstrip() + "\n  </figcaption>")
 
 
-def article_content(record, language, directory, records=(), *, root=ROOT):
+def article_content(record, language, directory, records=(), *, root=ROOT, waves):
     edition = record["editions"][language]
     body = (directory / f"{language}.html").read_text(encoding="utf-8").strip()
+    wave = None
+    if record.get("poll_wave_id"):
+        wave = waves[record["poll_wave_id"]]
+        if not any(row["source_url"] in body for row in wave["scenarios"]):
+            raise ValueError(f'Uncited poll for {record["id"]} ({language})')
     if record.get("figures"):
         charts = render_figures(
             load_json(directory / "data.json"), load_json(directory / f"figures.{language}.json"), language,
@@ -266,7 +407,7 @@ def article_content(record, language, directory, records=(), *, root=ROOT):
 {body}
         </div>
 {article_sharing(record, language)}
-{related_reading(records, language, record.get("candidate_id"), current=record)}
+{related_reading(records, language, record.get("candidate_id"), current=record, wave=wave)}
       </article>"""
 
 
@@ -276,16 +417,19 @@ def build_pages(root):
     domains = int(re.search(r'id="fr27-hud-domains-value">([0-9]+)</strong>',
                            (root / "candidates/index.html").read_text(encoding="utf-8"))[1])
     pages = {}
+    waves = {}
+    if any(row.get("poll_wave_id") for row in records):
+        waves = {w["wave_id"]: w for w in load_json(root / "poll_explorer.json")["waves"]}
     for language, path in archive_paths().items():
-        pages[path] = render_page(language, archive_paths(), ARCHIVES[language][0],
-                                  ARCHIVE_DESCRIPTION[language], archive_content(language, records), domains)
+        pages[path] = render_page(language, archive_paths(), ARCHIVE_TITLE[language],
+                                  ARCHIVE_DESCRIPTION[language], archive_content(language, records), domains, records=records)
         for record in records:
             paths = article_paths(record)
             edition = record["editions"][language]
             directory = root / CONTENT / record["id"]
             pages[paths[language]] = render_page(
                 language, paths, edition["title"], edition["subtitle"],
-                article_content(record, language, directory, records, root=root), domains, record=record,
+                article_content(record, language, directory, records, root=root, waves=waves), domains, record=record,
             )
     return pages
 
@@ -295,8 +439,12 @@ def main():
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    for route, document in build_pages(args.root).items():
-        path = args.root / route.strip("/") / "index.html"
+    outputs = build_pages(args.root)
+    outputs.update(build_feeds(publications(args.root)))
+    for route, document in outputs.items():
+        path = args.root / route.strip("/")
+        if route.endswith("/"):
+            path /= "index.html"
         if path.is_file() and path.read_text(encoding="utf-8") == document:
             continue
         if args.check:
