@@ -26,8 +26,8 @@ ARCHIVE_TITLE = {
     "en": "2027 French presidential election analysis",
 }
 ARCHIVE_DESCRIPTION = {
-    "fr": "Comment évoluent les électorats et les rapports de force ? FR27 analyse les sondages et les stratégies des candidats, avec les sources et les graphiques à télécharger.",
-    "en": "How are voters shifting between candidates? Explore FR27’s analysis of French presidential polls and campaign strategies, with original sources and downloadable charts.",
+    "fr": f"Comment évoluent les électorats et les rapports de force ? {SITE_NAME} analyse les sondages et les stratégies des candidats, avec les sources et les graphiques à télécharger.",
+    "en": f"How are voters shifting between candidates? Explore {SITE_NAME}’s analysis of French presidential polls and campaign strategies, with original sources and downloadable charts.",
 }
 REPOSITORY = "https://github.com/openeventbits/france-2027-signal-lab"
 
@@ -37,7 +37,7 @@ def feed_path(language):
 
 
 def feed_title(language):
-    return "FR27 · " + ARCHIVE_TITLE[language]
+    return f"{SITE_NAME} · {ARCHIVE_TITLE[language]}"
 
 
 def build_feeds(records):
@@ -82,7 +82,7 @@ def subscribe(language):
 
 def about(language):
     fr = language == "fr"
-    title = "À propos de FR27" if fr else "About FR27"
+    title = f"À propos de {SITE_NAME}" if fr else f"About {SITE_NAME}"
     note = ("France 2027 Signal Lab est un projet indépendant, sans affiliation avec les candidats, "
             "partis ou instituts étudiés. Chaque analyse renvoie aux sources citées. Pour comparer deux "
             "sondages, nous examinons les candidatures testées et les dates de terrain."
@@ -133,7 +133,7 @@ def render_page(language, paths, title, description, content, domains, *, record
     page_title = f"{title} — {SITE_NAME}"
     if record:
         election = "Présidentielle 2027" if language == "fr" else "French election 2027"
-        page_title = f"{title} — {election} | FR27"
+        page_title = f"{title} — {election} | {SITE_NAME}"
     cover = record["editions"][language].get("cover") if record else None
     image = f'{ORIGIN}{cover["path"]}' if cover else f"{ORIGIN}/assets/og-cover.png"
     image_alt = cover["alt"] if cover else SITE_NAME
@@ -240,7 +240,7 @@ def render_page(language, paths, title, description, content, domains, *, record
 {about(language)}
     </main>
   </div>
-  {render_candidate_hud(language, domains)}
+  {render_candidate_hud(language, domains, project_name=SITE_NAME)}
 </body>
 </html>
 """

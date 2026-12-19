@@ -42,10 +42,11 @@ def brief(row):
             lead = title.removeprefix("Historique — ").split(" — ")[0]
         if "history" in kind:
             label += tr("  /  HISTORIQUE", "  /  HISTORY")
-    return dict(label=label, color=color, lead=lead, note=note, lang=row["language"].upper())
+    return dict(label=label, color=color, lead=lead, note=note, lang=row["language"].upper(),
+                analysis=family == "analysis")
 
 
-DRAW = """({label, color, lead, note, lang}) => {
+DRAW = """({label, color, lead, note, lang, analysis}) => {
   const canvas = document.createElement("canvas");
   canvas.width = 1200; canvas.height = 630;
   const g = canvas.getContext("2d");
@@ -64,8 +65,12 @@ DRAW = """({label, color, lead, note, lang}) => {
     g.beginPath();g.arc(1088,320,55+i*46,Math.PI*.1,Math.PI*.5);g.stroke();
   }
   g.fillStyle=color;g.beginPath();g.arc(1088,320,14,0,2*Math.PI);g.fill();
-  set(50);text("FR27",62,92,color);
-  set(35);text("FRANCE 2027 SIGNAL LAB",224,90);
+  if (analysis) {
+    set(42);text("France 2027 Signal Lab",62,92,color);
+  } else {
+    set(50);text("FR27",62,92,color);
+    set(35);text("FRANCE 2027 SIGNAL LAB",224,90);
+  }
   set(35);text(lang,1084,90,color);
   line(62,124,1076,2,"#2b5067");
   fit(label,38,860);text(label,64,195,color);
@@ -114,8 +119,9 @@ def main():
             digest = sha256(raw).hexdigest()
             name = row["family"] + "-" + row["language"] + "-" + digest[:16] + ".png"
             (args.dest / name).write_bytes(raw)
+            brand = "France 2027 Signal Lab" if b["analysis"] else "FR27"
             result[row["path"]] = dict(file=name, sha256=digest, title=row["title"],
-                                      alt="FR27 · " + " · ".join(b[k] for k in ("label","lead","note")))
+                                      alt=brand + " · " + " · ".join(b[k] for k in ("label","lead","note")))
         browser.close()
     (args.dest / "cards.json").write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n", "utf8", newline="\n")
     print(len(result), "route previews,", len({i['file'] for i in result.values()}), "distinct images")
