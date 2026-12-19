@@ -35,6 +35,11 @@ class ReviewedCommissionWavesTests(unittest.TestCase):
             if number == "10424":
                 self.assertEqual(decision, {"state": "unresolved", "method": BOUNDED, "matched_event_ids": []})
                 self.assertEqual([row["published_bound"] for row in record["documentary_obligations"]], ["<1%"] * 3)
+            elif number == "10371":
+                self.assertEqual(decision["state"], "unresolved")
+                self.assertEqual(record["documentary_obligations"][0]["candidates"][5],
+                                 {"name": "Karim Bouamrane", "score": "<1%"})
+                self.assertEqual([r["page"] for r in record["observations"]], [14, 15, 16, 17])
             elif number in ("10433", "10434"):
                 self.assertEqual(decision["state"], "unresolved")
                 self.assertEqual([item["candidates"][0]["score"] for item in record["documentary_obligations"]],
@@ -72,6 +77,29 @@ class ReviewedCommissionWavesTests(unittest.TestCase):
                 admit_reviewed_waves(first, runoff, changed, registry)
         with patch("reviewed_commission_waves.REVIEW_SHA256", "0" * 64), self.assertRaisesRegex(ValueError, "catalog"):
             load_review()
+
+    def test_opinionway_second_hypothesis_matches_published_column_and_replays(self):
+        import re
+        from pypdf import PdfReader
+
+        pdf = PdfReader(ROOT / "test_fixtures/fr27_polling/commission-10371.pdf")
+        self.assertIn("Karim Bouamrane <1%", pdf.pages[12].extract_text())
+        page = pdf.pages[13].extract_text().split("N’expriment")[0]
+        rows = re.findall(r"^(.+?) (\d+)%(?: \d+%){8}\s*$", page, re.MULTILINE)
+        self.assertEqual(len(rows), 13)
+        [event] = [row for row in self.first if row.get("official_notice_id") == "commission:10371"]
+        self.assertEqual(event["candidates"], [{"name": name, "score": int(score)} for name, score in rows])
+        self.assertEqual(event["sample_size"], 964)
+        self.assertIn("Expriment un vote : 600 personnes", page)
+        self.assertEqual(self.review["10371"]["observations"][0]["bases"]["expressed_certain_voters"], 600)
+        before = [row for row in self.first if row != event]
+        with self.assertRaisesRegex(ValueError, "previous admission"):
+            admit_reviewed_waves(before, self.runoff, self.registry, self.registry)
+        previous = copy.deepcopy(self.registry)
+        notice = next(n for n in previous["notices"] if n["notice_id"] == "commission:10371")
+        notice["coverage"]["method"] = "no_exact_published_wave"
+        self.assertEqual(admit_reviewed_waves(before, self.runoff, self.registry, previous),
+                         (self.first, self.runoff, {"commission:10371": 1}))
 
     def test_december_rounds_bases_and_retention(self):
         first, runoff, _ = admit_reviewed_waves(self.first, self.runoff, self.registry, self.registry)

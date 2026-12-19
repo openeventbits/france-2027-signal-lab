@@ -107,20 +107,20 @@ def reviewed_citations():
             members = [event for event in events if [event.get(field) for field in fields] == package["key"]]
             expected_ids = package["event_ids"]
             if sorted(event["event_id"] for event in members) != expected_ids:
-                if review["notice_id"] != "commission:10404":
+                if review["notice_id"] not in {"commission:10404", "commission:10371"}:
                     raise ValueError(f"{review['notice_id']}: reviewed poll membership changed")
                 from reviewed_commission_waves import canonical_digest, load_review
 
-                successor = load_review()["10404"]
+                successor = load_review()[review["notice_id"].split(":")[1]]
                 new_members = [event for event in members if event["event_id"] not in expected_ids]
-                [h1] = [row for row in successor["observations"] if "admission" in row]
+                [addition] = [row for row in successor["observations"] if "admission" in row]
                 identity = successor["identity"]
                 notice = next(row for row in notices if row["notice_id"] == review["notice_id"])
                 if (len(new_members) != 1
-                    or canonical_digest(new_members[0]) != h1["event_sha256"]
+                    or canonical_digest(new_members[0]) != addition["event_sha256"]
                     or any(notice.get(key) != value for key, value in identity.items())
-                    or sorted(event["event_id"] for event in members) != sorted([*expected_ids, h1["event_id"]])):
-                    raise ValueError("commission:10404: reviewed poll membership changed")
+                    or sorted(event["event_id"] for event in members) != sorted([*expected_ids, addition["event_id"]])):
+                    raise ValueError(f"{review['notice_id']}: reviewed poll membership changed")
             linked_events.extend(event["event_id"] for event in members if event["source_url"] == legacy)
             package_keys.append(json.dumps(package["key"], ensure_ascii=False, separators=(",", ":")))
         # Verify all and only the reviewed events still carry the exact retained citation.

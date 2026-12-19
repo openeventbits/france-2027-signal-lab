@@ -2510,6 +2510,8 @@ def main() -> None:
     validate_registry_retention(previous_registry, discovery.registry)
 
     generated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    if args.wikipedia_source == "french":
+        discovery.registry["coverage_checked_on"] = generated_at[:10]
     source_metadata = {
         "page_url": (
             FRENCH_SOURCE_URL

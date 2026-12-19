@@ -2699,3 +2699,39 @@ body {
   .fr27-recent-polls a span:last-child { grid-area: 1 / 2 / 3 / 3; align-self: center; }
 }
 .fr27-recent-polls p { color: #b4cdda; font-size: 13px; line-height: 1.5; margin: 10px 0 0; }
+
+.fr27-coverage {
+  margin: 0 0 16px;
+  padding: 0 14px;
+  border: 1px solid #31566b;
+  border-radius: 10px;
+  background: #0a1d2c;
+  color: #c4d9e5;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.fr27-coverage summary { cursor: pointer; padding: 11px 0; }
+.fr27-coverage summary, .fr27-coverage a { scroll-margin-block: 125px 160px; }
+.fr27-coverage summary::marker, .fr27-coverage a { color: #60dfff; }
+.fr27-coverage strong { color: #f0f7ff; }
+.fr27-coverage b { color: #ffda92; }
+.fr27-coverage summary b { display: inline-block; margin-inline-start: 12px; }
+.fr27-coverage summary span { display: block; margin-top: 3px; font-size: 13px; }
+.fr27-coverage summary:focus-visible, .fr27-coverage a:focus-visible {
+  outline: 2px solid #ffe398;
+  outline-offset: 3px;
+}
+.fr27-coverage a { display: inline-block; padding-block: 4px; text-decoration: underline; }
+.fr27-coverage p, .fr27-coverage ul { margin: 0 0 10px; padding: 0; }
+.fr27-coverage li {
+  display: grid;
+  grid-template-columns: minmax(220px, 33%) 1fr;
+  gap: 12px;
+  border-top: 1px solid #31566b;
+  padding: 12px 0;
+}
+@media (max-width: 680px) {
+  .fr27-coverage li { grid-template-columns: 1fr; gap: 3px; }
+  .fr27-coverage summary b { display: block; margin: 3px 0; }
+}

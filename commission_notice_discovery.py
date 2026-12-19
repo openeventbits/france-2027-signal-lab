@@ -584,6 +584,16 @@ def classify_listing(record: dict[str, Any]) -> ListingDecision:
     )
 
 
+# Odoxa, pp. 2–3. Q5 is retrospective and Q6 quotes a remark about
+# 2027. Neither asks for a candidate choice. Never extend this decision
+# to another document with similar wording, even at the same URL.
+FAMILY_DISCUSSIONS_SHA256 = "fe8488303ce709596665a8d78dd6d4e756a30327cd0ebda7e52ea9994f633621"
+FAMILY_DISCUSSIONS_REASON = (
+    "Reviewed questions 5 and 6 concern family discussions and a quotation "
+    "about 2027, with no presidential ballot question"
+)
+
+
 def confirm_document_eligibility(text: str) -> tuple[bool, list[str], str]:
     """Require explicit 2027 presidential voting-intention evidence."""
     normalized = normalize_text(text)
@@ -828,6 +838,13 @@ def validate_registry(payload: Any) -> None:
         raise CommissionNoticeError("notice registry has an unexpected source")
     if payload.get("index_url") != INDEX_URL:
         raise CommissionNoticeError("notice registry has an unexpected index_url")
+    if "coverage_checked_on" in payload:
+        try:
+            checked = payload["coverage_checked_on"]
+            if date.fromisoformat(checked).isoformat() != checked:
+                raise ValueError
+        except (TypeError, ValueError) as error:
+            raise CommissionNoticeError("invalid coverage_checked_on date") from error
     notices = payload.get("notices")
     if not isinstance(notices, list):
         raise CommissionNoticeError("notice registry notices must be a list")
@@ -1116,7 +1133,14 @@ def discover_registry(
 
         record.pop("survey_metadata", None)
         record["confirmed_rounds"] = rounds
-        if eligible:
+        reviewed_non_vote = (
+            record["content_sha256"] == FAMILY_DISCUSSIONS_SHA256
+            and not rounds and not decision.strongly_eligible
+        )
+        if reviewed_non_vote:
+            record["classification"] = "excluded_non_voting"
+            record["classification_reason"] = FAMILY_DISCUSSIONS_REASON
+        elif eligible:
             record["classification"] = "eligible"
             record["classification_reason"] = document_reason
         elif decision.strongly_eligible:
@@ -1145,7 +1169,7 @@ def discover_registry(
             record["classification"] = "excluded_non_voting"
             record["classification_reason"] = document_reason
         if (
-            record["classification"] in {"eligible", "unsupported"}
+            (reviewed_non_vote or record["classification"] in {"eligible", "unsupported"})
             and survey_metadata is not None
         ):
             record["survey_metadata"] = survey_metadata
