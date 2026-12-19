@@ -7,6 +7,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+from introduction_links import introduction_link
 from poll_source_tables import load_source_tables, published_source_pages
 from build_poll_explorer import directory_entries
 from poll_hub_coverage import render_coverage
@@ -479,7 +480,8 @@ def render_source_links(language, waves=None):
             + ("Preuves documentaires avec valeurs littérales, dont &lt;1%. Ces tableaux ne sont pas des vagues numériques et ne participent pas aux tendances du Polling Lab."
                if fr else "Documentary evidence with literal values, including &lt;1%. These tables are not numerical waves and do not enter Polling Lab trends.")
             + '</p><ul>' + ''.join(links) + '</ul></div></section>\n'
-            + render_historical_archive(language, waves) + '\n' + SOURCE_END)
+            + render_historical_archive(language, waves)
+            + f'\n<p class="polling-inspector-empty">{introduction_link(language)}</p>\n' + SOURCE_END)
 
 
 def render_historical_archive(language, waves=None):

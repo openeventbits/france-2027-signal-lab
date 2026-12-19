@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 
 from analysis_figures import date_label, render_figures
+from introduction_links import introduction_link
 from candidate_hub import COPY, FR27_FAVICON_MARKUP, render_candidate_masthead, render_candidate_hud
 from fr27_section_launcher import install_section_launcher
 from analysis_links import (
@@ -80,7 +81,7 @@ def subscribe(language):
             f'</svg>{label}</a>')
 
 
-def about(language):
+def about(language, *, archive=False):
     fr = language == "fr"
     title = f"À propos de {SITE_NAME}" if fr else f"About {SITE_NAME}"
     note = ("France 2027 Signal Lab est un projet indépendant, sans affiliation avec les candidats, "
@@ -97,7 +98,7 @@ def about(language):
     return f"""      <aside class="analysis-about" aria-labelledby="about-fr27">
         <h2 id="about-fr27">{title}</h2>
         <p>{note}</p>
-        <div><a href="{REPOSITORY}#research-design">{method}</a>
+        <div>{introduction_link(language) if archive else ""}<a href="{REPOSITORY}#research-design">{method}</a>
           <a href="{prefix}/sondages/#poll-coverage">{sources}</a>
           <a href="{REPOSITORY}/blob/main/CONTRIBUTING.md#issues">{guide}</a>
           <a href="{REPOSITORY}/issues/new">{fixes}</a></div>
@@ -237,7 +238,7 @@ def render_page(language, paths, title, description, content, domains, *, record
     <nav class="candidate-hub-breadcrumb" aria-label="{site_label}"><a href="{home_path}">{COPY[language]["home"]}</a><span aria-hidden="true">/</span>{crumb}</nav>
     <main id="analysis-main" tabindex="-1">
 {content}
-{about(language)}
+{about(language, archive=record is None)}
     </main>
   </div>
   {render_candidate_hud(language, domains, project_name=SITE_NAME)}

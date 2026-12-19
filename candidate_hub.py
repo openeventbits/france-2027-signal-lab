@@ -6,6 +6,7 @@ import html
 import json
 from typing import Any
 
+from introduction_links import introduction_link
 from candidate_portraits import thumbnail_attributes
 from candidate_page_contract import (
     ARCHIVED_CANDIDACY_STATUSES,
@@ -755,6 +756,7 @@ def render_hub(
         aria-expanded="false">{_h(potential_label)}</button>
     </div>
 
+    <p class="candidate-hub-breadcrumb">{introduction_link(lang)}</p>
 {render_candidate_hud(lang, hud_metrics["domains"])}
   </main>
 </body>

@@ -1,0 +1,130 @@
+name: Publish introductions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "build_introductions.py"
+      - "introduction_links.py"
+      - "assets/intro/style.css"
+      - "assets/intro/intro.js"
+      - "assets/intro/signal.svg"
+      - "analysis_links.py"
+      - "content/analysis/publications.json"
+      - "issue_coverage_history.json"
+      - "issue_pages_manifest.json"
+      - "agenda_pages_manifest.json"
+      - "poll_explorer.json"
+      - "candidates/index.html"
+      - "en/candidates/index.html"
+      - ".github/workflows/publish-introductions.yml"
+  # Bot pushes can skip push handlers. Follow the final producers directly.
+  workflow_run:
+    workflows:
+      - "Update polls"
+      - "Update candidate universe"
+      - "Publish candidate family"
+      - "Publish issue family"
+      - "Publish agenda family"
+    types: [completed]
+    branches: [main]
+  schedule:
+    # Recover after missed or depth-limited workflow chains.
+    - cron: "37 2,8,14,20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: production-data-update
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  introductions:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.event != 'pull_request'))
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Check current publication
+        id: compare
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check lxml
+          if python -B build_introductions.py --check; then
+            echo "Both introductions and sharing images are current."
+          else
+            echo "refresh=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Rebuild and verify the bilingual publication
+        if: steps.compare.outputs.refresh == 'true'
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check playwright==1.55.0 'pandas>=2.3,<4' pypdf tzdata
+          python -m playwright install chromium
+          python -B build_introductions.py
+          python -B build_introductions.py --check
+          python -B build_route_registry.py --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --check
+          python -B build_sitemaps.py
+          python -B build_sitemaps.py --check
+          python -B -m unittest test_introductions test_production_publication_queue
+      - name: Commit only the verified introduction outputs
+        id: publish
+        if: steps.compare.outputs.refresh == 'true'
+        run: |
+          set -euo pipefail
+          python -B - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          before = json.loads(subprocess.check_output(["git", "show", "HEAD:route_registry.json"]))
+          after = json.loads(Path("route_registry.json").read_text("utf8"))
+          for registry in (before, after):
+              registry["routes"] = [r for r in registry["routes"]
+                                    if r["route_id"] not in {"introduction:fr", "introduction:en"}]
+          if before != after:
+              raise SystemExit("Unexpected change to another route or the registry census")
+          PY
+          git add -- home/index.html en/home/index.html assets/intro/cards.json \
+            assets/intro/share-fr.png assets/intro/share-en.png \
+            route_registry.json sitemap-core.xml sitemap.xml
+          git diff --cached --check
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh bilingual introductions"
+          # Never transplant generated data across an intervening source change.
+          git fetch origin main
+          test "$(git rev-parse HEAD^)" = "$(git rev-parse FETCH_HEAD)" || {
+            echo "Main advanced. Leave the new snapshot to the next queued or scheduled run."
+            exit 1
+          }
+          git push origin HEAD:main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+      - name: Request GitHub Pages build
+        if: steps.publish.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
