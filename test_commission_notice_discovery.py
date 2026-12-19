@@ -176,6 +176,32 @@ class IndexParsingTests(unittest.TestCase):
 
 
 class EligibilityTests(unittest.TestCase):
+    def test_retrospective_vote_and_quotation_do_not_make_a_ballot(self):
+        root = Path(__file__).parent
+        notice = next(n for n in load_registry(root / "commission_notice_registry.json")["notices"]
+                      if n["notice_id"] == "commission:10439")
+        pdf = (root / "test_fixtures/fr27_polling/commission-10439.pdf").read_bytes()
+        listing = index_html((notice["listed_url"], notice["title"])).replace("Juillet", "Décembre")
+
+        def replay(content):
+            def fetch(url, method):
+                if url == INDEX_URL:
+                    return FetchResult(listing.encode("latin1"), url, "text/html")
+                return FetchResult(content, notice["resolved_url"], "application/pdf")
+
+            return discover_registry(empty_registry(), fetch=fetch).registry["notices"][0]
+
+        current = replay(pdf)
+        self.assertEqual(current["classification"], "excluded_non_voting")
+        self.assertNotIn("coverage", current)
+        for field in ("content_sha256", "classification_reason", "survey_metadata", "classification"):
+            self.assertEqual(current[field], notice[field])
+        # Even a valid PDF with the same questions at that URL must be reviewed
+        # again if the authenticated bytes change.
+        self.assertEqual(replay(pdf + b"\n")["coverage"]["state"], "unresolved")
+        with self.assertRaises(CommissionNoticeError):
+            validate_registry(dict(empty_registry(), coverage_checked_on="2026-02-30"))
+
     def record(self, title, category="Pres"):
         return {"title": title, "category": category}
 

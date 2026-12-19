@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 from poll_source_tables import load_source_tables, published_source_pages
 from build_poll_explorer import directory_entries
+from poll_hub_coverage import render_coverage
 
 
 ROOT = Path(__file__).resolve().parent
@@ -444,7 +445,7 @@ def render_hub(
     marker = '<section class="polling-metrics"'
     if document.count(marker) != 1:
         raise StaticPollHubError("Expected one coverage section")
-    intro = recent_polls(entries, language)
+    intro = recent_polls(entries, language) + "\n" + render_coverage(waves, language, format_date)
     return document.replace(marker, f"{START}\n{intro}\n{END}\n    {marker}", 1)
 
 

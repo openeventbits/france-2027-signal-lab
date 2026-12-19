@@ -101,7 +101,7 @@ jobs:
           import tempfile
           from pathlib import Path
 
-          from commission_notice_discovery import validate_registry
+          from commission_notice_discovery import atomic_write_registry, validate_registry
           from fetch_polls import (
               filter_rejected_poll_waves,
               load_poll_wave_overrides,
@@ -350,7 +350,13 @@ jobs:
               != semantic_runoff_payload(current_closest)
           )
 
-          registry_changed = current_registry != fetched_registry
+          # A new check date alone should refresh the hubs without replacing
+          # poll datasets or advancing their generation timestamps.
+          checked_registry = dict(current_registry)
+          checked_registry["coverage_checked_on"] = fetched_registry["coverage_checked_on"]
+          registry_changed = checked_registry != fetched_registry
+          if not changed and not registry_changed and current_registry != checked_registry:
+              atomic_write_registry(registry_path, fetched_registry)
           changed = changed or registry_changed
 
           with Path(os.environ["GITHUB_OUTPUT"]).open(

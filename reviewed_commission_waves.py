@@ -15,7 +15,7 @@ from poll_contract import normalize_identity
 ROOT = Path(__file__).resolve().parent
 REVIEW = ROOT / "fr27_reviewed_commission_waves.json"
 PDF_DIR = ROOT / "test_fixtures/fr27_polling"
-REVIEW_SHA256 = "f497741362be3dbbe880dd19ff2e16de080ce200f00014dc5d9de34da258fb14"
+REVIEW_SHA256 = "0393ac1192a294523102aef9f11c678392d0f2a14358b29c7abb3802df42bec2"
 COMPLETE = "reviewed_exact_presidential_wave_configurations"
 BOUNDED = "reviewed_10424_published_bounds_without_complete_point_scores"
 
@@ -121,6 +121,7 @@ def reconcile_reviewed_waves(registry, events):
 def reviewed_decision(record):
     if "documentary_obligations" in record:
         return unresolved_coverage({
+            "commission:10371": "reviewed_first_round_bouamrane_below_one_percent",
             "commission:10424": BOUNDED,
             "commission:10433": "reviewed_10433_first_round_arthaud_below_one_percent",
             "commission:10434": "reviewed_10434_h2_h4_arthaud_source_dash",

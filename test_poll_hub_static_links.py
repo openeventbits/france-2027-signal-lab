@@ -12,6 +12,37 @@ ROOT = Path(__file__).resolve().parent
 
 
 class PollHubStaticLinksTests(unittest.TestCase):
+    def test_coverage_matches_publication_and_reviewed_evidence(self):
+        from lxml import html
+        from commission_notice_coverage import coverage_summary
+
+        registry = json.loads((ROOT / "commission_notice_registry.json").read_bytes())
+        notices = {n["notice_id"]: n for n in registry["notices"]}
+        summary = coverage_summary(registry)
+        # Only compare with source data here. The scheduled job writes the
+        # publication manifest after building the hubs.
+        for language, path in static_links.HUBS.items():
+            tree = html.fromstring(path.read_text(encoding="utf8"))
+            [panel] = tree.xpath('//details[@id="poll-coverage"]')
+            self.assertNotIn("open", panel.attrib)
+            self.assertTrue(panel.xpath('preceding::section[@class="fr27-recent-polls"]'))
+            rows = panel.xpath('./ul/li')
+            self.assertEqual([r.get("data-notice") for r in rows], summary["unresolved_notice_ids"])
+            self.assertEqual(len(rows), summary["unresolved"])
+            self.assertEqual(panel.xpath('summary//time/@datetime')[-1], registry["coverage_checked_on"])
+            for row in rows:
+                notice = notices[row.get("data-notice")]
+                self.assertEqual(row.xpath('.//a/@href')[0], notice["resolved_url"])
+                self.assertEqual(row.xpath('.//time/@datetime'), [notice["listed_date"]])
+                self.assertIn(notice["notice_id"].split(":")[1], row.text_content())
+                self.assertTrue(row.xpath('./div[2]/b/text()'))
+            states = {r.get("data-notice"): r.get("data-status") for r in rows}
+            for number in ("10371", "10319", "10333", "10327", "10414", "10260"):
+                self.assertEqual(states["commission:" + number], "partial")
+            self.assertEqual(states["commission:10264"], "document")
+            self.assertEqual(states["commission:10424"], "unmatched")
+            self.assertNotIn("commission:10439", states)
+
     @classmethod
     def setUpClass(cls):
         cls.explorer = json.loads(

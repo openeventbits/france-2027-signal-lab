@@ -1194,6 +1194,129 @@
       ]
     }
   },
+  "3df83546c429717c84e90186b5d5c612a95edea49b4a025eb5bbb12ac3f665b5": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10371-pres-iv-opinionway-cnews-12-novembre.pdf#page=16",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1001
+        ],
+        [
+          "Inscrits",
+          964
+        ],
+        [
+          "Certains de voter",
+          660
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          471
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1001
+        ],
+        [
+          "Registered voters",
+          964
+        ],
+        [
+          "Certain to vote",
+          660
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          471
+        ]
+      ]
+    }
+  },
+  "46934a7c177799e8b71dc7b6010c8d72814b4d13dbafe712fa9470b6b8e87f8d": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10371-pres-iv-opinionway-cnews-12-novembre.pdf#page=17",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1001
+        ],
+        [
+          "Inscrits",
+          964
+        ],
+        [
+          "Certains de voter",
+          660
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          512
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1001
+        ],
+        [
+          "Registered voters",
+          964
+        ],
+        [
+          "Certain to vote",
+          660
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          512
+        ]
+      ]
+    }
+  },
+  "f01ab773e9d865ac45542dda875574635c2b1290166f4865465f25646c20fa7c": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10371-pres-iv-opinionway-cnews-12-novembre.pdf#page=15",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          1001
+        ],
+        [
+          "Inscrits",
+          964
+        ],
+        [
+          "Certains de voter",
+          660
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          504
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          1001
+        ],
+        [
+          "Registered voters",
+          964
+        ],
+        [
+          "Certain to vote",
+          660
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          504
+        ]
+      ]
+    }
+  },
   "ae6e6ba5391663040ccbb923c20a9cceae84f6236e31ff35911e6875d9d3f223": {
     "url": "https://www.commission-des-sondages.fr/files/notices/2026/novembre/10362-pres-iv-toluna-harris-interactive-9-novembre.pdf#page=54",
     "populations": {
