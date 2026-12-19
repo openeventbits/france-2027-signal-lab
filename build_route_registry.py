@@ -9,6 +9,7 @@ import re
 import tempfile
 from pathlib import Path
 from typing import Any
+from introduction_links import ROUTES as INTRODUCTIONS
 from poll_source_tables import published_source_pages
 from poll_studies import load_binding
 
@@ -456,6 +457,18 @@ def discover_routes(
             entity_id="home",
             path_fr="/",
             path_en="/en/",
+        )
+    )
+
+    # Core pairs are regenerated in both full and candidate-only transactions.
+    routes.extend(
+        _route_pair(
+            route_key="introduction",
+            family="core",
+            kind="introduction",
+            entity_id="introduction",
+            path_fr=INTRODUCTIONS["fr"],
+            path_en=INTRODUCTIONS["en"],
         )
     )
 

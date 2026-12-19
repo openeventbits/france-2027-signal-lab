@@ -59,8 +59,15 @@ class AnalyticsFoundationTests(unittest.TestCase):
         for route in json.loads((ROOT / "route_registry.json").read_text("utf8"))["routes"]:
             with self.subTest(route=route["path"]):
                 html = (ROOT / route["source_file"]).read_text("utf8")
-                self.assertEqual(html.count('fr27-analytics.js"'), 1)
-                self.assertEqual(html.count('id="fr27-hud-contact-popover"'), 1)
+                if route["path"] in {"/home/", "/en/home/"}:
+                    self.assertEqual(route["kind"], "introduction")
+                    self.assertNotIn("fr27-analytics", html)
+                    self.assertNotIn("posthog", html.lower())
+                    self.assertEqual(html.count("<script src="), 1)
+                    self.assertIn('<script src="/assets/intro/intro.js" defer>', html)
+                else:
+                    self.assertEqual(html.count('fr27-analytics.js"'), 1)
+                    self.assertEqual(html.count('id="fr27-hud-contact-popover"'), 1)
                 self.assertIn('name="twitter:card"', html)
                 self.assertIn('property="og:image:alt"', html)
 

@@ -29,9 +29,25 @@ class SectionLauncherContracts(unittest.TestCase):
     def setUpClass(cls):
         cls.routes = json.loads((ROOT / "route_registry.json").read_text(encoding="utf-8"))["routes"]
         cls.documents = [(route, (ROOT / route["source_file"]).read_text(encoding="utf-8"))
-                         for route in cls.routes if route["source_file"].endswith(".html")]
+                         for route in cls.routes if route["source_file"].endswith(".html")
+                         and route["path"] not in {"/home/", "/en/home/"}]
         cls.css = (ROOT / "assets/fr27-section-launcher.css").read_text(encoding="utf-8")
         cls.js = (ROOT / "assets/fr27-section-launcher.js").read_text(encoding="utf-8")
+
+    def test_introductions_use_isolated_navigation_to_the_same_five_sections(self):
+        pages = [r for r in self.routes if r["kind"] == "introduction"]
+        self.assertEqual({r["path"] for r in pages}, {"/home/", "/en/home/"})
+        self.assertEqual(len(self.documents) + len(pages), len(self.routes))
+        for row in pages:
+            doc = (ROOT / row["source_file"]).read_text(encoding="utf8")
+            labels, paths = EXPECTED[row["language"]]
+            nav = re.search(r'<nav id="main-nav".*?</nav>', doc, re.S).group()
+            self.assertEqual(tuple(re.findall(r'href="https://france2027.app([^"]+)"', nav)), paths)
+            self.assertEqual(tuple(x.upper() for x in re.findall(r'>([^<>]+)</a>', nav)), labels)
+            self.assertEqual(doc.count('aria-controls="main-nav"'), 1)
+            self.assertIn('aria-expanded="false"', doc)
+            self.assertIn('src="/assets/intro/intro.js"', doc)
+            self.assertNotIn('fr27-section-launcher', doc)
 
     def test_registry_order_routes_and_labels(self):
         self.assertEqual(tuple(row[0] for row in FAMILIES), ("candidates", "polls", "issues", "agenda", "analysis"))

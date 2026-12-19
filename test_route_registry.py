@@ -73,7 +73,7 @@ class RouteRegistryTests(unittest.TestCase):
         )
         self.assertEqual(expected_agenda_routes, 28)
         expected_total_routes = (
-            2
+            4
             + expected_candidate_routes
             + expected_poll_routes
             + expected_issue_routes
@@ -91,7 +91,7 @@ class RouteRegistryTests(unittest.TestCase):
             {
                 "agenda": expected_agenda_routes,
                 "analysis": expected_analysis_routes,
-                "core": 2,
+                "core": 4,
                 "candidates": expected_candidate_routes,
                 "issues": expected_issue_routes,
                 "polls": expected_poll_routes,

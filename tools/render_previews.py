@@ -109,7 +109,7 @@ def main():
         p = browser.new_page()
         p.route("**/*", lambda route: route.abort())
         for row in rows:
-            if row["kind"] == "analysis-article":
+            if row["kind"] in {"analysis-article", "introduction"}:
                 continue  # Preserve the approved covers
             if not args.include_dashboard and row["path"] in ("/", "/en/", "/sondages/", "/en/sondages/"):
                 continue
