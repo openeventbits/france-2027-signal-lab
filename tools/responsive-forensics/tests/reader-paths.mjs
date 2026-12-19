@@ -30,6 +30,12 @@ try {
       const visit = async path => {
         await page.goto(new URL(path, server.url).href, {waitUntil: "networkidle"});
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, path);
+        // Analysis starts with the bottom bar collapsed on narrow screens.
+        const handle = page.locator(".analysis-page #fr27-app-hud-toggle");
+        if (await handle.count() && await handle.getAttribute("aria-expanded") === "false") {
+          await handle.click();
+          assert.equal(await handle.getAttribute("aria-expanded"), "true");
+        }
         for (const kind of ["contact", "info"]) {
           const panel = page.locator("#fr27-hud-" + kind + "-popover");
           assert(await panel.evaluate(el => el.inert));
@@ -80,6 +86,12 @@ try {
       await visit(links[0]);
       assert(await page.locator('.fr27-reading a[href="' + links[1] + '"]').count());
       assert(await page.locator('.fr27-reading a[href="' + prefix + '/candidates/david-lisnard/#polling"]').count());
+      assert(await page.locator('.fr27-reading a[href^="' + prefix + '/sondages/"]').count());
+      const archive = lang === "fr" ? "/analyses/" : "/en/analysis/";
+      assert.equal(await page.locator(".analysis-return").getAttribute("href"), archive);
+      await visit(archive);
+      assert.equal(await page.locator(".analysis-entry a").first().getAttribute("href"), story);
+      assert.equal(await page.locator(".analysis-rss").getAttribute("href"), archive + "feed.xml");
       assert.deepEqual(errors, []);
       await page.close();
       console.log(lang, width, "passed");
