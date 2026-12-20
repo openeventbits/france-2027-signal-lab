@@ -453,8 +453,8 @@
       .catch(error => {
         runoffArchiveState.status = "unavailable";
         runoffArchiveState.events = [];
-        runoffArchiveState.error = error instanceof Error ? error.message : "Archive enrichment unavailable";
-        console.warn("Runoff archive enrichment unavailable.", error);
+        runoffArchiveState.error = "Archive enrichment unavailable";
+        console.warn("Runoff archive enrichment unavailable.", error?.name);
         if (state.activeView === "runoff" && typeof mount.querySelectorAll === "function") renderAll();
         return runoffArchiveState;
       });
@@ -3538,8 +3538,8 @@
     try {
       return builder();
     } catch (error) {
-      console.warn(`Hybrid ${domain} view model unavailable`, error);
-      return { domain, state: "invalid", message: "Some rows could not be validated for this signal." };
+      console.warn(`Hybrid ${domain} view model unavailable`, error?.name);
+      return { domain, state: "invalid", message: translate("loading_status.unavailable", "Data temporarily unavailable.") };
     }
   }
 
@@ -3747,7 +3747,7 @@
           runoffLocaleTag(),
           { maximumFractionDigits: 0 }
         ).format(number);
-    const documentary = globalThis.fr27RunoffDocument?.(observation?.event_id);
+    const documentary = typeof fr27RunoffDocument === "function" ? fr27RunoffDocument(observation?.event_id) : null;
     if (documentary) {
       const language = runoffLocaleTag().toLowerCase().startsWith("fr") ? "fr" : "en";
       return documentary.populations[language].map(([label, count]) => formatNumber(count) + " " + label).join(" · ");
@@ -3811,8 +3811,9 @@
   }
 
   function runoffCitation(event) {
-    return globalThis.fr27RunoffDocument?.(event.event_id)?.url
-      ?? fr27PublicPollEvidenceSource(event.source_url, event.event_id);
+    const documentary = typeof fr27RunoffDocument === "function" ? fr27RunoffDocument(event.event_id) : null;
+    return documentary?.url ?? (typeof fr27PublicPollEvidenceSource === "function"
+      ? fr27PublicPollEvidenceSource(event.source_url, event.event_id) : null);
   }
 
   function runoffTextSourceLink(url) {
@@ -7342,7 +7343,21 @@
     </div>`;
   }
 
+  function panelFailure() {
+    return `<div class="hybrid-state is-error" data-panel-failure role="status">${escapeHtml(translate("loading_status.unavailable", "Data temporarily unavailable."))}</div>`;
+  }
+
   function renderFocusWorkspace(models) {
+    function panel(key, render) {
+      if (!models[key]) return "";
+      try {
+        return render(models[key]);
+      } catch (error) {
+        console.warn("Workspace panel unavailable", key, error?.name);
+        return panelFailure();
+      }
+    }
+
     return `<section class="hybrid-workspace" data-hybrid-workspace aria-label="${escapeAttribute(translate("signal_board.signal_board_focus_workspace", "Signal Board focus workspace"))}">
       <div class="hybrid-tabs" role="tablist" aria-label="${escapeAttribute(translate("signal_board.lower_evidence_workspace", "Lower evidence workspace"))}" aria-orientation="horizontal">
         ${viewOrder.map(key => `<button class="hybrid-tab" id="${views[key].tabId}" type="button" role="tab"
@@ -7351,15 +7366,15 @@
           <span class="hybrid-tab-label">${views[key].label}</span>
         </button>`).join("")}
       </div>
-      <section class="hybrid-panel" id="signal-runoff-panel" role="tabpanel" aria-labelledby="signal-runoff-tab"${state.activeView === "runoff" ? "" : " hidden"}>${renderRunoffPanel(models.runoff)}</section>
+      <section class="hybrid-panel" id="signal-runoff-panel" role="tabpanel" aria-labelledby="signal-runoff-tab"${state.activeView === "runoff" ? "" : " hidden"}>${panel("runoff", renderRunoffPanel)}</section>
       <section class="hybrid-panel" id="signal-candidates-panel" role="tabpanel" aria-labelledby="signal-candidates-tab"${state.activeView === "candidates" ? "" : " hidden"}>
         <div id="candidate-signals-root" data-candidate-signals-state="${state.candidateSignals.status}">
           ${window.FR27UI ? window.FR27UI.skeletonElement("candidates", translate("candidate.loading_candidate_evidence", "Loading candidate evidence")).outerHTML : `<div class="candidate-signals-state" role="status" aria-label="${escapeAttribute(translate("candidate.loading_candidate_evidence", "Loading candidate evidence"))}">—</div>`}
         </div>
       </section>
-      <section class="hybrid-panel" id="signal-events-panel" role="tabpanel" aria-labelledby="signal-events-tab"${state.activeView === "events" ? "" : " hidden"}>${renderEventsPanel(models.events)}</section>
-      <section class="hybrid-panel" id="signal-agenda-panel" role="tabpanel" aria-labelledby="signal-agenda-tab"${state.activeView === "agenda" ? "" : " hidden"}>${renderAgendaPanel(models.agenda)}</section>
-      <section class="hybrid-panel" id="signal-issues-panel" role="tabpanel" aria-labelledby="signal-issues-tab"${state.activeView === "issues" ? "" : " hidden"}>${renderIssuesPanel(models.issues)}</section>
+      <section class="hybrid-panel" id="signal-events-panel" role="tabpanel" aria-labelledby="signal-events-tab"${state.activeView === "events" ? "" : " hidden"}>${panel("events", renderEventsPanel)}</section>
+      <section class="hybrid-panel" id="signal-agenda-panel" role="tabpanel" aria-labelledby="signal-agenda-tab"${state.activeView === "agenda" ? "" : " hidden"}>${panel("agenda", renderAgendaPanel)}</section>
+      <section class="hybrid-panel" id="signal-issues-panel" role="tabpanel" aria-labelledby="signal-issues-tab"${state.activeView === "issues" ? "" : " hidden"}>${panel("issues", renderIssuesPanel)}</section>
     </section>`;
   }
 
@@ -8138,6 +8153,17 @@
 
   function renderCandidateSignalsPanel() {
     if (state.activeView !== "candidates") return null;
+    try {
+      return updateCandidatePanel();
+    } catch (error) {
+      console.warn("Candidate panel unavailable", error?.name);
+      const root = document.getElementById("candidate-signals-root");
+      if (root) root.innerHTML = panelFailure();
+      return null;
+    }
+  }
+
+  function updateCandidatePanel() {
     closeCandidateScrutinyPopover({
       restoreFocus: false
     });
@@ -8147,7 +8173,11 @@
     );
     const renderer =
       window.France2027CandidateSignalsWorkspace;
-    if (!candidateMount || !renderer) return null;
+    if (!candidateMount) return null;
+    if (!renderer) {
+      candidateMount.innerHTML = panelFailure();
+      return null;
+    }
 
     const selectedCandidateId = renderer.render(
       candidateMount,
@@ -8331,8 +8361,6 @@
       });
   }
   function bindInteractions() {
-    bindMediaTopicLinks();
-
     mount.querySelectorAll("[data-hybrid-card]").forEach(card => {
       card.addEventListener("click", () => setViewHash(card.dataset.hybridCard, "card"));
     });
@@ -8354,6 +8382,7 @@
       });
     });
 
+    bindMediaTopicLinks();
     mount.querySelectorAll("[data-hybrid-agenda-topic]").forEach(button => {
       button.addEventListener("click", () => {
         state.selectedAgendaTopicId = button.dataset.hybridAgendaTopic;
@@ -9286,7 +9315,8 @@
     topMediaMount.setAttribute("aria-busy", String(pending));
     topMediaMount.dataset.refreshState = pending ? "loading" : model.state === "unavailable" ? "stale" : model.state;
     const status = document.getElementById("top-media-pulse-status");
-    if (status) status.textContent = pending
+    if (!status) return;
+    status.textContent = pending
       ? translate("loading_status.updating", "Published snapshot · updating")
       : model.state === "unavailable"
         ? translate("loading_status.stale", "Published snapshot · live update unavailable")
@@ -9295,6 +9325,16 @@
           : state.candidateSignals.status !== "ready"
             ? translate("loading_status.comparison_unavailable", "Published comparison · live comparison unavailable")
             : "";
+    if (dashboardState.loadState?.news === "error" && typeof loadNewsWire === "function") {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = translate("loading_status.retry", "Retry");
+      retry.onclick = async () => {
+        retry.disabled = true;
+        try { await loadNewsWire(); } finally { retry.disabled = false; }
+      };
+      status.append(" ", retry);
+    }
   }
 
   function renderTopMediaPulse(model, agendaModel) {
@@ -9463,7 +9503,7 @@
         try { agenda = buildAgendaViewModel(); } catch { /* Optional modal context. */ }
         renderTopMediaPulse(media, agenda);
       } catch (error) {
-        console.warn("Media Pulse update failed; published content retained", error);
+        console.warn("Media Pulse update failed; published content retained", error?.name);
         updateTopMediaStatus({ state: "unavailable" });
       }
     }
@@ -9480,7 +9520,20 @@
       const view = views[state.activeView];
       const retainFocus = focused && (focused.id === view.tabId || focused.id === view.panelId);
       const models = buildAllViewModels();
-      mount.innerHTML = renderFocusWorkspace(models);
+      const html = renderFocusWorkspace(models);
+      // Keep the last usable panel and its bound controls on a failed rerender.
+      const previous = document.getElementById(view.panelId);
+      if (html.includes("data-panel-failure") && previous && !previous.hidden &&
+          previous.dataset.renderedLocale === document.documentElement.lang &&
+          !previous.querySelector("[aria-busy=true]")) {
+        if (!previous.querySelector("[data-panel-failure]")) previous.insertAdjacentHTML("afterbegin", panelFailure());
+        return;
+      }
+      mount.innerHTML = html;
+      const active = mount.querySelector("#" + view.panelId);
+      if (active && models[state.activeView]?.state === "ready" && !active.querySelector("[data-panel-failure]")) {
+        active.dataset.renderedLocale = document.documentElement.lang;
+      }
       renderCandidateSignalsPanel();
       bindInteractions();
       if (retainFocus) {
@@ -9491,15 +9544,8 @@
         }
       }
     } catch (error) {
-      console.error(
-        "Hybrid Signal Board render failed",
-        error
-      );
-
-      mount.innerHTML =
-        `<div class="hybrid-state is-error" role="alert">The analytical workspace could not render. Existing dashboard evidence remains available below.</div>`;
-
-
+      console.warn("Workspace update unavailable", error?.name);
+      if (!mount.querySelector("[data-panel-failure]")) mount.insertAdjacentHTML("afterbegin", panelFailure());
     }
   }
 

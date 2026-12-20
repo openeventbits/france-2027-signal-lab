@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import os
@@ -22,7 +23,7 @@ from build_candidate_signals import (
     CandidateSignalsError,
     validate_candidate_signals,
 )
-from public_poll_citations import public_evidence_source
+from public_poll_citations import dashboard_script, public_evidence_source
 from generate_recent_changes import LedgerError, validate_recent_changes
 
 
@@ -180,8 +181,13 @@ def _escape(value: Any) -> str:
 
 
 def _load_json(path: Path) -> Any:
+    return _json_snapshot(path)[0]
+
+
+def _json_snapshot(path: Path) -> tuple[Any, str]:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        return json.loads(text), text
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise SearchEntrypointError(f"could not read {path}: {error}") from error
 
@@ -226,8 +232,9 @@ def construct_semantic_model(
 
     board = candidate_signals["featured_poll_board"]
     changes = recent_changes["items"][:MAX_RECENT_CHANGES]
-    news = _load_json(ROOT / "news_wire.json")
+    news, news_text = _json_snapshot(ROOT / "news_wire.json")
     return {
+        "news_sha256": hashlib.sha256(news_text.encode("utf-8")).hexdigest(),
         "media": media_snapshot_model(candidate_signals, news_payload=news),
         "dashboard": dashboard_summary(news, _load_json(ROOT / "candidate_agenda_history.json")),
         "race": {
@@ -528,7 +535,7 @@ def render_media_snapshot(model: dict[str, Any], language: str) -> str:
     media = model["media"][language]
     summary_json = json.dumps(model["dashboard"], ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     snapshot_json = json.dumps(media["model"], ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    return f'''      <article class="panel top-media-pulse" aria-labelledby="top-media-pulse-title">
+    return f'''      <article class="panel top-media-pulse" aria-labelledby="top-media-pulse-title" data-news-sha256="{model['news_sha256']}">
         <div class="panel-head top-media-pulse-head">
           <div class="top-media-pulse-title-block"><h2 id="top-media-pulse-title" data-i18n="media_pulse.title">{_escape(media["title"])}</h2><p data-i18n="media_pulse.subtitle">{_escape(media["subtitle"])}</p></div>
           <div class="top-media-pulse-metrics" id="top-media-pulse-metrics">{media["metrics"]}</div>
@@ -716,6 +723,10 @@ def build_documents(
     recent_changes: Any,
 ) -> tuple[str, str]:
     model = construct_semantic_model(candidate_signals, recent_changes)
+    source = _replace_owned_region(
+        source, "<!-- DASHBOARD CITATIONS START -->", "<!-- DASHBOARD CITATIONS END -->",
+        dashboard_script(), "Reviewed dashboard citations",
+    )
     french = render_navigation(render_semantic_regions(source, model, "fr"), "fr")
     french = install_section_launcher(french, "fr")
     english = build_english_entrypoint(french, model)

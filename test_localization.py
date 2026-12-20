@@ -1867,19 +1867,13 @@ class LocalizationFoundationTests(unittest.TestCase):
             ),
             0,
         )
-        self.assertEqual(
-            index_text.count(
-                "const errorMessage = "
-                "escapeHtml(error.message);"
-            ),
-            1,
-        )
-        self.assertEqual(
-            index_text.count(
-                "{ errorMessage }"
-            ),
-            3,
-        )
+        self.assertNotIn("error.message", index_text)
+        self.assertNotIn("{ errorMessage }", index_text)
+        for catalog in (catalog_messages(), catalog_messages(FR_CATALOG_TEXT, "French")):
+            for key in DYNAMIC_KEYS:
+                if key.startswith("dashboard.news."):
+                    self.assertTrue(catalog[key])
+                    self.assertNotIn("{errorMessage}", catalog[key])
         self.assertEqual(
             index_text.count(
                 "{ reportedTotal, "

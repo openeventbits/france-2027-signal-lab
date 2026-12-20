@@ -3,6 +3,7 @@
 The companion loading-stability.mjs tests actual FR/EN DOM, faults and geometry.
 """
 import copy
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -180,6 +181,7 @@ class DashboardLoadingStabilityTests(unittest.TestCase):
         self.assertIn('aria-busy',body)
         for language in ['fr','en']:
             result=node('const window={};require("vm").runInNewContext(require("fs").readFileSync("locales/"+input+".js","utf8"),{window});'+"""
+              const dashboardState={loadState:{news:"loaded"}};
               const status={textContent:""},topMediaMount={dataset:{},setAttribute(){}};
               const document={getElementById:()=>status};const state={candidateSignals:{status:"loading"}};
               const translate=(key,fallback)=>window.FR27_LOCALES[input][key]||fallback;
@@ -204,6 +206,18 @@ class DashboardLoadingStabilityTests(unittest.TestCase):
             region=(ROOT/file).read_text(encoding='utf8').split(MEDIA_START)[1].split(MEDIA_END)[0]
             for count in model[language]['facts']['counts']:
                 self.assertIn(f'<strong>{count}</strong>',region)
+
+    def test_dashboard_dependencies_match_publication(self):
+        from public_poll_citations import dashboard_script, browser_asset
+        digest = hashlib.sha256((ROOT / "news_wire.json").read_text("utf8").encode("utf8")).hexdigest()
+        manifest = json.loads((ROOT / "publication_manifest.json").read_text("utf8"))
+        self.assertEqual(digest, manifest["lanes"]["news"]["sha256"])
+        self.assertEqual(browser_asset(), (ROOT / "assets/public-poll-citations.js").read_text("utf8").encode("utf8"))
+        for file in ("index.html", "en/index.html"):
+            source = (ROOT / file).read_text("utf8")
+            self.assertEqual(source.count(f'data-news-sha256="{digest}"'), 1)
+            self.assertEqual(source.count(dashboard_script()), 1)
+            self.assertNotIn('src="/assets/public-poll-citations.js"', source)
 
     def test_media_init_and_tabs_are_idempotent(self):
         self.assertIn('if (window.hybridDashboard) return;',HYBRID)

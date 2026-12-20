@@ -414,6 +414,10 @@ const validationSource = extract(
   "    function isValidRunoffResult(",
   "\n\n    function runoffSourceLink"
 );
+const failureSource = extract(
+  "    function showUnavailable(",
+  "\n\n    function loadClaimsUnderScrutiny"
+);
 const loaderSource = extract(
   "    function loadClosestRunoff(",
   "\n\n    function candidateScore"
@@ -495,6 +499,7 @@ const context = {
       return "";
     }
   },
+  translate: (key, fallback) => fallback,
   renderMastheadMetadata() {},
   renderContextStrip() {},
   renderWhatChanged() {},
@@ -514,7 +519,7 @@ const context = {
   }
 };
 vm.runInNewContext(
-  [markDatasetSource, validationSource, loaderSource].join("\n"),
+  [markDatasetSource, validationSource, failureSource, loaderSource].join("\n"),
   context
 );
 (async () => {
@@ -1285,6 +1290,7 @@ class RunoffActiveLoadIsolationTests(unittest.TestCase):
         self.assertEqual(output["legacyCalls"], [])
         self.assertEqual(output["documentRunoffReady"], "error")
         self.assertIn("Runoff comparison unavailable", output["unavailableHtml"])
+        self.assertNotIn("synthetic", output["unavailableHtml"])
         self.assertEqual(output["errorStates"], ["runoff"])
         self.assertTrue(output["otherStateUnchanged"])
 
@@ -1297,6 +1303,7 @@ class RunoffActiveLoadIsolationTests(unittest.TestCase):
         self.assertEqual(output["legacyCalls"], [])
         self.assertEqual(output["documentRunoffReady"], "error")
         self.assertIn("Runoff comparison unavailable", output["unavailableHtml"])
+        self.assertNotIn("synthetic", output["unavailableHtml"])
         self.assertEqual(output["errorStates"], ["runoff"])
         self.assertTrue(output["otherStateUnchanged"])
 
@@ -1309,6 +1316,7 @@ class RunoffActiveLoadIsolationTests(unittest.TestCase):
         self.assertEqual(output["legacyCalls"], [])
         self.assertEqual(output["documentRunoffReady"], "error")
         self.assertIn("Runoff comparison unavailable", output["unavailableHtml"])
+        self.assertNotIn("synthetic", output["unavailableHtml"])
         self.assertEqual(output["errorStates"], ["runoff"])
         self.assertTrue(output["otherStateUnchanged"])
 
