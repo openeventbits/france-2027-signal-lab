@@ -72,11 +72,12 @@ class IssueFamilyAutomationContractTests(unittest.TestCase):
             "python -B build_issue_pages.py\n",
             "python -B build_issue_pages.py --check",
             "python -B build_issue_pages.py --thin-audit",
-            "python -B -m unittest -v test_issue_pages",
             "python -B build_route_registry.py",
             "--issue-manifest issue_pages_manifest.json",
             "python -B build_sitemaps.py\n",
             "python -B build_sitemaps.py --check",
+            "python -B -m unittest -v",
+            "  test_issue_pages",
         )
 
     def test_cross_family_tests_run_before_commit(self):

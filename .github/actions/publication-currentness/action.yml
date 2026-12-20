@@ -1,0 +1,54 @@
+name: Check or record a validated family publication
+description: Reuse only an exact validated main snapshot, never restore generated files
+inputs:
+  family:
+    description: Production family
+    required: true
+  phase:
+    description: probe or record
+    required: true
+  start:
+    description: Pre-build revision and calendar context
+    required: false
+    default: ""
+outputs:
+  current:
+    description: Exact verified repeat of a producer event
+    value: ${{ steps.confirm.outputs.current }}
+  start:
+    description: Context before validation
+    value: ${{ steps.snapshot.outputs.start }}
+runs:
+  using: composite
+  steps:
+    - id: snapshot
+      shell: bash
+      continue-on-error: true
+      env:
+        FAMILY: ${{ inputs.family }}
+        PHASE: ${{ inputs.phase }}
+        START: ${{ inputs.start }}
+      run: python -B "$GITHUB_ACTION_PATH/snapshot.py"
+    - id: lookup
+      if: inputs.phase == 'probe' && steps.snapshot.outputs.key != ''
+      uses: actions/cache/restore@v5
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/validated-publication
+        key: ${{ steps.snapshot.outputs.key }}
+        lookup-only: true
+    - id: confirm
+      if: steps.lookup.outputs.cache-hit == 'true' && steps.lookup.outcome == 'success'
+      shell: bash
+      continue-on-error: true
+      env:
+        FAMILY: ${{ inputs.family }}
+        PHASE: confirm
+        START: ${{ steps.snapshot.outputs.start }}
+      run: python -B "$GITHUB_ACTION_PATH/snapshot.py"
+    - if: inputs.phase == 'record' && steps.snapshot.outputs.key != '' && steps.snapshot.outcome == 'success'
+      uses: actions/cache/save@v5
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/validated-publication
+        key: ${{ steps.snapshot.outputs.key }}
