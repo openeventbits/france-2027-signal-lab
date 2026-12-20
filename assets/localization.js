@@ -157,8 +157,8 @@
       siteRootUrl()
     );
 
-    current.searchParams.delete("lang");
-    next.search = current.searchParams.toString();
+    if (current.searchParams.has("lang")) current.searchParams.delete("lang");
+    next.search = current.search;
     next.hash = current.hash;
 
     return next.toString();
@@ -167,7 +167,7 @@
   const migrateLegacyLocaleUrl = () => {
     if (
       !requestedLocale ||
-      normalizeLocale(requestedLocale) !== "en" ||
+      !["fr", "en"].includes(requestedLocale.toLowerCase()) ||
       !global.location ||
       !global.document ||
       !documentElement
@@ -176,7 +176,7 @@
     }
 
     const current = new URL(global.location.href);
-    const target = buildLocaleUrl("en");
+    const target = buildLocaleUrl(requestedLocale);
 
     if (current.toString() === target) {
       return false;
@@ -320,7 +320,7 @@
       base.href = siteRootUrl().toString();
       global.document.head.prepend(base);
     }
-    if (updateHistory) global.history.pushState(null, "", next);
+    if (updateHistory) global.history.pushState(global.history.state, "", next);
     applyDocumentTitle();
     applyStaticTranslations();
     applyLanguageLinks();
@@ -335,12 +335,13 @@
       const href = navigation?.hub(family);
       if (href) link.href = href;
       const label = link.querySelector(".fr27-section-label");
-      if (label) label.textContent = t(`navigation.hub_${family}`).replace(/\s*\u2192$/, "");
+      if (label) label.textContent = t(`navigation.hub_${family}`).replace(/\s*\u2192$/, "").toUpperCase();
     });
     const trigger = global.document.querySelector(
       '[data-fr27-section-launcher] [aria-controls="fr27-section-menu"]'
     );
     trigger?.setAttribute("aria-label", locale === "fr" ? "Explorer les sections" : "Explore sections");
+    navigation?.localize?.();
     // Synchronous presentation update: pending loaders read the current locale
     // at commit time and never carry an obsolete FR/EN document with them.
     global.document.dispatchEvent(new CustomEvent("fr27:locale", {detail: {locale}}));

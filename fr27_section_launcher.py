@@ -5,6 +5,8 @@ The CLI refreshes the authored dashboard and Polling hub shells, idempotently.
 """
 from __future__ import annotations
 
+from introduction_links import ROUTES as INTRODUCTIONS
+
 import argparse
 import re
 from pathlib import Path
@@ -99,6 +101,10 @@ def prepare_section_header(header: str, language: str, path: str) -> str:
     brand = re.search(r'<a class="candidate-brand"[^>]*>.*?</a>', header, re.DOTALL)
     if not brand:
         raise ValueError("launcher requires the authored Home wordmark")
+    # A section wordmark is always a home link, even in inherited polling shells.
+    wordmark = re.sub(r'href="[^"]*"', f'href="{INTRODUCTIONS[language]}"', brand.group(), count=1)
+    header = header[:brand.start()] + wordmark + header[brand.end():]
+    brand = re.search(r'<a class="candidate-brand"[^>]*>.*?</a>', header, re.DOTALL)
     mark = re.search(r'<span class="candidate-mark"[^>]*>(.*?)</span>', brand.group(), re.DOTALL)
     if mark:
         wordmark = brand.group().replace(mark.group(), "").replace("\n        \n", "\n")
@@ -120,6 +126,13 @@ def prepare_section_header(header: str, language: str, path: str) -> str:
 
 def prepare_dashboard_header(header: str, language: str) -> str:
     """Dashboard adapter leaves brand-copy, tools and shell geometry intact."""
+    home = "Accueil" if language == "fr" else "Home"
+    header = re.sub(
+        r'<h1>(?:<a class="dashboard-brand"[^>]*>)?(FRANCE 2027 <span>SIGNAL LAB</span>)(?:</a>)?</h1>',
+        lambda m: f'<h1><a class="dashboard-brand" href="{INTRODUCTIONS[language]}" '
+                  f'aria-label="France 2027 Signal Lab — {home}">{m[1]}</a></h1>',
+        header, count=1,
+    )
     mark = re.search(r'<div class="mark" aria-hidden="true">(.*?)</div>', header, re.DOTALL)
     if mark:
         header = header[:mark.start()] + _button("mark", mark[1], language) + header[mark.end():]

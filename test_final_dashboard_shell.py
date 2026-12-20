@@ -2572,7 +2572,8 @@ class HeroBrandingContractTests(unittest.TestCase):
 
     def test_locked_hero_branding_contract(self):
         self.assertIn(
-            "<h1>FRANCE 2027 <span>SIGNAL LAB</span></h1>",
+            '<h1><a class="dashboard-brand" href="/home/" aria-label="France 2027 Signal Lab — Accueil">'
+            'FRANCE 2027 <span>SIGNAL LAB</span></a></h1>',
             self.index,
         )
         self.assertNotIn(

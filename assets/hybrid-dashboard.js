@@ -153,6 +153,9 @@
   const viewOrder = Object.keys(views);
   const hashToView = new Map(viewOrder.map(key => [views[key].hash, key]));
   const defaultView = "candidates";
+  // Capture the incoming address before an ordinary visit gets its default tab.
+  const entryHash = window.location.hash;
+  let internalHash = "";
   const state = {
     activeView: hashToView.get(window.location.hash) || defaultView,
     selectedRunoffHistoryKey: "",
@@ -1187,7 +1190,19 @@
     const payload = dashboardState.news;
 
     // The entrypoint builder computes this exact model from the complete wire.
-    if (payload.summary) return payload.summary;
+    if (payload.summary) {
+      // The published captions are in the original document language.
+      const localizeTier = item => ({
+        ...item,
+        tierLabel: item.tier === "main" ? translate("media_pulse.tier_main", "MAIN")
+          : translate("media_pulse.tier_secondary", "SECONDARY")
+      });
+      return {
+        ...payload.summary,
+        candidateCoverage: payload.summary.candidateCoverage.map(localizeTier),
+        candidateCoverageLeaders: payload.summary.candidateCoverageLeaders.map(localizeTier)
+      };
+    }
 
     const electionItems = Array.isArray(
       payload.election_news
@@ -8271,7 +8286,8 @@
       state.scrollOnNextHash = false;
       return;
     }
-    window.location.hash = views[view].hash;
+    internalHash = views[view].hash;
+    window.location.hash = internalHash;
   }
 
   function scrollWorkspaceIfNeeded() {
@@ -8305,8 +8321,8 @@
               window.location.hash !==
               views.agenda.hash
             ) {
-              window.location.hash =
-                views.agenda.hash;
+              internalHash = views.agenda.hash;
+              window.location.hash = internalHash;
             }
 
             renderAll();
@@ -9424,8 +9440,10 @@
   function resolveSignalViewFromHash() {
     const view = hashToView.get(window.location.hash);
     if (view) return view;
+    // In-page anchors belong to the document, not the tab router.
+    if (window.location.hash) return state.activeView;
     window.history.replaceState(
-      null,
+      window.history.state,
       "",
       window.location.pathname + window.location.search + views[defaultView].hash
     );
@@ -9458,10 +9476,20 @@
     try {
       if (state.activeView === "runoff") loadRunoffArchive();
       if (state.activeView === "events") window.FR27LoadCampaignEvents?.();
+      const focused = document.activeElement;
+      const view = views[state.activeView];
+      const retainFocus = focused && (focused.id === view.tabId || focused.id === view.panelId);
       const models = buildAllViewModels();
       mount.innerHTML = renderFocusWorkspace(models);
       renderCandidateSignalsPanel();
       bindInteractions();
+      if (retainFocus) {
+        const replacement = document.getElementById(focused.id);
+        if (replacement) {
+          if (!replacement.hasAttribute("tabindex")) replacement.tabIndex = -1;
+          replacement.focus({preventScroll: true});
+        }
+      }
     } catch (error) {
       console.error(
         "Hybrid Signal Board render failed",
@@ -9475,13 +9503,63 @@
     }
   }
 
+  function presentFragment(hash) {
+    const view = hashToView.get(hash);
+    const changes = hash === "#what-changed-title";
+    if ((!view && !changes) || !window.requestAnimationFrame) return;
+    // Wait for the first laid-out workspace. Never reissue this on data or
+    // locale renders. Any manual interaction takes precedence while waiting.
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    const options = {once: true, passive: true, signal: controller.signal};
+    for (const type of ["wheel", "touchstart", "pointerdown", "keydown", "pagehide"]) {
+      window.addEventListener(type, cancel, options);
+    }
+    // The initial compact shell changes height as the top panels hydrate.
+    // Sample document coordinates until settled, then scroll exactly once.
+    let previousLayout;
+    let stableSince;
+    let start;
+    const position = () => window.requestAnimationFrame(now => {
+      if (controller.signal.aborted) return;
+      if (window.location.hash !== hash) return cancel();
+      start ??= now;
+      // Compact layouts replace the tab strip with a workspace selector.
+      const tab = view && document.getElementById(views[view].tabId);
+      const target = tab && tab.getClientRects().length ? tab :
+        document.getElementById(changes ? "what-changed-title" : views[view].panelId);
+      const rect = target?.getBoundingClientRect();
+      const layout = rect && [rect.top + window.scrollY, rect.height, document.documentElement.dataset.ready].join("/");
+      if (layout !== previousLayout) stableSince = now;
+      previousLayout = layout;
+      if (now - start < 2600 && (!layout || now - stableSince < 180 ||
+          (view && !document.documentElement.dataset.ready))) return position();
+      cancel();
+      if (!target || !target.getClientRects().length) return;
+      if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+      target.focus({preventScroll: true});
+      // Leave the compact workspace selector in view above the selected panel.
+      const inset = view && target !== tab ? Math.min(144, window.innerHeight * .22) : 0;
+      window.scrollBy({top: rect.top - inset, behavior: "instant"});
+    });
+    if (document.readyState === "complete") position();
+    else window.addEventListener("load", position, options);
+  }
+
   function handleSignalHashChange() {
     const next = resolveSignalViewFromHash();
     const shouldScroll = state.scrollOnNextHash;
     state.scrollOnNextHash = false;
     setActiveSignalView(next, { scrollWorkspace: shouldScroll });
+    if (!internalHash && !shouldScroll && !restoring) presentFragment(window.location.hash);
+    internalHash = "";
+    restoring = false;
   }
 
+  let restoring = false;
+  window.navigation?.addEventListener?.("navigate", event => {
+    restoring = event.navigationType === "traverse";
+  });
   renderAll();
   window.addEventListener("hashchange", handleSignalHashChange);
   document.addEventListener("hybrid:dataset", renderAll);
@@ -9495,6 +9573,9 @@
       if (element) { element.scrollTop = top; element.scrollLeft = left; }
     });
   });
+
+  const entryType = window.performance?.getEntriesByType?.("navigation")[0]?.type;
+  if (entryType !== "back_forward" && entryType !== "reload") presentFragment(entryHash);
 
   window.hybridDashboard = Object.freeze({
     isValidRunoffArchivePayload,
@@ -9524,6 +9605,7 @@
     renderAgendaPanel,
     renderIssuesPanel,
     setActiveSignalView,
+    setViewHash,
     handleSignalHashChange
   });
 })();

@@ -293,14 +293,14 @@ class CandidateHubTests(unittest.TestCase):
                 self.fr,
                 "ACCUEIL",
                 "CANDIDATS",
-                "https://france2027.app/",
+                "https://france2027.app/home/",
                 "https://france2027.app/candidates/",
             ),
             (
                 self.en,
                 "HOME",
                 "CANDIDATES",
-                "https://france2027.app/en/",
+                "https://france2027.app/en/home/",
                 "https://france2027.app/en/candidates/",
             ),
         ):

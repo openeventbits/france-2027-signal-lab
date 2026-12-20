@@ -3,7 +3,31 @@
 import json
 from pathlib import Path
 
+from analysis_links import archive_paths, article_paths, publications
+from introduction_links import ROUTES as INTRODUCTIONS
+
 ROOT = Path(__file__).resolve().parent
+
+
+# The static HTML and retained dashboard use the same localized presentation.
+LABELS = {
+    "fr": {
+        "description": (
+            "Sondages sourcés, actualité électorale et vérifications pour la présidentielle française de 2027. "
+            "Aucune moyenne, aucune prévision, aucun conseil de vote."
+        ),
+        "scenario": "HYPOTHÈSE",
+        "reported_scores": "Scores publiés pour l’hypothèse sélectionnée",
+    },
+    "en": {
+        "description": (
+            "Source-linked polling, election news, candidate coverage and fact checks "
+            "for France's 2027 presidential race. No averages, no forecast, no voting advice."
+        ),
+        "scenario": "SCENARIO",
+        "reported_scores": "Reported scores for the selected hypothesis",
+    },
+}
 
 
 def navigation_model(root: Path = ROOT) -> dict:
@@ -23,9 +47,17 @@ def navigation_model(root: Path = ROOT) -> dict:
     issues = load("issue_pages_manifest.json")
     agenda = load("agenda_pages_manifest.json")
     polls = load("poll_pages_manifest.json")
+    featured = next((row for row in publications(root) if row["published_on"]), None)
     model = {
+        "introductions": INTRODUCTIONS,
+        "labels": LABELS,
+        "featured": {
+            lang: {"url": article_paths(featured)[lang], "title": featured["editions"][lang]["title"]}
+            for lang in ("fr", "en")
+        } if featured else {},
         "hubs": {
             "candidates": candidate_hubs,
+            "analysis": archive_paths(),
             "issues": issues["hubs"],
             "agenda": agenda["hubs"],
             "polls": {"fr": "/sondages/", "en": "/en/sondages/"},

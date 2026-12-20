@@ -711,10 +711,11 @@ class CandidateSignalsRoutingStageATests(unittest.TestCase):
             candidate_tab,
         )
 
-    def test_empty_unknown_and_obsolete_hashes_normalize_with_replace_state(self):
+    def test_only_empty_hash_gets_default_and_other_anchors_are_preserved(self):
         for hash_value in (
             "",
             "#unknown",
+            "#what-changed-title",
             "#signal-media",
             "#signal-claims",
             "#signal-poll-compare",
@@ -742,11 +743,11 @@ class CandidateSignalsRoutingStageATests(unittest.TestCase):
 
                 self.assertEqual(
                     result["hash"],
-                    "#signal-candidates",
+                    hash_value or "#signal-candidates",
                 )
                 self.assertEqual(
                     result["historyCalls"],
-                    ["/#signal-candidates"],
+                    [] if hash_value else ["/#signal-candidates"],
                 )
                 self.assertEqual(
                     result["selected"],
@@ -1159,10 +1160,8 @@ class CandidateSignalsRoutingStageATests(unittest.TestCase):
 
         setter = self.js[start:end]
 
-        self.assertIn(
-            "window.location.hash = views[view].hash;",
-            setter,
-        )
+        self.assertIn("internalHash = views[view].hash;", setter)
+        self.assertIn("window.location.hash = internalHash;", setter)
         self.assertNotIn(
             "replaceState",
             setter,

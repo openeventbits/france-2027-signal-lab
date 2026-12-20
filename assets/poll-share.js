@@ -4,8 +4,7 @@
   const source = document.getElementById("race-source");
   if (!source) return;
 
-  const fr = document.documentElement.lang === "fr";
-  const label = fr ? "Copier le lien" : "Copy link";
+  const french = () => document.documentElement.lang === "fr";
   const button = document.createElement("button");
   button.type = "button";
   button.className = "fr27-copy-poll";
@@ -14,7 +13,6 @@
   input.type = "text";
   input.readOnly = true;
   input.className = "fr27-poll-link";
-  input.setAttribute("aria-label", fr ? "Lien du scénario à copier" : "Scenario link to copy");
   source.after(button, input);
 
   let timeout;
@@ -27,12 +25,14 @@
 
   function reset() {
     clearTimeout(timeout);
-    button.textContent = label;
+    button.textContent = french() ? "Copier le lien" : "Copy link";
+    input.setAttribute("aria-label", french() ? "Lien du scénario à copier" : "Scenario link to copy");
     button.hidden = !scenario();
     input.hidden = true;
     input.value = "";
   }
   reset();
+  document.addEventListener("fr27:locale", reset);
   new MutationObserver(reset).observe(source, {
     attributes: true, attributeFilter: ["href", "hidden"]
   });
@@ -44,7 +44,7 @@
       if (scenario() !== url) return;
       input.hidden = true;
       window.FR27Analytics?.track("share_action", {method: "scenario_copy"});
-      button.textContent = fr ? "Lien copié" : "Copied";
+      button.textContent = french() ? "Lien copié" : "Copied";
       clearTimeout(timeout);
       timeout = setTimeout(reset, 2500);
     } catch {

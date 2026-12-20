@@ -212,20 +212,10 @@ const fr27Tier3T = (key, fallback) =>
           if (!hash) return;
 
 
-          if (
-            window.location.hash ===
-            hash
-          ) {
-
-            window
-              .hybridDashboard
-              ?.setActiveSignalView
-              ?.(key);
-
-          } else {
-
-            window.location.hash =
-              hash;
+          if (window.hybridDashboard?.setViewHash) {
+            window.hybridDashboard.setViewHash(key, "tab");
+          } else if (window.location.hash !== hash) {
+            window.location.hash = hash;
           }
         }
       );

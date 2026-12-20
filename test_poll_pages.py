@@ -810,9 +810,9 @@ class PollPageGeneratorTests(unittest.TestCase):
                 )
 
                 expected_home = (
-                    "https://france2027.app/"
+                    "https://france2027.app/home/"
                     if language == "fr"
-                    else "https://france2027.app/en/"
+                    else "https://france2027.app/en/home/"
                 )
 
                 expected_poll_hub = (

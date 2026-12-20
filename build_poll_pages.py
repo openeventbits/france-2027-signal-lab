@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from introduction_links import ROUTES as INTRODUCTIONS
+
 import argparse
 import html
 import json
@@ -1124,7 +1126,7 @@ def render_page(
         poll_lab_href,
     )
 
-    home_href = "/" if language == "fr" else "/en/"
+    home_href = INTRODUCTIONS[language]
     home_url = f"https://france2027.app{home_href}"
     poll_lab_url = f"https://france2027.app{poll_lab_href}"
 

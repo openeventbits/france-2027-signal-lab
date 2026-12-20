@@ -37,7 +37,12 @@ class IntroductionTests(unittest.TestCase):
             self.assertEqual(locations.count(intro.canonical(lang)), 1)
             for other in ("candidates", "sondages", "analyses" if lang == "fr" else "analysis"):
                 source = ROOT / by_path[prefix + "/" + other + "/"]["source_file"]
-                self.assertEqual(source.read_text("utf8").count(f'href="{path}"'), 1)
+                hub = html.fromstring(source.read_text("utf8"))
+                links = hub.xpath("//a[@href=$path]", path=path)
+                self.assertEqual(len(links), 3)
+                self.assertEqual(sum(a.get("class") == "candidate-brand" for a in links), 1)
+                self.assertEqual(sum(a.text_content().strip().upper() in ("HOME", "ACCUEIL") for a in links), 1)
+                self.assertEqual(sum("France 2027 Signal Lab →" in a.text_content() for a in links), 1)
             document = (ROOT / by_path[path]["source_file"]).read_text("utf8")
             self.assertNotRegex(document.lower(), r"noindex|localhost|127\.0\.0\.1|fr27|posthog")
             doc = html.fromstring(document)

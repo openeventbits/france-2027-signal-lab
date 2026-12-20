@@ -16,7 +16,7 @@ from typing import Any
 
 from fr27_section_launcher import install_section_launcher
 from analysis_links import homepage_reading, publications
-from dashboard_navigation import navigation_model, poll_href
+from dashboard_navigation import LABELS, navigation_model, poll_href
 
 from build_candidate_signals import (
     CandidateSignalsError,
@@ -35,10 +35,7 @@ RECENT_CHANGES = ROOT / "recent_changes.json"
 ENGLISH_TITLE = (
     "France 2027 Signal Lab — Source-Linked Election Signals"
 )
-ENGLISH_DESCRIPTION = (
-    "Source-linked polling, election news, candidate coverage and fact checks "
-    "for France's 2027 presidential race. No averages, no forecast, no voting advice."
-)
+ENGLISH_DESCRIPTION = LABELS["en"]["description"]
 
 WHAT_CHANGED_START = "<!-- FR27 SEMANTIC SNAPSHOT: WHAT CHANGED START -->"
 WHAT_CHANGED_END = "<!-- FR27 SEMANTIC SNAPSHOT: WHAT CHANGED END -->"
@@ -71,14 +68,14 @@ COPY = {
         "not_stated": "non indiqué",
         "hypothesis_one": "1 hypothèse publiée",
         "hypothesis_many": "{count} hypothèses publiées",
-        "scenario": "HYPOTHÈSE",
+        "scenario": LABELS["fr"]["scenario"],
         "selected_hypothesis": "Hypothèse sélectionnée",
         "candidate": "CANDIDAT",
         "reported_score": "SCORE PUBLIÉ",
         "result": "RÉSULTAT",
         "poll_source": "Voir la source du sondage ↗",
         "poll_source_number": "Voir la source {number} du sondage ↗",
-        "reported_scores": "Scores publiés pour l’hypothèse sélectionnée",
+        "reported_scores": LABELS["fr"]["reported_scores"],
         "poll_detail": "Voir le sondage →",
         "navigation": "Dossiers FR27",
         "hub_labels": {"candidates": "Candidats →", "polls": "Sondages →", "issues": "Enjeux →", "agenda": "Agenda →"},
@@ -103,14 +100,14 @@ COPY = {
         "not_stated": "not stated",
         "hypothesis_one": "1 published hypothesis",
         "hypothesis_many": "{count} published hypotheses",
-        "scenario": "SCENARIO",
+        "scenario": LABELS["en"]["scenario"],
         "selected_hypothesis": "Selected hypothesis",
         "candidate": "CANDIDATE",
         "reported_score": "REPORTED SCORE",
         "result": "RESULT",
         "poll_source": "View poll source ↗",
         "poll_source_number": "View poll source {number} ↗",
-        "reported_scores": "Reported scores for the selected hypothesis",
+        "reported_scores": LABELS["en"]["reported_scores"],
         "poll_detail": "View poll →",
         "navigation": "FR27 dossiers",
         "hub_labels": {"candidates": "Candidates →", "polls": "Polls →", "issues": "Issues →", "agenda": "Agenda →"},
@@ -720,6 +717,7 @@ def build_documents(
 ) -> tuple[str, str]:
     model = construct_semantic_model(candidate_signals, recent_changes)
     french = render_navigation(render_semantic_regions(source, model, "fr"), "fr")
+    french = install_section_launcher(french, "fr")
     english = build_english_entrypoint(french, model)
     validate_document(french, "fr")
     validate_document(english, "en")

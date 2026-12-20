@@ -236,8 +236,8 @@ def render(lang, root, mark, daily, metrics, recent, articles, issues, agenda, l
             "Profiles include potential candidates.",
         ),
         t(
-            "Vue 2027, hors reconstitutions du scrutin de 2022. Une vague peut comporter plusieurs scénarios.",
-            "2027 view, excluding hypothetical reruns of 2022. A wave can include several scenarios.",
+            "Une vague peut comporter plusieurs scénarios. La vue 2027 exclut les reconstitutions du scrutin de 2022, qui restent dans les archives complètes.",
+            "A wave can include several scenarios. The 2027 view excludes hypothetical reruns of 2022, which remain in the full archive.",
         ),
         t(
             "Sujets de politique publique suivis dans les médias.",
@@ -253,7 +253,7 @@ def render(lang, root, mark, daily, metrics, recent, articles, issues, agenda, l
         for sym, n, label, key in sections
     )
     definitions_html = "".join(
-        f'<span hidden id="def-{row[-1]}">{definition}</span>'
+        f'<p><strong>{row[2]}</strong> · <span id="def-{row[-1]}">{definition}</span></p>'
         for row, definition in zip(sections, definitions)
     )
 
@@ -438,7 +438,7 @@ def render(lang, root, mark, daily, metrics, recent, articles, issues, agenda, l
      <span class="sr" id="period-readout" role="status"></span>{graph(90)}{graph(30)}
     </section>
    </div>
-   <nav aria-label="{t('Périmètre du suivi','Research coverage')}" class="stats">{stats}</nav>{definitions_html}
+   <nav aria-label="{t('Périmètre du suivi','Research coverage')}" class="stats">{stats}</nav>
   </div>
  </div>
  <div class="wrap news">
@@ -468,7 +468,9 @@ def render(lang, root, mark, daily, metrics, recent, articles, issues, agenda, l
  <section class="wrap split method" id="method" aria-labelledby="about">
   <div><p class="eyebrow">{t('À propos','About')}</p><h2 id="about">{brand}</h2>
   <p>{t('France 2027 Signal Lab est un observatoire indépendant consacré à l’élection présidentielle française de 2027. Il rassemble des données de sondage, des informations sur les candidatures, une observation de la couverture médiatique et des analyses originales pour documenter l’évolution de la campagne.','France 2027 Signal Lab is an independent research project tracking the 2027 French presidential election. It brings together polling data, candidate information, media monitoring and original analysis to document how the campaign evolves.')}</p>
-  <p>{t('Le projet n’est affilié à aucun candidat, parti politique ou institut de sondage.','The project has no affiliation with any candidate, political party or polling organisation.')}</p></div>
+  <p>{t('Le projet n’est affilié à aucun candidat, parti politique ou institut de sondage.','The project has no affiliation with any candidate, political party or polling organisation.')}</p>
+  <details class="indicator-definitions"><summary>{t('Définition des indicateurs','Indicator definitions')}{icon('plus')}</summary>
+  {definitions_html}</details></div>
   <div><h3>{t('Notre méthode','Our approach')}</h3><p>{t('Nous citons les sources et séparons les scénarios selon les candidats testés. Comparez les dates de terrain et les choix proposés. La couverture médiatique ne mesure pas le soutien électoral. Ce suivi descriptif ne donne ni prévision ni consigne de vote.','We link to sources and separate scenarios by the candidates tested. Compare fieldwork dates and ballot choices across polls. Media coverage does not measure electoral support. We describe the campaign without forecasts or voting advice.')}</p>
   <div class="references">{link(source+'#research-design',t('Méthode détaillée (EN)','Research methods'),'open')}{link(live+t('/enjeux/historique/','/en/issues/history/'),t('Historique des enjeux','Issue history'),'open')}</div>
   <details class="corrections"><summary>{t('Signaler une erreur','Report an error')}{icon('plus')}</summary>

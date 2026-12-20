@@ -119,7 +119,7 @@ class SectionLauncherContracts(unittest.TestCase):
                 continue
             with self.subTest(path=route["path"]):
                 brand = re.search(r'<a class="candidate-brand".*?</a>', document, re.S).group()
-                home = "/en/" if route["language"] == "en" else "/"
+                home = "/en/home/" if route["language"] == "en" else "/home/"
                 self.assertIn(f'href="{home}"', brand)
                 self.assertIn('FRANCE 2027 <em>SIGNAL LAB</em>', brand)
                 self.assertNotRegex(brand, r'<button|<svg|aria-expanded')

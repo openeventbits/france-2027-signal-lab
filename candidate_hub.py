@@ -6,7 +6,7 @@ import html
 import json
 from typing import Any
 
-from introduction_links import introduction_link
+from introduction_links import ROUTES as INTRODUCTIONS, introduction_link
 from candidate_portraits import thumbnail_attributes
 from candidate_page_contract import (
     ARCHIVED_CANDIDACY_STATUSES,
@@ -508,7 +508,7 @@ def _card(candidate: dict[str, Any], lang: str) -> str:
 
 
 def _breadcrumb_json_ld(lang: str, copy: dict[str, str], canonical: str) -> str:
-    home_url = f"{PUBLIC_ORIGIN}{'/en/' if lang == 'en' else '/'}"
+    home_url = f"{PUBLIC_ORIGIN}{INTRODUCTIONS[lang]}"
     payload = {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
@@ -532,7 +532,7 @@ def _breadcrumb_json_ld(lang: str, copy: dict[str, str], canonical: str) -> str:
 
 def render_candidate_masthead(lang: str, copy: dict[str, str], *, paths: dict[str, str] | None = None) -> str:
     paths = paths or {"fr": "/candidates/", "en": "/en/candidates/"}
-    home_path = "/en/" if lang == "en" else "/"
+    home_path = INTRODUCTIONS[lang]
     home_word = "home" if lang == "en" else "accueil"
     return f'''<header class="candidate-masthead" aria-label="France 2027 Signal Lab">
       <a class="candidate-brand" href="{home_path}" aria-label="France 2027 Signal Lab — {home_word}">
@@ -707,7 +707,7 @@ def render_hub(
   <main class="candidate-shell">
     {render_candidate_masthead(lang, copy)}
 
-    <nav class="candidate-hub-breadcrumb" aria-label="Breadcrumb"><a href="{'/en/' if lang == 'en' else '/'}">{_h(copy["home"])}</a><span aria-hidden="true">/</span><span aria-current="page">{_h(copy["breadcrumb"])}</span></nav>
+    <nav class="candidate-hub-breadcrumb" aria-label="{'Fil d’Ariane' if lang == 'fr' else 'Breadcrumb'}"><a href="{INTRODUCTIONS[lang]}">{_h(copy["home"])}</a><span aria-hidden="true">/</span><span aria-current="page">{_h(copy["breadcrumb"])}</span></nav>
 
     <section class="candidate-hub-intro" aria-labelledby="candidate-hub-title">
       <div class="candidate-hub-eyebrow">{_h(copy["eyebrow"])}</div>

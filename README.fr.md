@@ -4,35 +4,35 @@
 
 **Un terminal de suivi électoral fondé sur des sources vérifiables pour la présidentielle française de 2027.**
 
-**France 2027 Signal Lab (FR27)** est un système indépendant, bilingue et continuellement actualisé de suivi électoral. Il réunit dans une même interface des sondages publiés, l'activité des candidats, la couverture médiatique, l'agenda de campagne, les enjeux de politique publique, les événements de campagne, les vérifications factuelles, les développements juridiques significatifs et les sondages de second tour.
+**France 2027 Signal Lab** est un système indépendant, bilingue et continuellement actualisé de suivi électoral. Il réunit dans une même interface des sondages publiés, l'activité des candidats, la couverture médiatique, l'agenda de campagne, les enjeux de politique publique, les événements de campagne, les vérifications factuelles, les développements juridiques significatifs et les sondages de second tour.
 
-FR27 est construit autour d'une question pratique : **qu'est-ce qui a changé dans la course, et quels éléments permettent de l'établir ?**
+Le projet repose sur une question simple : **qu'est-ce qui a changé dans la course, et quels éléments permettent de l'établir ?**
 
-Plutôt que de réduire des signaux de nature différente à une moyenne de sondages, un score propriétaire attribué aux candidats, une prévision, une probabilité de victoire ou une recommandation de vote, FR27 préserve la structure, le contexte et la provenance nécessaires pour examiner les éléments eux-mêmes.
+Plutôt que de réduire des signaux de nature différente à une moyenne de sondages, un score propriétaire attribué aux candidats, une prévision, une probabilité de victoire ou une recommandation de vote, France 2027 Signal Lab préserve la structure, le contexte et la provenance nécessaires pour examiner les éléments eux-mêmes.
 
-**Produit en ligne :** https://france2027.app/<br>
-**Interface en anglais :** https://france2027.app/en/<br>
+**Accueil** · [Français](https://france2027.app/home/) · [English](https://france2027.app/en/home/)<br>
+**Tableau de bord interactif** · [Français](https://france2027.app/) · [English](https://france2027.app/en/)<br>
 **Dépôt GitHub :** https://github.com/openeventbits/france-2027-signal-lab
 
 ![Rapport de force — France 2027 Signal Lab](docs/assets/readme-race-at-a-glance-fr.jpg)
 
 *Rapport de force présente séparément les sondages publiés de premier tour, avec leurs sources, leurs dates de terrain, les configurations de candidatures testées et, pour chaque candidat, l'écart brut avec l'observation de premier tour antérieure la plus proche. Un symbole † signale les comparaisons où l'institut de sondage ou le champ de candidatures a changé.*
 
-## Pourquoi FR27 existe
+## Pourquoi France 2027 Signal Lab existe
 
 Une campagne présidentielle produit des éléments à des rythmes différents et sous des formes différentes : publications de sondages, annonces de candidatures, déplacements et prises de parole, couverture médiatique, débats sur les politiques publiques, vérifications factuelles, développements juridiques, modifications de calendrier et hypothèses de second tour.
 
-Il est facile de rencontrer ces informations séparément. Il est beaucoup plus difficile de les suivre ensemble sans perdre leur contexte. FR27 transforme cet environnement fragmenté en un système structuré conçu pour une consultation régulière.
+Il est facile de rencontrer ces informations séparément. Il est beaucoup plus difficile de les suivre ensemble sans perdre leur contexte. France 2027 Signal Lab transforme cet environnement fragmenté en un système structuré conçu pour une consultation régulière.
 
 Le lecteur peut voir ce qui a changé depuis sa dernière visite ; déterminer si des observations de sondage sont réellement comparables ; suivre la visibilité, l'attention et les éléments de vérification associés aux candidats ; examiner les thèmes de campagne et les enjeux de fond ; identifier les médias qui structurent le corpus mesuré ; consulter les événements à venir et les changements de calendrier ; analyser les scénarios de second tour effectivement testés ; et remonter d'un signal vers les éléments sourcés qui le sous-tendent.
 
-## Ce que suit FR27
+## Ce que suit France 2027 Signal Lab
 
 | Espace | Ce qu'il permet d'examiner |
 | --- | --- |
 | **Évolutions** | Un registre sourcé des développements significatifs de la campagne, des sondages, du second tour, des vérifications factuelles et des changements juridiques ou procéduraux importants. |
 | **Rapport de force** | Les sondages publiés de premier tour avec leurs dates de terrain, leurs sources, les configurations complètes de candidatures et les écarts bruts par rapport à l'observation antérieure la plus proche de chaque candidat ; les changements de contexte sont signalés et ne sont pas présentés comme des tendances comparables. |
-| **Dynamique médiatique** | La visibilité des candidats, les médias, les thèmes, l'activité et les évolutions de couverture dans le corpus électoral retenu par FR27. |
+| **Dynamique médiatique** | La visibilité des candidats, les médias, les thèmes, l'activité et les évolutions de couverture dans le corpus électoral retenu par France 2027 Signal Lab. |
 | **Candidats** | Pour chaque candidat : sondages, attention sur Wikipédia, visibilité médiatique, signaux d'agenda, vérifications et dossier sourcé. |
 | **Agenda** | Les thèmes liés au processus de campagne et à la stratégie politique, leur persistance, leur évolution et les éléments qui les documentent. |
 | **Enjeux** | L'activité autour des thèmes de fond, les associations avec les candidats, les éléments récents et l'évolution des enjeux dans le corpus suivi. |
@@ -48,11 +48,11 @@ L'espace **Candidats** réunit autour d'un même acteur politique plusieurs flux
 
 ![Espace Candidats — France 2027 Signal Lab](docs/assets/candidate-workspace-fr.jpg)
 
-La séparation entre ces mesures est volontaire. L'attention sur Wikipédia n'est pas un soutien électoral. La visibilité médiatique n'est pas une intention de vote. Un sondage n'est pas une prévision. FR27 permet de lire ces signaux ensemble tout en préservant leur signification propre.
+La séparation entre ces mesures est volontaire. L'attention sur Wikipédia n'est pas un soutien électoral. La visibilité médiatique n'est pas une intention de vote. Un sondage n'est pas une prévision. France 2027 Signal Lab permet de lire ces signaux ensemble tout en préservant leur signification propre.
 
 ## L'environnement médiatique comme corpus mesuré
 
-**Dynamique médiatique** suit l'activité observée dans le corpus de couverture électorale retenu par FR27 : visibilité des candidats, activité thématique, contribution des médias, couverture récente et évolutions entre périodes mesurées.
+**Dynamique médiatique** suit l'activité observée dans le corpus de couverture électorale retenu par France 2027 Signal Lab : visibilité des candidats, activité thématique, contribution des médias, couverture récente et évolutions entre périodes mesurées.
 
 ![Dynamique médiatique — France 2027 Signal Lab](docs/assets/readme-media-pulse-fr.jpg)
 
@@ -66,7 +66,7 @@ L'espace **Enjeux** suit les thèmes de politique publique présents dans la cou
 
 Une hausse de l'activité observée signifie qu'un thème est devenu plus présent dans le corpus mesuré. Elle ne signifie pas que les électeurs y accordent davantage d'importance. De même, une association entre un candidat et un thème n'implique ni adhésion, ni appropriation de l'enjeu, ni position idéologique.
 
-FR27 suit séparément les thèmes de l'**Agenda de campagne** : candidatures, soutiens, primaires, stratégie partisane, règles et calendrier de campagne, positionnement politique, questions d'éligibilité ou récits sur l'état de la course.
+France 2027 Signal Lab suit séparément les thèmes de l'**Agenda de campagne** : candidatures, soutiens, primaires, stratégie partisane, règles et calendrier de campagne, positionnement politique, questions d'éligibilité ou récits sur l'état de la course.
 
 ## Suivi prospectif : les événements de campagne
 
@@ -80,7 +80,7 @@ Une information ambiguë n'est pas silencieusement promue au rang d'événement 
 
 ## Principes méthodologiques
 
-La méthodologie de FR27 repose sur quelques contraintes fortes.
+La méthodologie de France 2027 Signal Lab repose sur quelques contraintes fortes.
 
 **Les événements de sondage sont atomiques.** Un sondage de premier tour conserve son institut, ses dates de terrain, son tour, son hypothèse, la configuration complète des candidatures, les valeurs publiées et la provenance de la source.
 
@@ -88,19 +88,19 @@ La méthodologie de FR27 repose sur quelques contraintes fortes.
 
 **Une information manquante reste manquante.** Une donnée indisponible, partielle, ambiguë ou non résolue n'est pas transformée en faux zéro, en estimation ou en résultat artificiellement complet.
 
-**Les mesures fondées sur un corpus sont présentées comme telles.** La visibilité médiatique et les mesures d'agenda décrivent l'activité observée dans le corpus accepté par FR27. L'indicateur d'attention sur Wikipédia mesure les consultations d'articles en français ; il ne mesure ni sentiment, ni approbation, ni soutien électoral, ni intention de vote.
+**Les mesures fondées sur un corpus sont présentées comme telles.** La visibilité médiatique et les mesures d'agenda décrivent l'activité observée dans le corpus accepté par France 2027 Signal Lab. L'indicateur d'attention sur Wikipédia mesure les consultations d'articles en français ; il ne mesure ni sentiment, ni approbation, ni soutien électoral, ni intention de vote.
 
-**Les éléments de second tour restent empiriques.** FR27 distingue les confrontations effectivement testées de celles qui ne l'ont pas été et ne fabrique pas de résultats pour des combinaisons hypothétiques.
+**Les éléments de second tour restent empiriques.** France 2027 Signal Lab distingue les confrontations effectivement testées de celles qui ne l'ont pas été et ne fabrique pas de résultats pour des combinaisons hypothétiques.
 
-**Aucun score synthétique de la course.** FR27 ne publie ni moyenne maison des sondages, ni prévision, ni probabilité de victoire, ni indice composite de dynamique, ni score idéologique, ni score de sentiment, ni conseil de vote. L'absence de couche prédictive est un choix de conception : le produit vise à rendre les éléments sous-jacents plus faciles à inspecter, pas à les remplacer par une réponse propriétaire.
+**Aucun score synthétique de la course.** France 2027 Signal Lab ne publie ni moyenne maison des sondages, ni prévision, ni probabilité de victoire, ni indice composite de dynamique, ni score idéologique, ni score de sentiment, ni conseil de vote. L'absence de couche prédictive est un choix de conception : le produit vise à rendre les éléments sous-jacents plus faciles à inspecter, pas à les remplacer par une réponse propriétaire.
 
-Lorsqu'un élément ne peut pas être extrait, rapproché, classé, daté ou attribué avec un niveau de confiance suffisant, FR27 préfère un état explicitement non résolu ou indisponible à une fausse certitude.
+Lorsqu'un élément ne peut pas être extrait, rapproché, classé, daté ou attribué avec un niveau de confiance suffisant, France 2027 Signal Lab préfère un état explicitement non résolu ou indisponible à une fausse certitude.
 
 Les définitions détaillées et les limites figurent dans [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md).
 
 ## De la source au signal
 
-FR27 est conçu pour qu'un signal dérivé n'efface pas la chaîne d'éléments qui l'a produit.
+France 2027 Signal Lab est conçu pour qu'un signal dérivé n'efface pas la chaîne d'éléments qui l'a produit.
 
 ```text
 Sources publiques et sources de première main
@@ -120,7 +120,7 @@ Manifeste de publication et contrôles d'intégration
 Interface publique
 ```
 
-Un sondage publié reste un élément provenant d'un institut tiers. Une part de visibilité médiatique reste une mesure dérivée d'un corpus accepté. Une conclusion de vérification factuelle reste celle du média qui l'a publiée. Un événement conserve sa source et son statut de vérification. FR27 ajoute de la structure, de la comparabilité, de la provenance et une organisation dérivée sans modifier la signification des éléments sous-jacents.
+Un sondage publié reste un élément provenant d'un institut tiers. Une part de visibilité médiatique reste une mesure dérivée d'un corpus accepté. Une conclusion de vérification factuelle reste celle du média qui l'a publiée. Un événement conserve sa source et son statut de vérification. France 2027 Signal Lab ajoute de la structure, de la comparabilité, de la provenance et une organisation dérivée sans modifier la signification des éléments sous-jacents.
 
 Voir [`docs/DATA_AND_PROVENANCE.md`](docs/DATA_AND_PROVENANCE.md) pour les flux de publication, les classes de sources, la fraîcheur, la provenance et les limites d'interprétation.
 
@@ -149,20 +149,20 @@ Pour les détails techniques, voir [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md
 
 France 2027 Signal Lab est développé de manière indépendante. Il n'est affilié à aucun candidat, parti politique, institut de sondage, média, organisme public ou autre organisation représentée dans ses données ; il n'est ni soutenu ni exploité pour le compte de l'une de ces entités.
 
-FR27 suit une élection encore mouvante. Le statut des candidats, la couverture des sources, les jeux de données, les classifications, les interfaces et les méthodes de production peuvent évoluer à mesure que de nouveaux éléments deviennent disponibles.
+France 2027 Signal Lab suit une élection encore mouvante. Le statut des candidats, la couverture des sources, les jeux de données, les classifications, les interfaces et les méthodes de production peuvent évoluer à mesure que de nouveaux éléments deviennent disponibles.
 
 ## Licences et réutilisation
 
 Le dépôt est accessible au public et son code source peut être consulté, mais le logiciel n'est pas distribué sous une licence reconnue comme open source par l'OSI.
 
-Le logiciel original de FR27 est placé sous **PolyForm Noncommercial License 1.0.0**. Les contenus originaux non logiciels protégés sont placés sous **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)** sauf indication contraire. Les contenus provenant de tiers restent soumis aux droits, licences, conditions des sources et règles juridiques qui leur sont applicables.
+Le logiciel original de France 2027 Signal Lab est placé sous **PolyForm Noncommercial License 1.0.0**. Les contenus originaux non logiciels protégés sont placés sous **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)** sauf indication contraire. Les contenus provenant de tiers restent soumis aux droits, licences, conditions des sources et règles juridiques qui leur sont applicables.
 
-FR27 ne revendique aucun droit exclusif sur des faits pouvant être obtenus indépendamment au seul motif qu'ils apparaissent dans le projet.
+France 2027 Signal Lab ne revendique aucun droit exclusif sur des faits pouvant être obtenus indépendamment au seul motif qu'ils apparaissent dans le projet.
 
 Voir [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), [`CONTENT_LICENSE.md`](CONTENT_LICENSE.md) et [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) pour le cadre juridique de référence.
 
 ## Contributions et contact
 
-Les signalements de bugs, les corrections factuelles ou de sources, les problèmes de reproductibilité et les corrections de documentation sont les bienvenus. FR27 n'accepte pas actuellement de contributions externes substantielles et non sollicitées portant sur du code ou d'autres contenus susceptibles d'être protégés par le droit d'auteur. Voir [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Les signalements de bugs, les corrections factuelles ou de sources, les problèmes de reproductibilité et les corrections de documentation sont les bienvenus. France 2027 Signal Lab n'accepte pas actuellement de contributions externes substantielles et non sollicitées portant sur du code ou d'autres contenus susceptibles d'être protégés par le droit d'auteur. Voir [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 Pour toute demande concernant les autorisations ou une licence commerciale : **contact@france2027.app**

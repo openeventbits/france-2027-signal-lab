@@ -20,6 +20,9 @@ document.addEventListener('keydown', event => {
     toggle.focus();
   }
 });
+document.addEventListener('focusin', event => {
+  if (event.target !== toggle && !nav.contains(event.target)) menu(false);
+});
 document.addEventListener('click', event => {
   if (!event.target.closest('header')) menu(false);
 });
