@@ -2225,8 +2225,9 @@ class CandidateSignalsWorkspaceTests(unittest.TestCase):
         )
         self.assertNotIn("Point estimateNot published", text)
         self.assertNotIn("Published rangeNot published", text)
+        self.assertIn('addEventListener?.("fr27:locale", refreshLabels)', self.workspace_js)
         self.assertIn(
-            'const NOT_TESTED = translate("candidate.not_tested", "Not tested");',
+            'NOT_TESTED = translate("candidate.not_tested", "Not tested");',
             self.workspace_js,
         )
         self.assertIn(

@@ -426,10 +426,12 @@ process.stdout.write(JSON.stringify({
             FR["candidate.agenda_profile.cumulative_metadata"],
         )
 
-        self.assertIn(
-            'data-i18n-aria-label="dashboard.loading_candidate_scores"',
-            INDEX,
-        )
+        # Both entrypoints now ship populated scores, not a loading placeholder.
+        for path, expected in (("index.html", "Scores publiés pour l’hypothèse sélectionnée"),
+                               ("en/index.html", "Reported scores for the selected hypothesis")):
+            source = (ROOT / path).read_text(encoding="utf-8")
+            self.assertIn(f'id="bars" aria-live="polite" aria-label="{expected}"', source)
+            self.assertNotIn('data-i18n-aria-label="dashboard.loading_candidate_scores"', source)
         self.assertEqual(
             FR["dashboard.loading_candidate_scores"],
             "Chargement des scores des candidats…",
@@ -481,12 +483,12 @@ process.stdout.write(JSON.stringify({
         self.assertTrue(protected_legal.isdisjoint(changed))
         # Global navigation regeneration may update derived pages/metadata while
         # source datasets and collection pipelines remain protected.
-        derived_json = {"route_registry.json", "agenda_pages_manifest.json", "issue_pages_manifest.json",
+        derived_json = {"route_registry.json", "assets/intro/cards.json", "agenda_pages_manifest.json", "issue_pages_manifest.json",
                         "poll_pages_manifest.json", "publication_manifest.json"}
         self.assertFalse(any(path.endswith(".json") and path not in derived_json
                              and not re.fullmatch(r"candidates/[^/]+/data\.json", path)
                              for path in changed))
-        navigation_builders = {"build_candidate_reference.py", "build_candidates_hub.py", "build_poll_pages.py",
+        navigation_builders = {"build_introductions.py", "build_analysis_pages.py", "build_candidate_reference.py", "build_candidates_hub.py", "build_poll_pages.py",
                                "build_issue_pages.py", "build_agenda_pages.py", "build_search_entrypoints.py"}
         self.assertFalse(
             any(

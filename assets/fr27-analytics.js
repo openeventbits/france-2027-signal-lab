@@ -9,8 +9,13 @@
   const SITEWIDE = false;
   const SCOPE_KEY = "fr27_analytics_scope";
   const locale = document.documentElement.lang.startsWith("en") ? "en" : "fr";
-  const english = locale === "en";
-  const copy = (fr, en) => english ? en : fr;
+  // Only visible copy follows language changes. Measurement keeps its original scope.
+  const copy = (fr, en) => ({fr, en});
+  const captions = new WeakMap();
+  function localize(node) {
+    const text = captions.get(node);
+    if (text) node.textContent = document.documentElement.lang.startsWith("en") ? text.en : text.fr;
+  }
   const origin = "https://" + PRODUCTION_HOST;
   const isProduction = () => window.location.hostname === PRODUCTION_HOST &&
     location.origin === origin && window.top === window && !document.prerendering;
@@ -170,7 +175,7 @@
 
   function element(tag, text) {
     const node = document.createElement(tag);
-    if (text) node.textContent = text;
+    if (text) { captions.set(node, text); localize(node); }
     if (tag === "button") node.type = "button";
     return node;
   }
@@ -218,6 +223,10 @@
     button.onclick = event => { event.stopPropagation(); prompt(button); };
     const contact = document.getElementById("fr27-hud-contact-popover");
     (contact || document.body).append(button);
+    document.addEventListener("fr27:locale", () => {
+      localize(button);
+      document.querySelectorAll("#fr27-analytics-consent *").forEach(localize);
+    });
     if (readConsent() === "unknown") prompt();
     document.addEventListener("click", onClick);
     window.addEventListener("storage", event => {

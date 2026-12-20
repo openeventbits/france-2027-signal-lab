@@ -34,43 +34,56 @@
       : new Intl.NumberFormat(localeTag(), options).format(value);
   };
 
-  const MISSING = translate("candidate.not_published", "Not published");
-  const NOT_TESTED = translate("candidate.not_tested", "Not tested");
-  const SCRUTINY_ABOUT_SEMANTICS =
-    translate(
-      "candidate.scrutiny.about_semantics",
-      "ABOUT — candidate mentioned in a claim attributed to someone else."
-    );
-  const SCRUTINY_BY_SEMANTICS =
-    translate(
-      "candidate.scrutiny.by_semantics",
-      "BY — candidate is the recorded claimant."
-    );
-  const CAMPAIGN_ATTENTION_SEMANTICS =
-    translate(
-      "candidate.campaign_attention_semantics",
-      "Share of active-field-linked campaign/election records in the current period. A record may mention more than one candidate."
-    );
-  const RACE_RECORDS_SEMANTICS =
-    translate(
-      "candidate.race_records_semantics",
-      "Candidate-linked campaign/election records in the current period."
-    );
-  const LATEST_DEVELOPMENT_EXPLANATION =
-    translate(
-      "candidate.latest_development_explanation",
-      "Newest campaign/election record with this candidate matched in the headline."
-    );
-  const POLICY_AGENDA_SEMANTICS =
-    translate(
-      "candidate.agenda_profile.policy_semantics",
-      "Candidate × policy-issue coverage associations derived from the published multi-label Policy Issues layer over the 30-day window. These measure media coverage association, not candidate priorities, positions, issue ownership, ideology, or policy support."
-    );
-  const CAMPAIGN_AGENDA_SEMANTICS =
-    translate(
-      "candidate.agenda_profile.campaign_semantics",
-      "Candidate-linked campaign/election records classified into the published Campaign Agenda themes over the 30-day window. These describe campaign and race-process coverage, not substantive policy priorities or positions."
-    );
+  let MISSING;
+  let NOT_TESTED;
+  let SCRUTINY_ABOUT_SEMANTICS;
+  let SCRUTINY_BY_SEMANTICS;
+  let CAMPAIGN_ATTENTION_SEMANTICS;
+  let RACE_RECORDS_SEMANTICS;
+  let LATEST_DEVELOPMENT_EXPLANATION;
+  let POLICY_AGENDA_SEMANTICS;
+  let CAMPAIGN_AGENDA_SEMANTICS;
+  function refreshLabels() {
+    MISSING = translate("candidate.not_published", "Not published");
+    NOT_TESTED = translate("candidate.not_tested", "Not tested");
+    SCRUTINY_ABOUT_SEMANTICS =
+      translate(
+        "candidate.scrutiny.about_semantics",
+        "ABOUT — candidate mentioned in a claim attributed to someone else."
+      );
+    SCRUTINY_BY_SEMANTICS =
+      translate(
+        "candidate.scrutiny.by_semantics",
+        "BY — candidate is the recorded claimant."
+      );
+    CAMPAIGN_ATTENTION_SEMANTICS =
+      translate(
+        "candidate.campaign_attention_semantics",
+        "Share of active-field-linked campaign/election records in the current period. A record may mention more than one candidate."
+      );
+    RACE_RECORDS_SEMANTICS =
+      translate(
+        "candidate.race_records_semantics",
+        "Candidate-linked campaign/election records in the current period."
+      );
+    LATEST_DEVELOPMENT_EXPLANATION =
+      translate(
+        "candidate.latest_development_explanation",
+        "Newest campaign/election record with this candidate matched in the headline."
+      );
+    POLICY_AGENDA_SEMANTICS =
+      translate(
+        "candidate.agenda_profile.policy_semantics",
+        "Candidate × policy-issue coverage associations derived from the published multi-label Policy Issues layer over the 30-day window. These measure media coverage association, not candidate priorities, positions, issue ownership, ideology, or policy support."
+      );
+    CAMPAIGN_AGENDA_SEMANTICS =
+      translate(
+        "candidate.agenda_profile.campaign_semantics",
+        "Candidate-linked campaign/election records classified into the published Campaign Agenda themes over the 30-day window. These describe campaign and race-process coverage, not substantive policy priorities or positions."
+      );
+  }
+  refreshLabels();
+  globalThis.document?.addEventListener?.("fr27:locale", refreshLabels);
   const AGENDA_PROFILE_LABELS = Object.freeze({
     economy_public_finances: "Economy / finances",
     work_purchasing_power_pensions: "Work / purchasing power",

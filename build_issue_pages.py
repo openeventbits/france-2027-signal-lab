@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from introduction_links import ROUTES as INTRODUCTIONS
+
 import argparse
 from live_hub_markup import live_hub_markup
 from datetime import date, timedelta
@@ -233,7 +235,7 @@ def _breadcrumb_json(
 ) -> dict[str, Any]:
     home_name = "Accueil" if language == "fr" else "Home"
     hub_name = "Enjeux" if language == "fr" else "Issues"
-    home_url = f"https://france2027.app{'/en/' if language == 'en' else '/'}"
+    home_url = f"https://france2027.app{INTRODUCTIONS[language]}"
     hub_url = f"https://france2027.app{'/en/issues/' if language == 'en' else '/enjeux/'}"
     elements = [
         {"@type": "ListItem", "position": 1, "name": home_name, "item": home_url},
@@ -1192,7 +1194,7 @@ def render_hub(
         body_classes="polling-page issues-page issues-hub-page",
         breadcrumb=(
             f'<nav class="polling-breadcrumb" aria-label="{"Fil d’Ariane" if french else "Breadcrumb"}">'
-            f'<a href="{"/" if french else "/en/"}">{copy["home"]}</a>'
+            f'<a href="{INTRODUCTIONS[language]}">{copy["home"]}</a>'
             f'<span aria-hidden="true">/</span><span aria-current="page">{copy["breadcrumb"]}</span></nav>'
         ),
         copy=copy,
@@ -1207,8 +1209,8 @@ def render_hub(
             metrics["associated_candidate_count"],
             period_text,
         ),
-        landscape_eyebrow="30 J",
-        landscape_status=f'{len(issues)} {copy["metric_issues"]} · 30 J',
+        landscape_eyebrow="30 J" if french else "30D",
+        landscape_status=f'{len(issues)} {copy["metric_issues"]} · {"30 J" if french else "30D"}',
         issue_cards=issue_cards,
         movement_eyebrow=(
             "COMPARAISON · SEMAINES COMPLÈTES"
@@ -2297,7 +2299,7 @@ def render_history_hub(
 
     breadcrumb = (
         f'<nav class="polling-breadcrumb" aria-label="{"Fil d’Ariane" if french else "Breadcrumb"}">'
-        f'<a href="{"/" if french else "/en/"}">{copy["home"]}</a>'
+        f'<a href="{INTRODUCTIONS[language]}">{copy["home"]}</a>'
         f'<span aria-hidden="true">/</span>'
         f'<a href="{"/enjeux/" if french else "/en/issues/"}">'
         f'{"ENJEUX" if french else "ISSUES"}</a>'
@@ -2761,7 +2763,7 @@ def render_history_detail(
       <nav
         class="poll-detail-breadcrumb"
         aria-label="{"Fil d’Ariane" if french else "Breadcrumb"}">
-        <a href="{"/" if french else "/en/"}">
+        <a href="{INTRODUCTIONS[language]}">
           {"ACCUEIL" if french else "HOME"}
         </a>
 
@@ -3121,7 +3123,7 @@ def render_detail(
   <main class="polling-shell">
 {header}
     <div class="poll-detail-content">
-      <nav class="poll-detail-breadcrumb" aria-label="{'Fil d’Ariane' if french else 'Breadcrumb'}"><a href="{'/' if french else '/en/'}">{copy['home']}</a><span class="poll-detail-breadcrumb-separator" aria-hidden="true">/</span><a href="{'/enjeux/' if french else '/en/issues/'}">{copy['hub']}</a><span class="poll-detail-breadcrumb-separator" aria-hidden="true">/</span><span aria-current="page">{_h(label)}</span></nav>
+      <nav class="poll-detail-breadcrumb" aria-label="{'Fil d’Ariane' if french else 'Breadcrumb'}"><a href="{INTRODUCTIONS[language]}">{copy['home']}</a><span class="poll-detail-breadcrumb-separator" aria-hidden="true">/</span><a href="{'/enjeux/' if french else '/en/issues/'}">{copy['hub']}</a><span class="poll-detail-breadcrumb-separator" aria-hidden="true">/</span><span aria-current="page">{_h(label)}</span></nav>
       <section class="poll-detail-hero issue-detail-hero" aria-labelledby="issue-title"><div class="poll-detail-hero-main"><div><div class="poll-detail-eyebrow">{copy['eyebrow']}</div><div class="poll-detail-title-line"><h1 class="poll-detail-title" id="issue-title">{_h(label)}</h1><span class="issue-state is-{_h(issue['lifecycle'])}">{_h(_lifecycle_label(issue['lifecycle'], language))}</span></div></div></div>
         <div class="poll-detail-metrics issue-current-kpis"><div class="poll-detail-metric"><span>{copy['items']}</span><strong>{coverage['item_count']}</strong></div><div class="poll-detail-metric"><span>{copy['publishers']}</span><strong>{coverage['publisher_count']}</strong></div><div class="poll-detail-metric"><span>{copy['days']}</span><strong>{coverage['active_day_count']}</strong></div><div class="poll-detail-metric"><span>{copy['candidates']}</span><strong>{current_associations['candidate_count']}</strong></div><div class="issue-weekly-signal"><span class="issue-weekly-signal-title">{copy['weekly_incidence']}</span><div class="issue-weekly-signal-values"><div><span>{copy['weekly_latest']}</span><strong>{_h(_incidence_label(comparison['latest_incidence'], language))}</strong></div><div><span>{copy['weekly_delta']}</span><strong>{_h(_signed_pp(comparison['incidence_change_pp'], language))}</strong></div></div></div></div>
       </section>

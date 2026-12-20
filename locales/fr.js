@@ -20,6 +20,7 @@
     "navigation.hub_candidates": "Candidats →",
     "navigation.hub_polls": "Sondages →",
     "navigation.hub_issues": "Enjeux →",
+    "navigation.hub_analysis": "Analyses →",
     "navigation.hub_agenda": "Agenda →",
     "navigation.poll_detail_aria": "Voir le sondage {pollster} dans le Polling Lab",
     "navigation.candidate_detail_aria": "Ouvrir le dossier de {name}",

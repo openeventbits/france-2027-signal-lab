@@ -4,14 +4,14 @@
 
 **A source-linked election-monitoring terminal for France's 2027 presidential race.**
 
-**France 2027 Signal Lab (FR27)** is an independent, bilingual, continuously updated election-monitoring system. It brings published polling, candidate activity, media coverage, campaign agenda signals, policy issues, campaign events, fact-checking, significant legal developments, and second-round polling into one inspectable interface.
+**France 2027 Signal Lab** is an independent, bilingual, continuously updated election-monitoring system. It brings published polling, candidate activity, media coverage, campaign agenda signals, policy issues, campaign events, fact-checking, significant legal developments, and second-round polling into one inspectable interface.
 
-FR27 is built around a practical question: **what changed in the race, and what evidence supports it?**
+France 2027 Signal Lab is built around a practical question: **what changed in the race, and what evidence supports it?**
 
-Rather than collapse different signals into a polling average, proprietary candidate score, forecast, probability of victory, or voting recommendation, FR27 preserves the structure, context, and provenance needed to inspect the evidence itself.
+Rather than collapse different signals into a polling average, proprietary candidate score, forecast, probability of victory, or voting recommendation, France 2027 Signal Lab preserves the structure, context, and provenance needed to inspect the evidence itself.
 
-**Live product:** https://france2027.app/<br>
-**English interface:** https://france2027.app/en/<br>
+**Public homepage** · [English](https://france2027.app/en/home/) · [Français](https://france2027.app/home/)<br>
+**Interactive dashboard** · [English](https://france2027.app/en/) · [Français](https://france2027.app/)<br>
 **Repository:** https://github.com/openeventbits/france-2027-signal-lab
 
 Source-backed manual research and optional dashboard panel capture are documented
@@ -21,21 +21,21 @@ in the [manual research guide](social/README.md).
 
 *Race at a Glance presents published first-round poll events individually, with their sources, fieldwork dates, tested candidate configurations, and each candidate's raw difference from the nearest earlier first-round poll observation. A † flag marks comparisons where the polling institute or candidate field changed.*
 
-## Why FR27 exists
+## Why France 2027 Signal Lab exists
 
 A presidential campaign produces evidence on different timelines and in different formats: poll releases, candidate announcements, campaign appearances, media coverage, policy debates, fact-checks, legal developments, schedule changes, and second-round hypotheses.
 
-Those signals are easy to encounter separately and much harder to monitor together without losing context. FR27 turns that fragmented information environment into a structured system designed for repeat use.
+Those signals are easy to encounter separately and much harder to monitor together without losing context. France 2027 Signal Lab turns that fragmented information environment into a structured system designed for repeat use.
 
-A reader can use FR27 to see what changed since the last visit; determine whether poll observations are genuinely comparable; follow candidate visibility, attention, and scrutiny; inspect campaign and policy themes; see which publishers are shaping the measured media corpus; check upcoming events and schedule changes; review tested runoff evidence; and trace displayed signals back toward their source material.
+A reader can use France 2027 Signal Lab to see what changed since the last visit; determine whether poll observations are genuinely comparable; follow candidate visibility, attention, and scrutiny; inspect campaign and policy themes; see which publishers are shaping the measured media corpus; check upcoming events and schedule changes; review tested runoff evidence; and trace displayed signals back toward their source material.
 
-## What FR27 monitors
+## What France 2027 Signal Lab monitors
 
 | Surface | What it exposes |
 | --- | --- |
 | **What Changed** | A source-linked ledger of material developments across campaign activity, polling, runoff evidence, fact-checks, and significant legal or procedural changes. |
 | **Race at a Glance** | Published first-round poll events with fieldwork dates, source links, complete candidate configurations, and raw differences from each candidate's nearest earlier first-round observation; context changes are flagged rather than treated as comparable trends. |
-| **Media Pulse** | Candidate visibility, publishers, topics, activity, and coverage shifts inside the accepted FR27 election-coverage corpus. |
+| **Media Pulse** | Candidate visibility, publishers, topics, activity, and coverage shifts inside the project’s election coverage corpus. |
 | **Candidates** | Candidate-level polling evidence, Wikipedia attention, media visibility, agenda signals, scrutiny, and source-linked dossiers. |
 | **Campaign Agenda** | Campaign-process and political-strategy themes, their persistence and movement, and the evidence behind them. |
 | **Policy Issues** | Substantive policy-topic activity, candidate associations, recent evidence, and issue movement within the monitored corpus. |
@@ -51,11 +51,11 @@ The **Candidates** workspace brings several independent evidence streams togethe
 
 ![Candidates workspace — France 2027 Signal Lab](docs/assets/candidate-workspace.jpg)
 
-The distinction between these measures is deliberate. Wikipedia attention is not electoral support. Media visibility is not voting intention. Poll evidence is not a prediction. FR27 lets the signals be read together while keeping their meanings separate.
+The distinction between these measures is deliberate. Wikipedia attention is not electoral support. Media visibility is not voting intention. Poll evidence is not a prediction. France 2027 Signal Lab lets the signals be read together while keeping their meanings separate.
 
 ## The media environment as a measured corpus
 
-**Media Pulse** tracks activity inside the accepted FR27 election-coverage corpus: candidate visibility, topic activity, publisher contribution, recent coverage, and shifts between measured periods.
+**Media Pulse** tracks activity inside the project’s election coverage corpus: candidate visibility, topic activity, publisher contribution, recent coverage, and shifts between measured periods.
 
 ![Media Pulse — France 2027 Signal Lab](docs/assets/readme-media-pulse-en.jpg)
 
@@ -69,7 +69,7 @@ The **Policy Issues** workspace follows substantive policy-topic evidence in acc
 
 A rise in observed issue activity means that a topic has become more prominent in the measured corpus. It does not mean voters have become more concerned about it, and a candidate-topic association does not imply endorsement, ownership, or ideological position.
 
-FR27 separately tracks **Campaign Agenda** themes such as candidacies, endorsements, primaries, party strategy, campaign rules, political positioning, legal eligibility, and race narratives.
+France 2027 Signal Lab separately tracks **Campaign Agenda** themes such as candidacies, endorsements, primaries, party strategy, campaign rules, political positioning, legal eligibility, and race narratives.
 
 ## Forward monitoring: campaign events
 
@@ -83,7 +83,7 @@ Ambiguous scheduling information is not silently promoted into a confirmed event
 
 ## Research design
 
-FR27's methodology is built around a few hard constraints.
+The project's methodology is built around a few hard constraints.
 
 **Poll events are atomic.** A first-round poll retains its pollster, fieldwork dates, round, hypothesis, complete candidate configuration, reported values, and source provenance.
 
@@ -91,19 +91,19 @@ FR27's methodology is built around a few hard constraints.
 
 **Missing evidence stays missing.** Unavailable, partial, ambiguous, or unresolved information is not converted into a false zero, estimate, or apparently complete result.
 
-**Corpus-based measures are labelled as corpus-based.** Media visibility and agenda measures describe activity inside the accepted FR27 source corpus. Wikipedia Attention measures views of French-language Wikipedia articles; it is not a sentiment, approval, support, or voting-intention measure.
+**Corpus-based measures are labelled as corpus-based.** Media visibility and agenda measures describe activity inside the project’s accepted source corpus. Wikipedia Attention measures views of French-language Wikipedia articles; it is not a sentiment, approval, support, or voting-intention measure.
 
-**Runoff evidence stays empirical.** FR27 distinguishes pairings that pollsters have actually tested from pairings that have not been tested. It does not manufacture second-round results for hypothetical combinations.
+**Runoff evidence stays empirical.** France 2027 Signal Lab distinguishes pairings that pollsters have actually tested from pairings that have not been tested. It does not manufacture second-round results for hypothetical combinations.
 
-**No synthetic race score.** FR27 publishes no house polling average, forecast, win probability, composite momentum score, ideological score, sentiment score, or voting advice. The absence of a prediction layer is a design choice: the product is intended to make the underlying evidence easier to inspect, not to replace it with a proprietary answer.
+**No synthetic race score.** France 2027 Signal Lab publishes no house polling average, forecast, win probability, composite momentum score, ideological score, sentiment score, or voting advice. The absence of a prediction layer is a design choice: the product is intended to make the underlying evidence easier to inspect, not to replace it with a proprietary answer.
 
-When evidence cannot be parsed, reconciled, classified, dated, or attributed with sufficient confidence, FR27 prefers an explicit unresolved or unavailable state over false certainty.
+When evidence cannot be parsed, reconciled, classified, dated, or attributed with sufficient confidence, France 2027 Signal Lab prefers an explicit unresolved or unavailable state over false certainty.
 
 Detailed definitions and limitations are documented in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md).
 
 ## From source to signal
 
-FR27 is designed so that a derived signal does not erase the evidence chain that produced it.
+France 2027 Signal Lab is designed so that a derived signal does not erase the evidence chain that produced it.
 
 ```text
 Public and first-party sources
@@ -123,7 +123,7 @@ Publication manifest and integration checks
 Public dashboard
 ```
 
-A published poll remains third-party polling evidence. A media-visibility share remains a derived measure over an accepted coverage corpus. A fact-check rating remains the publisher's judgment. A campaign-event record retains its source and evidence status. FR27 adds structure, comparability, provenance, and derived organization without changing the substantive meaning of the underlying evidence.
+A published poll remains third-party polling evidence. A media-visibility share remains a derived measure over an accepted coverage corpus. A fact-check rating remains the publisher's judgment. A campaign-event record retains its source and evidence status. France 2027 Signal Lab adds structure, comparability, provenance, and derived organization without changing the substantive meaning of the underlying evidence.
 
 See [`docs/DATA_AND_PROVENANCE.md`](docs/DATA_AND_PROVENANCE.md) for publication lanes, source classes, freshness, provenance, and evidence boundaries.
 
@@ -152,20 +152,20 @@ Implementation details are documented in [`docs/ARCHITECTURE.md`](docs/ARCHITECT
 
 France 2027 Signal Lab is independently developed. It is not affiliated with, endorsed by, or operated on behalf of any candidate, political party, pollster, publisher, public authority, or other organization represented in its data.
 
-FR27 tracks a developing election. Candidate status, source coverage, datasets, classifications, interfaces, and production methods may evolve as new evidence becomes available.
+France 2027 Signal Lab tracks a developing election. Candidate status, source coverage, datasets, classifications, interfaces, and production methods may evolve as new evidence becomes available.
 
 ## Licensing and reuse
 
 The repository is publicly accessible and **source-available**, but its software is not licensed as OSI open-source software.
 
-Original FR27 software is licensed under the **PolyForm Noncommercial License 1.0.0**. Protected original non-software material is licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)** unless otherwise indicated. Third-party material remains governed by the rights, licences, source terms, and legal rules applicable to that material.
+Original France 2027 Signal Lab software is licensed under the **PolyForm Noncommercial License 1.0.0**. Protected original non-software material is licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)** unless otherwise indicated. Third-party material remains governed by the rights, licences, source terms, and legal rules applicable to that material.
 
-FR27 does not claim exclusive rights in independently obtainable facts merely because they appear in the project.
+France 2027 Signal Lab does not claim exclusive rights in independently obtainable facts merely because they appear in the project.
 
 See [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), [`CONTENT_LICENSE.md`](CONTENT_LICENSE.md), and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the canonical licensing framework.
 
 ## Contributions and contact
 
-Bug reports, factual or source corrections, reproducibility issues, and documentation corrections are welcome. FR27 does not currently accept unsolicited substantive external code or other copyrightable contributions. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Bug reports, factual or source corrections, reproducibility issues, and documentation corrections are welcome. France 2027 Signal Lab does not currently accept unsolicited substantive external code or other copyrightable contributions. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 For permissions or commercial licensing inquiries: **contact@france2027.app**

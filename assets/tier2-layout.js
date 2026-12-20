@@ -237,9 +237,9 @@ const fr27Tier2T = (key, fallback) =>
         const hash = workspaceHashes[key];
         if (!hash) return;
 
-        if (window.location.hash === hash) {
-          window.hybridDashboard?.setActiveSignalView?.(key);
-        } else {
+        if (window.hybridDashboard?.setViewHash) {
+          window.hybridDashboard.setViewHash(key, "tab");
+        } else if (window.location.hash !== hash) {
           window.location.hash = hash;
         }
       });

@@ -37,6 +37,7 @@ class DashboardLoadingStabilityTests(unittest.TestCase):
         return node('''
           const window={location:{pathname:input.path,search:input.query,hash:input.hash},
             history:{replaceState(_state,_title,url){const next=new URL(url,"https://example.test/");window.location={pathname:next.pathname,search:next.search,hash:next.hash};}}};
+          const state={activeView:"candidates"};
           const views={candidates:{hash:"#signal-candidates"},issues:{hash:"#signal-issues"}};
           const hashToView=new Map([["#signal-candidates","candidates"],["#signal-issues","issues"]]);const defaultView="candidates";
         ''' + function(HYBRID, 'resolveSignalViewFromHash', 2) + '''
@@ -55,10 +56,10 @@ class DashboardLoadingStabilityTests(unittest.TestCase):
     def test_missing_invalid_and_valid_hashes_stay_in_language(self):
         for language in ['/', '/en/']:
             for query in ['', '?x=1']:
-                for hash_value in ['', '#invalid', '#signal-candidates', '#signal-issues']:
+                for hash_value in ['', '#invalid', '#what-changed-title', '#signal-candidates', '#signal-issues']:
                     result=self.hash_result(language,query,hash_value)
                     self.assertEqual((result['pathname'],result['search']), (language,query))
-                    self.assertEqual(result['hash'],hash_value if hash_value.startswith('#signal-') else '#signal-candidates')
+                    self.assertEqual(result['hash'],hash_value or '#signal-candidates')
 
     def test_ledger_snapshot_survives_initial_loading_both_languages(self):
         for language in ['fr','en']:

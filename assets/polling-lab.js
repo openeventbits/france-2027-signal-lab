@@ -1,6 +1,22 @@
 (() => {
   "use strict";
 
+  function revealCoverage() {
+    if (location.hash !== "#poll-coverage") return;
+    const coverage = document.getElementById("poll-coverage");
+    if (!coverage) return;
+    coverage.open = true;
+    requestAnimationFrame(() => {
+      if (location.hash !== "#poll-coverage" || !coverage.open) return;
+      coverage.querySelector("summary")?.focus({preventScroll: true});
+      coverage.scrollIntoView({block: "start", behavior: "instant"});
+    });
+  }
+  if (typeof window !== "undefined") {
+    window.addEventListener("hashchange", revealCoverage);
+    revealCoverage();
+  }
+
   const PAGE_LANG = document.documentElement.lang.toLowerCase().startsWith("en") ? "en" : "fr";
   const LOCALE_TAG = PAGE_LANG === "en" ? "en-GB" : "fr-FR";
   const ROOT_PREFIX = PAGE_LANG === "en" ? "../.." : "..";

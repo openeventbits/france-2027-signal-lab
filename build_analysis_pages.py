@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 
 from analysis_figures import date_label, render_figures
-from introduction_links import introduction_link
+from introduction_links import ROUTES as INTRODUCTIONS, introduction_link
 from candidate_hub import COPY, FR27_FAVICON_MARKUP, render_candidate_masthead, render_candidate_hud
 from fr27_section_launcher import install_section_launcher
 from analysis_links import (
@@ -182,7 +182,7 @@ def render_page(language, paths, title, description, content, domains, *, record
     site_label = "Fil d’Ariane" if language == "fr" else "Breadcrumb"
     skip = "Aller au contenu" if language == "fr" else "Skip to content"
     section, archive = ARCHIVES[language]
-    home_path = "/" if language == "fr" else "/en/"
+    home_path = INTRODUCTIONS[language]
     crumb = f'<a href="{archive}">{section}</a>' if record else f'<span aria-current="page">{section}</span>'
     trail = [(COPY[language]["home"], home_path), (ARCHIVE_TITLE[language], archive)]
     if record:
