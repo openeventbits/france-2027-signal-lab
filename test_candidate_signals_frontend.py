@@ -57,6 +57,7 @@ const panelIds = [
 const panels = Object.fromEntries(panelIds.map(id => [id, { id, hidden: true }]));
 const tabs = names.map((name, index) => ({
   dataset: { hybridView: name },
+  addEventListener() {},
   attributes: { "aria-controls": panelIds[index] },
   tabIndex: -1,
   focused: false,
@@ -488,6 +489,7 @@ const panels = Object.fromEntries(
 const names = ["candidates", "agenda", "events", "issues", "runoff"];
 const tabs = names.map((name, index) => ({
   dataset: { hybridView: name },
+  addEventListener() {},
   attributes: { "aria-controls": panelIds[index] },
   tabIndex: -1,
   classList: { toggle() {} },

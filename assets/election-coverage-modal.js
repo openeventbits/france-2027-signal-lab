@@ -458,7 +458,7 @@
           </div>
         `;
 
-    const fr = localeTag.startsWith("fr");
+    const fr = (globalThis.FR27I18N?.localeTag || localeTag).startsWith("fr");
     const action = (label, handler) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -488,7 +488,8 @@
           }
           updateFeed();
           modal.querySelector("[data-ecm-feed-list]").focus();
-        } catch {
+        } catch (error) {
+          console.warn("Election coverage details unavailable", error?.name);
           more.disabled = false;
           more.textContent = fr ? "Données indisponibles · Réessayer" : "Data unavailable · Retry";
         }
