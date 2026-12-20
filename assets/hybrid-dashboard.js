@@ -188,6 +188,17 @@
     },
     scrollOnNextHash: false
   };
+  const refreshSelectionKeys = [
+    "selectedRunoffHistoryKey", "selectedAgendaTopicId", "selectedPolicyIssueId",
+    "selectedCampaignEventId", "selectedCampaignEventWeekStart", "campaignEventTypeFilter",
+    "selectedCandidateSignalsId"
+  ];
+  if (typeof newsRefreshSelection !== "undefined" && newsRefreshSelection?.workspace) {
+    for (const key of refreshSelectionKeys) {
+      const value = newsRefreshSelection.workspace[key];
+      if (typeof value === "string") state[key] = value;
+    }
+  }
   const runoffArchiveState = {
     status: "loading",
     events: [],
@@ -9328,9 +9339,14 @@
     if (dashboardState.loadState?.news === "error" && typeof loadNewsWire === "function") {
       const retry = document.createElement("button");
       retry.type = "button";
-      retry.textContent = translate("loading_status.retry", "Retry");
+      const refreshMessage = typeof newsRefreshMessage === "function" && newsRefreshMessage();
+      if (refreshMessage) status.textContent = refreshMessage;
+      retry.textContent = refreshMessage
+        ? translate("loading_status.refresh_page", "Refresh page")
+        : translate("loading_status.retry", "Retry");
       retry.onclick = async () => {
         retry.disabled = true;
+        if (refreshMessage) return refreshNewsPage();
         try { await loadNewsWire(); } finally { retry.disabled = false; }
       };
       status.append(" ", retry);
@@ -9652,6 +9668,7 @@
     renderIssuesPanel,
     setActiveSignalView,
     setViewHash,
-    handleSignalHashChange
+    handleSignalHashChange,
+    captureRefreshSelection: () => Object.fromEntries(refreshSelectionKeys.map(key => [key, state[key]]))
   });
 })();

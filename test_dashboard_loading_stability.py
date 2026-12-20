@@ -112,6 +112,65 @@ class DashboardLoadingStabilityTests(unittest.TestCase):
         self.assertEqual(result['states'],{'recentChanges':'loaded','news':'error'})
         self.assertIsNotNone(result['recent'])
 
+    def test_news_recovery_distinguishes_retry_and_refresh(self):
+        start = INDEX.index("    let detailRequest;")
+        end = INDEX.index("    function loadNewsWire()", start)
+        result = node("""
+          const crypto = require("crypto").webcrypto;
+          const hash = text => require("crypto").createHash("sha256").update(text).digest("hex");
+          const fs = require("fs");
+          const original = fs.readFileSync("news_wire.json", "utf8").replace(/\\r\\n?/g, "\\n");
+          const manifest = JSON.parse(fs.readFileSync("publication_manifest.json", "utf8"));
+          const payload = JSON.parse(original);
+          const snapshot = {...payload, generated_at: new Date(Date.parse(payload.generated_at)-86400000).toISOString()};
+          let expected = hash(original), body = original, published = payload;
+          let requests = 0, confirmations = 0, confirmationAvailable = true;
+          const window = {};
+          Object.defineProperty(window, "FR27DashboardSummary", {get:()=>({news:published})});
+          const $ = () => ({dataset:{newsSha256:expected}});
+          const translate = (key, fallback) => key;
+          const validateNewsWirePayload = value => {
+            if (!value.generated_at || !value.counts || !Array.isArray(value.election_news)) throw Error("invalid shape");
+            return value;
+          };
+          const validatePublicationManifestPayload = value => value;
+          const fetch = async url => {
+            if (url === "publication_manifest.json") {
+              confirmations++;
+              return {ok: confirmationAvailable, json: async()=>manifest};
+            }
+            requests++;
+            return {ok:true, text:async()=>body};
+          };
+        """ + INDEX[start:end] + """
+          (async()=>{
+            const failure = async()=>{try {await requestNewsDetails();return false;} catch {return true;}};
+            const reset = ()=>{detailRequest=null;newsMismatchCount=0;newsRefreshReason=null;};
+            const checks = {};
+            body = original + " ";
+            checks.temporary = await failure() && newsRefreshMessage()===null;
+            body = original;
+            checks.recovered = (await requestNewsDetails()).generated_at===payload.generated_at;
+            reset();
+            body = original + " ";
+            checks.first = await failure() && newsRefreshMessage()===null;
+            checks.second = await failure() && newsRefreshMessage()==="loading_status.news_unverified";
+            const before = requests;
+            checks.noMoreDownloads = await failure() && requests===before;
+            reset();
+            expected = hash(JSON.stringify(snapshot));
+            published = snapshot;
+            body = original;
+            checks.confirmed = await failure() && newsRefreshMessage()==="loading_status.news_updated" && confirmations===1;
+            reset();
+            confirmationAvailable = false;
+            checks.unconfirmedFirst = await failure() && newsRefreshMessage()===null;
+            checks.unconfirmedSecond = await failure() && newsRefreshMessage()==="loading_status.news_unverified";
+            console.log(JSON.stringify(checks));
+          })();
+        """)
+        self.assertTrue(all(result.values()), result)
+
     def test_recent_schema_validates_without_news(self):
         data=json.loads((ROOT/'recent_changes.json').read_text(encoding='utf8'))
         result=node('const safeSourceUrl=x=>/^https?:/.test(x)?x:"";'+''.join(function(INDEX,n,4) for n in ['ledgerNormalizeText','ledgerParseDate','ledgerParisDateKey','validateRecentChangesPayload'])+'console.log(JSON.stringify(validateRecentChangesPayload(input).items.length));',data)

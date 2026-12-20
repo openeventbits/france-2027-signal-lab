@@ -9798,7 +9798,15 @@
     }
 
 
-    let whatChangedLedgerFilter = "all";
+    // Consume only state explicitly saved by the publication recovery action.
+    const newsRefreshSelection = (() => {
+      const selection = window.history?.state?.newsRefreshSelection;
+      if (!selection) return null;
+      const {newsRefreshSelection: unused, ...rest} = window.history.state;
+      window.history.replaceState(rest, "");
+      return selection;
+    })();
+    let whatChangedLedgerFilter = newsRefreshSelection?.ledgerFilter || "all";
 
     const ledgerSourceIconState = {
       status: "idle",
@@ -11603,6 +11611,44 @@
     // A reader retry starts a new request only after the previous one settled.
     // Pin details to this document even when its compact summary cannot be parsed.
     let detailRequest;
+    let newsMismatchCount = 0;
+    let newsRefreshReason = null;
+
+    function newsRefreshMessage() {
+      if (newsRefreshReason === "updated") {
+        return translate("loading_status.news_updated", "The data has been updated. Refresh the page to view the latest version.");
+      }
+      if (newsRefreshReason === "unverified") {
+        return translate("loading_status.news_unverified", "The available data version could not be verified. Refresh the page to try again.");
+      }
+      return null;
+    }
+
+    function refreshNewsPage() {
+      const selection = {
+        raceEventId: activeRaceEvent()?.event_id,
+        workspace: window.hybridDashboard?.captureRefreshSelection?.(),
+        ledgerFilter: whatChangedLedgerFilter
+      };
+      window.history.replaceState({...window.history.state, newsRefreshSelection: selection}, "");
+      window.location.reload();
+    }
+
+    async function confirmNewerNewsPublication(payload, hash, signal) {
+      const publishedAt = Date.parse(window.FR27DashboardSummary?.news?.generated_at);
+      if (!(Date.parse(payload.generated_at) > publishedAt)) return false;
+      try {
+        const response = await fetch("publication_manifest.json", {cache: "no-store", signal});
+        if (!response.ok) return false;
+        const lane = validatePublicationManifestPayload(await response.json()).lanes.news;
+        return lane.available && lane.valid && lane.file === "news_wire.json" &&
+          lane.sha256 === hash && lane.generated_at === payload.generated_at;
+      } catch (error) {
+        console.warn("News version confirmation unavailable", error?.name);
+        return false;
+      }
+    }
+
     async function fetchNewsDetails() {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 45000);
@@ -11618,7 +11664,20 @@
           if (!expected) throw new Error("Missing news publication fingerprint");
           const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
           const hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
-          if (hash !== expected) throw new Error("News publication mismatch");
+          if (hash !== expected) {
+            // A damaged or incomplete response is still eligible for ordinary retry.
+            // Even valid mismatched details are never returned to a renderer.
+            const different = validateNewsWirePayload(JSON.parse(text));
+            newsMismatchCount += 1;
+            if (await confirmNewerNewsPublication(different, hash, controller.signal)) {
+              newsRefreshReason = "updated";
+            } else if (newsMismatchCount >= 2) {
+              newsRefreshReason = "unverified";
+            }
+            const error = new Error("News publication mismatch");
+            error.name = "NewsVersionMismatch";
+            throw error;
+          }
         }
         return JSON.parse(text);
       } finally {
@@ -11628,6 +11687,7 @@
 
     function requestNewsDetails() {
       if (detailRequest) return detailRequest;
+      if (newsRefreshReason) return Promise.reject(new Error("News page refresh required"));
       detailRequest = fetchNewsDetails()
         .then(validateNewsWirePayload)
         .then(payload => {
@@ -11635,11 +11695,17 @@
           if (snapshot && (payload.generated_at !== snapshot.generated_at ||
               ["candidate_watch", "election_news", "relevant_news"].some(
                 name => payload.counts[name] !== snapshot.counts[name]))) {
-            throw new Error("News snapshot changed");
+            newsMismatchCount += 1;
+            if (newsMismatchCount >= 2) newsRefreshReason = "unverified";
+            const error = new Error("News snapshot changed");
+            error.name = "NewsVersionMismatch";
+            throw error;
           }
+          newsMismatchCount = 0;
           return payload;
         })
         .catch(error => {
+          if (error?.name !== "NewsVersionMismatch") newsMismatchCount = 0;
           console.warn("News archive unavailable", error?.name);
           detailRequest = null;
           throw error;
@@ -15207,6 +15273,17 @@
             ] = 0;
           }
         });
+
+        if (newsRefreshSelection?.raceEventId) {
+          for (const pollPackage of pollPackages) {
+            const index = pollPackage.events.findIndex(event => event.event_id === newsRefreshSelection.raceEventId);
+            if (index !== -1) {
+              raceGlanceState.selectedPollKey = pollPackage.key;
+              raceGlanceState.selectedHypothesisByPoll[pollPackage.key] = index;
+              break;
+            }
+          }
+        }
 
         const selector = $("#hypothesis-select");
         selector.addEventListener("change", () => {
