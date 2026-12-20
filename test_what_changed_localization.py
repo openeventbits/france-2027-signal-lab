@@ -213,7 +213,7 @@ for (const callback of documentListeners.get("DOMContentLoaded") || []) callback
 context.translate = (key, fallback, parameters) =>
   windowObject.FR27I18N.t(key, parameters, fallback);
 
-const start = indexSource.indexOf("    let whatChangedLedgerFilter = \"all\";");
+const start = indexSource.indexOf("    const newsRefreshSelection = ");
 const end = indexSource.indexOf("    function subtractCalendarMonths", start);
 if (start < 0 || end < 0) throw new Error("What Changed renderer slice not found");
 

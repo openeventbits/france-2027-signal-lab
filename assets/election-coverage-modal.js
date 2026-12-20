@@ -468,6 +468,18 @@
       list.appendChild(button);
       return button;
     };
+    const showRefresh = button => {
+      const message = typeof newsRefreshMessage === "function" && newsRefreshMessage();
+      if (!message) return false;
+      const explanation = document.createElement("p");
+      explanation.setAttribute("role", "status");
+      explanation.textContent = message;
+      button.before(explanation);
+      button.textContent = translate("loading_status.refresh_page", "Refresh page");
+      button.onclick = () => refreshNewsPage();
+      button.disabled = false;
+      return true;
+    };
     if (archiveAvailable) {
       const more = action(fr ? "Charger toute la période" : "Load full period", async () => {
         more.disabled = true;
@@ -490,10 +502,12 @@
           modal.querySelector("[data-ecm-feed-list]").focus();
         } catch (error) {
           console.warn("Election coverage details unavailable", error?.name);
+          if (!more.isConnected || showRefresh(more)) return;
           more.disabled = false;
           more.textContent = fr ? "Données indisponibles · Réessayer" : "Data unavailable · Retry";
         }
       });
+      showRefresh(more);
     }
     const move = next => {
       updateFeed(next);
