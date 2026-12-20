@@ -97,11 +97,12 @@ class AgendaFamilyAutomationContractTests(unittest.TestCase):
             "python -B build_agenda_pages.py\n",
             "python -B build_agenda_pages.py --check",
             "python -B build_agenda_pages.py --thin-audit",
-            "python -B -m unittest -v test_agenda_pages",
             "python -B build_route_registry.py",
             "--agenda-manifest agenda_pages_manifest.json",
             "python -B build_sitemaps.py\n",
             "python -B build_sitemaps.py --check",
+            "python -B -m unittest -v",
+            "  test_agenda_pages",
         )
 
     def test_cross_family_tests_run_before_commit(self):
