@@ -252,6 +252,33 @@ class CandidateHubTests(unittest.TestCase):
             self.assertTrue(all(link == fr_route for link in fr_links[candidate_id]))
             self.assertTrue(all(link == en_route for link in en_links[candidate_id]))
 
+    def test_directory_search_metadata_is_localized_and_reproducible(self):
+        expected = (
+            (self.fr, "candidates/index.html",
+             "Candidats à la présidentielle 2027 | France 2027 Signal Lab",
+             "Qui se présente à la présidentielle de 2027 en France ? "
+             "Consultez les candidatures déclarées ou potentielles, les sondages disponibles et les sources."),
+            (self.en, "en/candidates/index.html",
+             "2027 French presidential candidates | France 2027 Signal Lab",
+             "Who is running for president of France in 2027? "
+             "Browse the list of declared and potential candidates. Check their status, sources and available polls."),
+        )
+        rebuilt = reference.build_all_active_artifacts(self.sources, ROOT)
+        cards = json.loads((ROOT / "assets/social/cards.json").read_text(encoding="utf-8"))
+        titles = set()
+        for document, path, title, description in expected:
+            card = cards["/" + path.removesuffix("index.html")]
+            self.assertEqual(card["title"], title)
+            self.assertIn(f'property="og:image" content="https://france2027.app/assets/social/{card["file"]}"', document)
+            self.assertEqual(rebuilt[Path(path)], self.artifacts[Path(path)])
+            self.assertEqual(re.findall(r"<title>(.*?)</title>", document), [title])
+            titles.add(title)
+            self.assertIn(f'<meta name="description" content="{description}">', document)
+            for attr, prefix in (("property", "og"), ("name", "twitter")):
+                for key, value in (("title", title), ("description", description)):
+                    self.assertIn(f'<meta {attr}="{prefix}:{key}" content="{value}">', document)
+        self.assertEqual(len(titles), 2)
+
     def test_search_head_is_indexable_canonical_and_reciprocal(self):
         contracts = (
             (

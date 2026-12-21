@@ -41,10 +41,10 @@ COPY = {
         "lang_tag": "fr-FR",
         "og_locale": "fr_FR",
         "canonical_path": "/candidates/",
-        "title": "Candidats suivis — France 2027 Signal Lab",
+        "title": "Candidats à la présidentielle 2027 | France 2027 Signal Lab",
         "description": (
-            "Annuaire bilingue des candidatures suivies pour la présidentielle "
-            "française de 2027, avec dossiers sourcés et disponibilité des preuves."
+            "Qui se présente à la présidentielle de 2027 en France ? "
+            "Consultez les candidatures déclarées ou potentielles, les sondages disponibles et les sources."
         ),
         "brand_note": "Signaux sourcés de la présidentielle française.",
         "home": "ACCUEIL",
@@ -102,10 +102,10 @@ COPY = {
         "lang_tag": "en-GB",
         "og_locale": "en_GB",
         "canonical_path": "/en/candidates/",
-        "title": "Monitored candidates — France 2027 Signal Lab",
+        "title": "2027 French presidential candidates | France 2027 Signal Lab",
         "description": (
-            "Bilingual directory of monitored candidacies for France's 2027 "
-            "presidential election, with source-linked dossiers and evidence availability."
+            "Who is running for president of France in 2027? "
+            "Browse the list of declared and potential candidates. Check their status, sources and available polls."
         ),
         "brand_note": "Source-linked signals for France's presidential election.",
         "home": "HOME",
