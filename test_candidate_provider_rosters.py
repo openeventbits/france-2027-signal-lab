@@ -593,6 +593,11 @@ class ProviderRosterTests(unittest.TestCase):
                         checkout / "reconcile_candidate_provider_rosters.py")
         install_historical_publication(checkout, self.bundle)
         install_historical_citation_attestation(checkout)
+        # A historical baseline predates the operational conflict register. Seed
+        # the new empty contract as tracked producer state; no candidate data changes.
+        from candidate_conflict_register import empty_conflict_register, serialize_conflict_register
+        empty_conflicts = serialize_conflict_register(empty_conflict_register()).encode("utf-8")
+        (checkout / "candidate_candidacy_conflicts.json").write_bytes(empty_conflicts)
         # Current templates are copied into this historical transaction. Build
         # their route metadata once from the authenticated original inputs so
         # unrelated template updates cannot masquerade as a roster write.
@@ -643,7 +648,8 @@ class ProviderRosterTests(unittest.TestCase):
         scratch = self.root / "scratch"
         scratch.mkdir()
         (scratch / "candidate_candidacy_status.json").write_text(json.dumps(self.registry), encoding="utf-8")
-        (scratch / "candidate-universe-fetch.json").write_text(json.dumps({"raw_candidate_count": 77}), encoding="utf-8")
+        (scratch / "candidate_candidacy_conflicts.json").write_bytes(empty_conflicts)
+        (scratch / "candidate-universe-fetch.json").write_text(json.dumps({"raw_candidate_count": 77, "reviewed_evidence_changed": False}), encoding="utf-8")
         workflow = (ROOT / ".github/workflows/update-candidate-universe.yml").read_text(encoding="utf-8")
         stages = (
             "Validate candidate and promote semantic change atomically",
@@ -662,6 +668,7 @@ class ProviderRosterTests(unittest.TestCase):
             step_block(workflow, name).split("        run: |\n", 1)[1]) for name in stages)
         script = script.replace("/tmp/", scratch.as_posix() + "/")
         script = script.replace("${{ steps.registry.outputs.changed }}", "true")
+        script = script.replace("${{ steps.registry.outputs.conflicts_changed }}", "false")
         script = script.replace("python ", shlex.quote(sys.executable.replace("\\", "/")) + " ")
         script_path = self.root / "transaction.sh"
         script_path.write_text(script, encoding="utf-8", newline="\n")

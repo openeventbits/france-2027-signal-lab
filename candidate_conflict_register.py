@@ -93,11 +93,19 @@ def validate_conflict_register(payload):
                 inventory_record["enabled"] = True
                 validated, = validate_curated_candidacy_sources({"schema_version": "1.0", "sources": [inventory_record]})
                 _require(validated.effective_at == review["effective_at"], "inconsistent reviewed evidence boundary")
+            statuses = {row["status"] for row in observations}
             if event["state"] == "resolved_editorial":
-                _require(review is not None and len({row["status"] for row in observations}) > 1,
-                         "editorial conflict resolution requires reviewed evidence and contradictory observations")
+                _require(review is not None and review["status"] in statuses and len(statuses) > 1
+                         and entry["candidate_id"] == ref,
+                         "editorial conflict resolution requires matching reviewed evidence and contradictory observations")
             if event["state"] == "unresolved":
-                _require(len({row["status"] for row in observations}) > 1, "unresolved dispute has no contradiction")
+                _require(len(statuses) > 1 and review is None, "unresolved dispute has no unreviewed contradiction")
+            if event["state"] == "review_required":
+                _require(review is not None and review["status"] not in statuses, "review-required conflict has no disagreement")
+            if event["state"] == "resolved_source":
+                _require(len(statuses) == 1 and entry["candidate_id"] == ref
+                         and (review is None or review["status"] in statuses),
+                         "source resolution requires consistent classification evidence")
         _require(entry["last_observed_revision"]["revision_timestamp"] >= latest,
                  "last observation precedes history")
     return payload

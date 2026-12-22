@@ -1729,10 +1729,26 @@ def _build_payload_details(
     reviewed_events = latest_lifecycle_events(curated_sources, as_of=_utc_instant(as_of))
     open_conflicts = {entry["identity_ref"] for entry in conflicts["conflicts"]
                       if conflict_state(entry) != "resolved_source"}
+    pending_by_ref = {entry["identity_ref"]: entry for entry in conflicts["conflicts"]
+                      if entry["candidate_id"] is None and conflict_state(entry) != "resolved_source"}
+    pending_article_owners = {}
+    for ref, entry in pending_by_ref.items():
+        for row in entry["history"][-1]["observations"]:
+            if row["wikipedia_article"]:
+                page_id = row["wikipedia_article"]["page_id"]
+                if pending_article_owners.setdefault(page_id, ref) != ref:
+                    _fail(f"ambiguous pending identity for Wikipedia article {page_id}")
     for candidate in extracted:
         previous = matches[candidate.candidate_name]
         group = observations[normalized_candidate_key(candidate.candidate_name)]
         identifier = previous["candidate_id"] if previous is not None else candidate_id(candidate.candidate_name)
+        if candidate.wikipedia_article:
+            owner = pending_article_owners.get(candidate.wikipedia_article["page_id"])
+            if owner is not None and owner != identifier:
+                _fail(f"pending identity changed without unambiguous reconciliation: {owner}")
+        pending = pending_by_ref.get(identifier)
+        if pending and normalized_candidate_key(pending["candidate_name"]) != normalized_candidate_key(candidate.candidate_name):
+            _fail(f"candidate collides with pending identity: {identifier}")
         if previous is None and identifier in used_ids:
             _fail(f"new candidate ID collides with an existing stable ID: {identifier}")
         current_observations[identifier] = (candidate, group, previous)
@@ -1873,7 +1889,11 @@ def _build_payload_details(
     for identifier, review in reviewed_events.items():
         if review.event_type == "potential_candidacy":
             previous = previous_by_id.get(identifier)
-            if previous is not None and previous["status"] not in {review.prior_status, review.status}:
+            compatible = {review.prior_status, review.status}
+            for source in curated_sources:
+                if source.candidate_id == identifier and source.effective_at and source.effective_at < review.effective_at:
+                    compatible.update((source.prior_status, source.status))
+            if previous is not None and previous["status"] not in compatible:
                 _fail(f"potential candidacy has an incompatible last verified status: {identifier}")
     apply_lifecycle_events(records, curated_sources, as_of=as_of)
     final_by_id = {record["candidate_id"]: record for record in records}

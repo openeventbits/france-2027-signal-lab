@@ -105,6 +105,26 @@ class PinnedConflictTests(unittest.TestCase):
         damaged["conflicts"][0]["history"][0]["observations"][0]["revision"]["revision_id"] += 1
         with self.assertRaises(collector.CandidateCandidacyStatusError):
             validate_conflict_register(damaged)
+        damaged = copy.deepcopy(result.conflicts)
+        damaged["conflicts"][0]["history"][0]["state"] = "resolved_source"
+        with self.assertRaises(collector.CandidateCandidacyStatusError):
+            validate_conflict_register(damaged)
+
+    def test_invalid_reviewed_potential_evidence_fails_validation(self):
+        inventory = json.loads((ROOT / "candidate_candidacy_sources.json").read_text("utf-8"))
+        approved = next(source for source in inventory["sources"] if source["candidate_id"] == "yael-braun-pivet")
+        mutations = (
+            {**approved, "effective_at": "2026-12-18T10:00:00Z"},
+            {**approved, "status": "declared"},
+            {key: value for key, value in approved.items() if key != "prior_status"},
+            {**approved, "supporting_evidence": [{**approved["supporting_evidence"][0], "source_date": "2026-12-19"}]},
+            {**approved, "url": "https://example.com/placeholder"},
+        )
+        for evidence in mutations:
+            with self.subTest(evidence=evidence):
+                with self.assertRaises(collector.CandidateCandidacyStatusError):
+                    from candidate_candidacy_status import validate_curated_candidacy_sources
+                    validate_curated_candidacy_sources({"schema_version": "1.0", "sources": [evidence]})
 
     def test_new_authoritative_evidence_supersedes_without_wikipedia_edit(self):
         initial = self.fetch()
@@ -133,12 +153,12 @@ class IsolationTests(unittest.TestCase):
             collector.RevisionSnapshot(100,"2026-08-01T00:00:00Z"),self.initial_html,
             as_of="2026-08-02T00:00:00Z")[0]
 
-    def build(self, html, *, previous=None, conflicts=None, revision=101, sources=()):
+    def build(self, html, *, previous=None, conflicts=None, revision=101, sources=(), resolver=None):
         details=collector._build_payload_details(
             collector.RevisionSnapshot(revision,f"2026-08-{revision-99:02d}T00:00:00Z"),
             html, previous_registry=self.previous if previous is None else previous,
             previous_conflicts=empty_conflict_register() if conflicts is None else conflicts,
-            curated_sources=sources, as_of="2026-08-10T00:00:00Z",
+            curated_sources=sources, as_of="2026-08-10T00:00:00Z", article_resolver=resolver,
         )
         return details[0], details[-1]
 
@@ -175,6 +195,21 @@ class IsolationTests(unittest.TestCase):
                             for entry in history["conflicts"]))
         self.assertEqual(self.build(consistent,previous=resolved,conflicts=history,revision=104)[1],history)
 
+    def test_pending_article_cannot_be_introduced_under_a_different_identity(self):
+        from urllib.parse import quote
+        def resolver(title):
+            identifier = "noemie-en-attente" if title == "nora-exemple" else title
+            return {"page_id": int(hashlib.sha256(identifier.encode()).hexdigest()[:8], 16) + 1,
+                    "title": identifier, "url": "https://fr.wikipedia.org/wiki/" + quote(identifier)}
+        disputed = fixture_html(declared_names=DECLARED,
+            prospective_names=(*PROSPECTIVE,"Noémie En Attente"),
+            declined_names=(*DECLINED,"Noémie En Attente"))
+        registry, ledger = self.build(disputed, resolver=resolver)
+        renamed = fixture_html(declared_names=(*DECLARED,"Nora Exemple"),
+            prospective_names=PROSPECTIVE, declined_names=DECLINED)
+        with self.assertRaisesRegex(collector.CandidateCandidacyFetchError,"pending identity changed"):
+            self.build(renamed, previous=registry, conflicts=ledger, revision=102, resolver=resolver)
+
     def test_legitimate_declination_and_reinstatement_remain_normal(self):
         declined=fixture_html(declared_names=DECLARED,prospective_names=("Zoë Sans Article",),
                              declined_names=(*DECLINED,"Jean Prudent"))
@@ -196,12 +231,36 @@ class IsolationTests(unittest.TestCase):
         with self.assertRaisesRegex(collector.CandidateCandidacyFetchError,"required semantic sections"):
             self.build(self.initial_html.replace("Candidatures retirées","Other section"))
 
+    def test_quarantining_one_identity_does_not_mask_roster_loss(self):
+        corrupt=fixture_html(declared_names=DECLARED[3:],
+            prospective_names=(*PROSPECTIVE,"Agnès Déclinée"),declined_names=DECLINED)
+        with self.assertRaisesRegex(collector.CandidateCandidacyFetchError,"catastrophic unexplained"):
+            self.build(corrupt)
+
     def test_ambiguous_article_identity_is_never_quarantined_as_a_status_conflict(self):
         row=collector.ExtractedCandidate("Agnès Déclinée","Candidats pressentis","Agnès Déclinée",
             {"page_id":1,"title":"Agnès Déclinée","url":"https://fr.wikipedia.org/wiki/Agn%C3%A8s_D%C3%A9clin%C3%A9e"})
         with self.assertRaisesRegex(collector.CandidateCandidacyFetchError,"ambiguous identity"):
             collector._group_source_observations([row,replace(row,section_title="Candidats pressentis ayant décliné",
                 wikipedia_article={**row.wikipedia_article,"page_id":2})])
+
+    def test_source_consistency_closes_review_without_roster_change(self):
+        from candidate_candidacy_status import semantic_sha256
+        decision = CuratedCandidacySource("test-review", "agnes-declinee", "Agnès Déclinée", "candidate_first_party",
+            "Test source", "https://www.parti-socialiste.fr/fixture-statement", "2026-08-02", "Test direct statement",
+            "active_potential", "2026-08-02", "Test evidence.", effective_at="2026-08-02T12:00:00Z",
+            event_type="potential_candidacy", prior_status="ruled_out")
+        first, ledger = self.build(self.initial_html, sources=(decision,))
+        self.assertEqual(conflict_state(ledger["conflicts"][0]), "review_required")
+        consistent = fixture_html(declared_names=DECLARED, prospective_names=(*PROSPECTIVE, "Agnès Déclinée"),
+                                  declined_names=("Paul Prudent",))
+        resolved, history = self.build(consistent, previous=first, conflicts=ledger, revision=102, sources=(decision,))
+        self.assertEqual(semantic_sha256(resolved), semantic_sha256(first))
+        self.assertEqual(by_id(resolved)["agnes-declinee"], by_id(first)["agnes-declinee"])
+        self.assertEqual(conflict_state(history["conflicts"][0]), "resolved_source")
+        self.assertNotEqual(ledger, history)
+        self.assertEqual(self.build(consistent, previous=resolved, conflicts=history, revision=103,
+                                    sources=(decision,))[1], history)
 
     def test_newer_ordinary_wikipedia_edits_do_not_override_reviewed_status(self):
         decision=CuratedCandidacySource("test-review","agnes-declinee","Agnès Déclinée","candidate_first_party",

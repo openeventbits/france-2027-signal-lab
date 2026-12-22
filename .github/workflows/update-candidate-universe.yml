@@ -628,7 +628,11 @@ jobs:
           fi
           if [[ "${{ steps.registry.outputs.changed }}" != "true" ]]; then
             if [[ "${{ steps.registry.outputs.conflicts_changed }}" == "true" ]]; then
-              git diff --exit-code -- . ':!candidate_candidacy_conflicts.json'
+              if [[ -n "$(git status --porcelain=v1 --untracked-files=all | sed -E 's/^...//' | grep -vx candidate_candidacy_conflicts.json || true)" ]]; then
+                echo "Conflict-only update left other repository changes."
+                git status --short
+                exit 1
+              fi
             elif [[ -n "$(git status --porcelain=v1 --untracked-files=all)" ]]; then
               echo "Semantic no-op left repository changes."
               git status --short
