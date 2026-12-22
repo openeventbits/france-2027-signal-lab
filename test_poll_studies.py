@@ -594,7 +594,9 @@ console.log(JSON.stringify(opened));
             anchor = doc.get_element_by_id("scenario-" + event_id)
             self.assertIn(event_id, anchor.getparent().text_content())
         manifest = read("poll_pages_manifest.json")
-        self.assertEqual(manifest["compatibility_page_count"], 2)
+        cluster_routes = [route for route in manifest["compatibility_pages"]
+                          if route["wave_id"] == self.binding["compatibility"]["wave_id"]]
+        self.assertEqual(len(cluster_routes), 1)
         self.assertNotIn(self.binding["compatibility"]["wave_id"], [p["wave_id"] for p in manifest["pages"]])
         for language in ["fr", "en"]:
             legacy = self.binding["compatibility"][f"page_path_{language}"]
@@ -616,6 +618,101 @@ console.log(JSON.stringify(opened));
         key = run_node(source[start:end]+"\nconsole.log(JSON.stringify(sharedComparableSeriesKey("+json.dumps(self.wave)+","+json.dumps(self.wave["scenarios"][1])+")));" )
         self.assertEqual(key, "Cluster17\0"+self.wave["scenarios"][1]["scenario_key"])
 
+
+class HistoricalIfopPermalinkTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.review = next(row for row in studies.permalink_reviews() if row["notice_id"] == "10284")
+        cls.previous = read("test_fixtures/fr27_polling/notice_10284_previous_events.json")
+        cls.wave = next(w for w in read("poll_explorer.json")["waves"]
+                        if w["wave_id"] == cls.review["canonical_wave_id"])
+
+    def test_source_review_reproduces_historical_ids_and_ballot_mapping(self):
+        corrections = {
+            row["previous_event_id"]: row
+            for row in read("fr27_post_audit_first_round_corrections.json")["corrections"]
+            if row.get("previous_event_id")
+        }
+        current = {r["event_id"]: r for r in read("polls.json")
+                   if "/10284-" in r["source_url"]}
+        old_package, = signals.build_poll_packages(self.previous)
+        new_package, = signals.build_poll_packages(list(current.values()))
+        self.assertEqual(explorer.make_wave_id(old_package["package_key"]), self.review["wave_id"])
+        self.assertEqual(explorer.make_wave_id(new_package["package_key"]), self.review["canonical_wave_id"])
+        self.assertEqual((old_package["sample_size"], new_package["sample_size"]), (1597, 1393))
+        self.assertEqual([row["legacy_event_id"] for row in self.review["scenarios"]],
+                         [event["event_id"] for event in old_package["events"]])
+        position = {row["event_id"]: index for index, row in enumerate(self.wave["scenarios"], 1)}
+        self.assertEqual([position[r["canonical_event_id"]] for r in self.review["scenarios"]],
+                         [1, 2, 3, 4, 6, 7, 8, 9, 5, 10])
+        for scenario, prior in zip(self.review["scenarios"], self.previous, strict=True):
+            with self.subTest(locator=scenario["source_locator"]):
+                review = corrections[prior["event_id"]]
+                self.assertEqual(review["source_locator"], scenario["source_locator"])
+                self.assertEqual(review["canonical_event_id"], scenario["canonical_event_id"])
+                self.assertIn(f'page {scenario["source_page"]} proves', review["review_reason"])
+                corrected = current[scenario["canonical_event_id"]]
+                self.assertEqual(prior["source_url"], corrected["source_url"])
+                self.assertEqual(corrected["source_url"], review["source_url"])
+                old_names = {entry["name"] for entry in prior["candidates"]}
+                new_names = {entry["name"] for entry in corrected["candidates"]}
+                if review["action"] == "supersede_event":
+                    self.assertNotIn(prior["event_id"], current)
+                    self.assertEqual(new_names - old_names, {"François Ruffin"})
+                    self.assertFalse(old_names - new_names)
+                else:
+                    self.assertEqual(prior["event_id"], corrected["event_id"])
+                    self.assertEqual(old_names, new_names)
+
+    def test_restored_routes_resolve_to_existing_ballots_without_indexing(self):
+        from lxml import html
+        manifest = read("poll_pages_manifest.json")
+        registry = read("route_registry.json")
+        self.assertEqual(manifest["compatibility_page_count"], 2 * len(manifest["compatibility_pages"]))
+        self.assertNotIn(self.review["wave_id"], [page["wave_id"] for page in manifest["pages"]])
+        for lang in ("fr", "en"):
+            path = self.review["page_path_" + lang]
+            current_path = self.wave["page_path_" + lang]
+            canonical = "https://france2027.app" + current_path
+            document = html.fromstring((ROOT / pages.page_file_from_url(path)).read_text("utf8"))
+            target = html.fromstring((ROOT / pages.page_file_from_url(current_path)).read_text("utf8"))
+            self.assertEqual(document.xpath('//link[@rel="canonical"]/@href'), [canonical])
+            self.assertEqual(document.xpath('//meta[@name="robots"]/@content'), ["noindex,follow"])
+            self.assertEqual(document.xpath('//a[@data-poll-permalink-study]/@href'), [canonical])
+            for number, scenario in enumerate(self.review["scenarios"], 1):
+                old_id = "scenario-" + scenario["legacy_event_id"]
+                new_id = "scenario-" + scenario["canonical_event_id"]
+                section = document.get_element_by_id(f"scenario-{number}")
+                self.assertIs(document.get_element_by_id(old_id).getparent(), section)
+                self.assertEqual(section.xpath(".//a/@href"), [canonical + "#" + new_id])
+                self.assertTrue(target.get_element_by_id(new_id).xpath("ancestor::details[@data-scenario-index]"))
+            self.assertIn(path, {route["path"] for route in registry["compatibility_pages"]})
+            self.assertNotIn(path, {route["path"] for route in registry["routes"]})
+            self.assertNotIn("https://france2027.app" + path, (ROOT / "sitemap-polls.xml").read_text("utf8"))
+
+    def test_builder_refuses_to_delete_unmapped_public_study_urls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            previous = read("poll_pages_manifest.json")
+            historical_file = pages.page_file_from_url(self.review["page_path_fr"])
+            target = output / historical_file
+            target.parent.mkdir(parents=True)
+            target.write_text("published", encoding="utf-8")
+            manifest = output / pages.MANIFEST_NAME
+            manifest.write_text(json.dumps(previous), encoding="utf-8")
+            expected = pages._registered_page_files(previous)
+            with self.assertRaisesRegex(pages.PollPageError, "require reviewed compatibility"):
+                pages._remove_stale_registered_pages(output, expected - {historical_file})
+            self.assertEqual(target.read_text("utf8"), "published")
+            # A corrected wave can replace the analytical route once both old
+            # paths have explicit compatibility artifacts in the new build.
+            prior_route = next(p for p in previous["compatibility_pages"] if p["wave_id"] == self.review["wave_id"])
+            previous["compatibility_pages"].remove(prior_route)
+            previous["pages"].append(prior_route)
+            manifest.write_text(json.dumps(previous), encoding="utf-8")
+            self.assertEqual(pages._remove_stale_registered_pages(output, expected), [])
+            with self.assertRaisesRegex(pages.PollPageError, "require reviewed compatibility"):
+                pages._remove_stale_registered_pages(output, expected - {historical_file})
 
 if __name__ == "__main__":
     unittest.main()

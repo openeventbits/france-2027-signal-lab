@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from introduction_links import ROUTES as INTRODUCTIONS
 from poll_source_tables import published_source_pages
-from poll_studies import load_binding
+from poll_studies import compatibility_routes
 
 from agenda_page_contract import AgendaPageContractError, validate_agenda_manifest
 from candidate_page_contract import project_candidate_route_index
@@ -810,14 +810,7 @@ def current_snapshot(
 def compatibility_snapshot(*, root, poll_manifest_path):
     """Audit legacy files separately; canonical route/search counts exclude them."""
     manifest = _load_json(poll_manifest_path)
-    binding = load_binding()
-    canonical = next((p for p in manifest.get("pages", [])
-                      if p.get("wave_id") == binding["canonical_wave_id"]), None)
-    expected = [] if canonical is None else [{
-        **binding["compatibility"], "canonical_wave_id": binding["canonical_wave_id"],
-        "canonical_path_fr": canonical["page_path_fr"],
-        "canonical_path_en": canonical["page_path_en"],
-    }]
+    expected = compatibility_routes(manifest.get("pages", []))
     if manifest.get("compatibility_pages", []) != expected:
         raise RouteRegistryError("Reviewed poll compatibility routes changed")
     records = []
@@ -830,7 +823,13 @@ def compatibility_snapshot(*, root, poll_manifest_path):
             _validate_canonical(document, target, source_file=relative)
             if '<meta name="robots" content="noindex,follow">' not in document:
                 raise RouteRegistryError("Poll compatibility page must not be indexed")
-            for event_id in page["legacy_scenario_event_ids"]:
+            event_ids = page.get("canonical_scenario_event_ids", page["legacy_scenario_event_ids"])
+            if "canonical_scenario_event_ids" in page:
+                target_file = root / _source_file(page[f"canonical_path_{language}"])
+                canonical_document = target_file.read_text(encoding="utf-8")
+                if any(f'id="scenario-{event_id}"' not in canonical_document for event_id in event_ids):
+                    raise RouteRegistryError("Canonical polling permalink anchor missing")
+            for event_id in event_ids:
                 if f'{target}#scenario-{event_id}' not in document:
                     raise RouteRegistryError("Poll compatibility scenario destination missing")
             records.append({"path": page[f"page_path_{language}"],

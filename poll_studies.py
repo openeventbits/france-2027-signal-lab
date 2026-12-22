@@ -84,17 +84,53 @@ def scenario_order(event):
     return member["canonical_anchor_index"] if member else 0
 
 
+@lru_cache(maxsize=1)
+def permalink_reviews():
+    """Reviewed legacy order and explicit successor identities, kept outside the evidence."""
+    return json.loads((ROOT / "poll_permalink_reviews.json").read_text(encoding="utf-8"))
+
+
+def compatibility_routes(pages):
+    """Project the same compatibility contract from explorer or manifest rows."""
+    binding = _binding()
+    by_id = {page["wave_id"]: page for page in pages}
+    routes = []
+    for review in [
+        {**binding["compatibility"], "canonical_wave_id": binding["canonical_wave_id"]},
+        *permalink_reviews(),
+    ]:
+        target = by_id.get(review["canonical_wave_id"])
+        if not target:
+            continue
+        route = {
+            **{key: review[key] for key in ("wave_id", "page_path_fr", "page_path_en", "canonical_wave_id")},
+            "canonical_path_fr": target["page_path_fr"],
+            "canonical_path_en": target["page_path_en"],
+        }
+        if "scenarios" in review:
+            route["notice_id"] = review["notice_id"]
+            route["legacy_scenario_event_ids"] = [row["legacy_event_id"] for row in review["scenarios"]]
+            route["canonical_scenario_event_ids"] = [row["canonical_event_id"] for row in review["scenarios"]]
+        else:
+            route["legacy_scenario_event_ids"] = review["legacy_scenario_event_ids"]
+        routes.append(route)
+    return routes
+
+
 def compatibility_pages(waves):
     binding = _binding()
-    matches = [wave for wave in waves if wave["wave_id"] == binding["canonical_wave_id"]]
-    if not matches:
-        return []
-    wave = matches[0]
-    if {s["event_id"] for s in wave["scenarios"]} != {m["event_id"] for m in binding["members"]}:
-        raise ValueError("Canonical reviewed study has incorrect membership")
-    return [{**binding["compatibility"], "canonical_wave_id": wave["wave_id"],
-             "canonical_path_fr": wave["page_path_fr"],
-             "canonical_path_en": wave["page_path_en"]}]
+    routes = compatibility_routes(waves)
+    by_id = {wave["wave_id"]: wave for wave in waves}
+    for route in routes:
+        scenario_ids = [s["event_id"] for s in by_id[route["canonical_wave_id"]]["scenarios"]]
+        if route["canonical_wave_id"] == binding["canonical_wave_id"]:
+            if set(scenario_ids) != {m["event_id"] for m in binding["members"]}:
+                raise ValueError("Canonical reviewed study has incorrect membership")
+        else:
+            mapped = route["canonical_scenario_event_ids"]
+            if len(mapped) != len(set(mapped)) or any(scenario_ids.count(event_id) != 1 for event_id in mapped):
+                raise ValueError("Reviewed polling permalink does not identify unique canonical scenarios")
+    return routes
 
 
 def authenticate_document(path):

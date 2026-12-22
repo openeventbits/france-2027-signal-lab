@@ -300,12 +300,26 @@
     if (scroll) {
       window.requestAnimationFrame(() => {
         details.scrollIntoView({
-          behavior: "smooth",
+          behavior: scroll === "instant" || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant" : "smooth",
           block: "start"
         });
       });
     }
   };
+
+  // A localized study has the same ballot IDs in both languages.
+  for (const link of document.querySelectorAll(".candidate-language a[hreflang]")) {
+    link.addEventListener("click", () => {
+      const destination = new URL(link.href);
+      if (destination.origin !== window.location.origin) return;
+      const fragment = window.location.hash.slice(1);
+      const target = document.getElementById(fragment);
+      destination.search = window.location.search;
+      if (target?.closest(".poll-detail-scenario")) destination.hash = fragment;
+      link.href = destination.href;
+    });
+  }
 
   for (const details of scenarios) {
     syncScenarioLabel(details);
@@ -373,7 +387,17 @@
     });
   };
 
+  const initialHash = window.location.hash;
   openFromHash();
+  if (/^#scenario-(?:\d+|[a-f0-9]{64})$/.test(initialHash)) {
+    // The browser can scroll to the inner event anchor after the deferred script
+    // runs. Position the disclosure itself once the initial layout has settled.
+    const revealInitialScenario = () => window.requestAnimationFrame(() => {
+      if (window.location.hash === initialHash) openFromHash({ scroll: "instant" });
+    });
+    if (document.readyState === "complete") revealInitialScenario();
+    else window.addEventListener("load", revealInitialScenario, { once: true });
+  }
 
   window.addEventListener("hashchange", () => {
     openFromHash({ scroll: true });
