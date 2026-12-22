@@ -1067,6 +1067,15 @@ class CoreRoutePublicationTests(unittest.TestCase):
         self.output = self.root / REGISTRY.name
         self.published = json.loads(REGISTRY.read_bytes())
         self.candidate_registry = json.loads(CANDIDATE_REGISTRY.read_bytes())
+        # The fixture models its own pending candidate using published dossiers.
+        published_ids = {
+            row["entity_id"] for row in self.published["routes"]
+            if row["kind"] in {"candidate-detail", "candidate-archive"}
+        }
+        self.candidate_registry["candidates"] = [
+            row for row in self.candidate_registry["candidates"]
+            if row["candidate_id"] in published_ids
+        ]
         identities = sorted({
             row["entity_id"] for row in self.published["routes"]
             if row["kind"] == "candidate-detail"

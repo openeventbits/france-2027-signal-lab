@@ -67,8 +67,11 @@ class ClaimsWorkflowContractTests(unittest.TestCase):
         result = subprocess.run(
             [
                 sys.executable, "-ESB", "-c",
+                "from unittest.mock import patch\n"
                 "from build_route_registry import ROOT, POLL_MANIFEST_PATH, current_snapshot\n"
-                "routes = current_snapshot(root=ROOT, poll_manifest_path=POLL_MANIFEST_PATH)\n"
+                # The analysis import contract is independent of the current dossier rollout.
+                "with patch('build_route_registry.project_candidate_route_index', return_value={'candidates': []}):\n"
+                "    routes = current_snapshot(root=ROOT, poll_manifest_path=POLL_MANIFEST_PATH)\n"
                 "print(sorted(r['language'] for r in routes if r['route_key'] == 'analysis'))",
             ],
             cwd=ROOT,
