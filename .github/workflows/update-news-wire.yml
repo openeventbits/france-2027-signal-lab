@@ -809,8 +809,9 @@ jobs:
 
           python -B build_search_entrypoints.py
           python -B build_search_entrypoints.py --check
-          python -B build_route_registry.py --effective-date "$(date -u +%F)"
-          python -B build_route_registry.py --check
+          # Candidate dossiers are published after these dependent feeds.
+          python -B build_route_registry.py --core-only --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --core-only --check
           python -B build_sitemaps.py
           python -B build_sitemaps.py --check
 
@@ -943,8 +944,8 @@ jobs:
           python -B build_agenda_live_projection.py --check
           python -B build_issue_live_projection.py --check
           python -B build_search_entrypoints.py
-          python -B build_route_registry.py --effective-date "$(date -u +%F)"
-          python -B build_route_registry.py --check
+          python -B build_route_registry.py --core-only --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --core-only --check
           python -B build_sitemaps.py
           python -B build_sitemaps.py --check
           python -B build_publication_manifest.py \
@@ -993,7 +994,7 @@ jobs:
           python -B build_issue_live_projection.py --check
           python -B build_search_entrypoints.py
           python -B build_search_entrypoints.py --check
-          python -B build_route_registry.py --check
+          python -B build_route_registry.py --core-only --check
           python -B build_sitemaps.py --check
           python -B build_publication_manifest.py \
             --published-at "$final_published_at"

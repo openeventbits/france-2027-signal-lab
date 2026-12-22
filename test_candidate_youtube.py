@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import build_candidate_youtube as builder
 import candidate_youtube as contract
+from candidate_dossier_test_support import dossier_test_sources
 
 ROOT = Path(__file__).resolve().parent
 OBSERVED = "2026-10-17T12:00:00Z"
@@ -361,8 +362,7 @@ class YouTubeTests(unittest.TestCase):
 
     def test_candidate_builder_projection_and_public_signal_card(self):
         import build_candidate_reference as reference
-        sources = {k: json.loads((ROOT / name).read_text(encoding="utf-8")) for k, name in reference.SOURCE_FILES.items()
-                   if k not in {"candidate_youtube", "youtube_candidate_channels"}}
+        sources = dossier_test_sources(ROOT)
         ids = {r["candidate_id"] for r in sources["candidate_candidacy_status"]["candidates"]}
         sources.update(candidate_youtube=fixture_payload(ids), youtube_candidate_channels=self.mapping)
         import candidate_youtube_history as history_contract

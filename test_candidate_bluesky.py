@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import build_candidate_bluesky as builder
 import candidate_bluesky as contract
+from candidate_dossier_test_support import dossier_test_sources
 
 ROOT = Path(__file__).resolve().parent
 OBSERVED = "2026-10-17T12:00:00Z"
@@ -379,9 +380,7 @@ class BlueskyPublicationTests(unittest.TestCase):
 
     def test_candidate_projection_and_public_signal_card(self):
         import build_candidate_reference as reference
-        sources = {key: json.loads((ROOT / name).read_text(encoding="utf-8"))
-                   for key, name in reference.SOURCE_FILES.items()
-                   if key not in {"candidate_bluesky", "bluesky_candidate_accounts"}}
+        sources = dossier_test_sources(ROOT)
         ids = {row["candidate_id"] for row in sources["candidate_candidacy_status"]["candidates"]}
         sources.update(candidate_bluesky=fixture_payload(ids), bluesky_candidate_accounts=fixture_mapping())
         import candidate_bluesky_history as history_contract

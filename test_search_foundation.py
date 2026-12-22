@@ -243,10 +243,10 @@ class SearchFoundationTests(unittest.TestCase):
         self.assert_navigation_invariant_under_manifest_reordering("issue")
 
     def test_route_rebuild_requires_and_refreshes_both_search_entrypoints(self):
-        # Polls is an authoritative search writer. A newly published candidate
-        # route must reach both documents in its routes -> search transaction.
-        rebuilt = route_builder.build_registry(effective_date="2026-10-10")
-        stored = copy.deepcopy(rebuilt)
+        # A newly published candidate route must reach both search entrypoints.
+        # Use the published census while the candidate roster may be ahead of dossiers.
+        published = json.loads((ROOT / "route_registry.json").read_text("utf8"))
+        stored = copy.deepcopy(published)
         stored["routes"] = [route for route in stored["routes"]
                             if route.get("entity_id") != "marine-le-pen"]
         stored["route_count"] = len(stored["routes"])
@@ -274,7 +274,7 @@ class SearchFoundationTests(unittest.TestCase):
             self.assertEqual(generate_entrypoints(**paths, check=True), (False, False))
             stale_hashes = {"fr": route_builder._content_hash(source),
                             "en": route_builder._content_hash(english)}
-            stored = rebuilt
+            stored = published
             for route in stored["routes"]:
                 if route["kind"] == "home":
                     route["content_sha256"] = stale_hashes[route["language"]]
@@ -291,10 +291,14 @@ class SearchFoundationTests(unittest.TestCase):
                 document = {INDEX: source, ENGLISH_INDEX: english}.get(path, path)
                 return real_read_bytes(document)
 
-            # Finalize hashes from the newly rendered pair, as Polls must do
-            # before sitemaps, and prove that search remains current afterward.
+            # Finalize core hashes from the rendered pair and prove that search
+            # stays current without changing the published candidate census.
             with mock.patch.object(Path, "read_bytes", read_bytes):
-                stored = route_builder.build_registry(effective_date="2026-10-10")
+                stored = route_builder.build_registry(effective_date="2026-10-10", core_only=True)
+            self.assertEqual(
+                [route for route in stored["routes"] if route["family"] != "core"],
+                [route for route in published["routes"] if route["family"] != "core"],
+            )
             for route in stored["routes"]:
                 if route["kind"] == "home":
                     self.assertNotEqual(route["content_sha256"], stale_hashes[route["language"]])
@@ -908,6 +912,22 @@ class SearchFoundationTests(unittest.TestCase):
                 self.assertEqual(
                     staged_paths,
                     expected_stage_sets[name],
+                )
+
+    def test_candidate_dependency_writers_refresh_only_core_routes(self):
+        for filename in ("update-news-wire.yml", "update-claims-under-scrutiny.yml"):
+            with self.subTest(workflow=filename):
+                workflow = (ROOT / ".github" / "workflows" / filename).read_text("utf8")
+                commands = re.findall(r"^ +python -B build_route_registry\.py (.+)$", workflow, re.MULTILINE)
+                self.assertEqual(
+                    commands,
+                    [
+                        '--core-only --effective-date "$(date -u +%F)"',
+                        "--core-only --check",
+                        '--core-only --effective-date "$(date -u +%F)"',
+                        "--core-only --check",
+                        "--core-only --check",
+                    ],
                 )
 
     def test_sitemap_is_family_index_with_canonical_urls(self):
