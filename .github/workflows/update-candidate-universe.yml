@@ -58,6 +58,7 @@ jobs:
             test_publication_manifest \
             test_publication_manifest_registry_v2 \
             test_candidate_universe_workflow_contract \
+            test_route_registry.CoreRoutePublicationTests \
             test_candidate_attention_workflow_contract \
             test_claims_workflow_contract \
             test_news_workflow_contract \
@@ -513,8 +514,11 @@ jobs:
 
           python -B build_search_entrypoints.py
           python -B build_search_entrypoints.py --check
-          python -B build_route_registry.py --candidate-and-core-only --effective-date "$(date -u +%F)"
-          python -B build_route_registry.py --candidate-and-core-only --check
+
+          # Dossiers need the dependent news, claims and attention refreshes.
+          # Keep their published routes until Publish candidate family runs.
+          python -B build_route_registry.py --core-only --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --core-only --check
           python -B build_sitemaps.py
           python -B build_sitemaps.py --check
 
@@ -796,8 +800,8 @@ jobs:
           atomic_write_json(Path("publication_manifest.json"), rebuilt)
           PY
 
-          python -B build_route_registry.py --candidate-and-core-only --effective-date "$(date -u +%F)"
-          python -B build_route_registry.py --candidate-and-core-only --check
+          python -B build_route_registry.py --core-only --effective-date "$(date -u +%F)"
+          python -B build_route_registry.py --core-only --check
           python -B build_sitemaps.py
           python -B build_sitemaps.py --check
 
@@ -867,7 +871,7 @@ jobs:
             --check
           python -B build_search_entrypoints.py
           python -B build_search_entrypoints.py --check
-          python -B build_route_registry.py --candidate-and-core-only --check
+          python -B build_route_registry.py --core-only --check
           python -B build_sitemaps.py --check
           python -B build_runoff_projection.py --check
           python -B build_publication_manifest.py \
