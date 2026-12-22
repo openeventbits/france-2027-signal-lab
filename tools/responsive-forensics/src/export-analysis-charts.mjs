@@ -7,6 +7,12 @@ import { repoRoot } from "./paths.mjs";
 import { startStaticServer } from "./server.mjs";
 const {chromium} = await import(process.env.FR27_PLAYWRIGHT_MODULE || "playwright");
 const records = JSON.parse(fs.readFileSync(path.join(repoRoot, "content/analysis/publications.json")));
+const selected = process.env.FR27_ANALYSIS_ID;
+const fonts = process.env.FR27_CHART_FONT_DIR;
+const localFonts = fonts ? ["DejaVuSans.ttf", "DejaVuSans-Bold.ttf"].map((file, i) =>
+  '@font-face{font-family:"DejaVu Sans";font-weight:' + (i ? "700" : "400 600") +
+  ';src:url(data:font/ttf;base64,' + fs.readFileSync(path.join(fonts, file)).toString("base64") + ')}'
+).join("\n") : "";
 const browser = await chromium.launch({executablePath: process.env.FR27_CHROMIUM});
 const server = await startStaticServer();
 const styles = `
@@ -45,14 +51,14 @@ try {
   await page.route("**/*", route => {
     const req = route.request();
     return new URL(req.url()).origin === new URL(server.url).origin &&
-      ["document", "stylesheet"].includes(req.resourceType()) ? route.continue() : route.abort();
+      ["document", "stylesheet", "font"].includes(req.resourceType()) ? route.continue() : route.abort();
   });
-  for (const record of records.filter(r => r.published_on && r.figures)) {
+  for (const record of records.filter(r => r.published_on && r.figures && (!selected || r.id === selected))) {
     for (const lang of ["fr", "en"]) {
       const url = (lang === "fr" ? "/analyses/" : "/en/analysis/") + record.editions[lang].slug + "/";
       const response = await page.goto(new URL(url, server.url).href);
       assert(response.ok(), url);
-      await page.addStyleTag({content:styles});
+      await page.addStyleTag({content:localFonts + styles});
       const outputs = await page.evaluate(() => {
         const cards = [...document.querySelectorAll("figure.analysis-figure")];
         const assets = cards.map(card => {
@@ -79,6 +85,17 @@ try {
         document.body.replaceChildren(...cards);
         return assets;
       });
+      if (fonts || record.local_fonts) {
+        await page.evaluate(async ([dejavu, inter]) => {
+          const checks = [];
+          if (dejavu) checks.push(document.fonts.load('500 18px "DejaVu Sans"'),
+            document.fonts.load('700 18px "DejaVu Sans"'));
+          if (inter) checks.push(document.fonts.load("700 16px Inter"));
+          const loaded = await Promise.all(checks);
+          if (loaded.some(matches => !matches.length)) throw Error("Expected chart font did not load");
+          await document.fonts.ready;
+        }, [Boolean(fonts), Boolean(record.local_fonts)]);
+      }
       assert(outputs.length > 0, url);
       for (const [index, asset] of outputs.entries()) {
         assert.match(asset, /^\/assets\/analysis\/[a-z0-9-]+\/charts\/[a-z0-9-]+\.(fr|en)\.[a-f0-9]{16}\.png$/);
