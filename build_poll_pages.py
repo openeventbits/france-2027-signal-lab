@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 from poll_ballot_labels import RN_CONDITIONAL_OPTION
-from poll_studies import compatibility_pages, load_binding
+from poll_studies import compatibility_pages, load_binding, permalink_reviews
 from public_poll_citations import browser_asset, public_evidence_source
 from reviewed_commission_waves import review_population_rows
 from poll_scope import RETROSPECTIVE
@@ -464,6 +464,7 @@ def render_scenario(
     language: str,
     *,
     open_by_default: bool = False,
+    permalink_anchor: bool = False,
 ) -> str:
     candidates = scenario.get("candidates", [])
     historical = scenario.get("election_scope") == RETROSPECTIVE
@@ -580,7 +581,7 @@ def render_scenario(
     open_attr = " open" if open_by_default else ""
     reviewed_anchor = (
         f'<span id="scenario-{_escape(scenario["event_id"])}"></span>'
-        if scenario.get("document_hypothesis") else ""
+        if permalink_anchor or scenario.get("document_hypothesis") else ""
     )
     document_label = (
         f'<span>{_escape(scenario["source_pollster"])} · '
@@ -1072,12 +1073,16 @@ def render_page(
             f'target="_blank" rel="noopener noreferrer">{open_source}</a>'
         )
 
+    has_restored_permalinks = any(
+        review["canonical_wave_id"] == wave["wave_id"] for review in permalink_reviews()
+    )
     scenario_markup = "".join(
         render_scenario(
             scenario,
             index,
             language,
             open_by_default=(scenarios == 1),
+            permalink_anchor=has_restored_permalinks,
         )
         for index, scenario in enumerate(wave["scenarios"], start=1)
     )
@@ -1592,17 +1597,29 @@ def render_compatibility_page(page, *, language, shell, wave_count):
     canonical = "https://france2027.app" + page[f"canonical_path_{language}"]
     canonical_fr = "https://france2027.app" + page["canonical_path_fr"]
     canonical_en = "https://france2027.app" + page["canonical_path_en"]
-    title = "Cluster17 / Politico · 19–22 octobre 2026" if fr else "Cluster17 / Politico · 19–22 October 2026"
-    description = ("Les trois hypothèses de cette enquête sont réunies sur une seule page."
-                   if fr else "The three hypotheses from this study are together on one page.")
+    restored = "canonical_scenario_event_ids" in page
+    if restored:
+        title = "Enquête Ifop · septembre 2026" if fr else "Ifop study · September 2026"
+        description = ("L’enquête et ses scénarios corrigés sont disponibles à une nouvelle adresse."
+                       if fr else "The corrected study and its scenarios are available at a new address.")
+        members = {}
+    else:
+        title = "Cluster17 / Politico · 19–22 octobre 2026" if fr else "Cluster17 / Politico · 19–22 October 2026"
+        description = ("Les trois hypothèses de cette enquête sont réunies sur une seule page."
+                       if fr else "The three hypotheses from this study are together on one page.")
+        members = {m["event_id"]: m for m in load_binding()["members"]}
     heading = "Retrouver les scénarios" if fr else "Find the scenarios"
     links = []
-    members = {m["event_id"]: m for m in load_binding()["members"]}
-    for index, event_id in enumerate(page["legacy_scenario_event_ids"], 1):
-        label = members[event_id]["document_hypothesis"]
-        destination = canonical + "#scenario-" + event_id
-        links.append(f'<section id="scenario-{index}"><span id="scenario-{event_id}"></span>'
-                     f'<p><a href="{destination}">{label} · {"Voir le scénario" if fr else "View scenario"}</a></p></section>')
+    legacy_ids = page["legacy_scenario_event_ids"]
+    canonical_ids = page.get("canonical_scenario_event_ids", legacy_ids)
+    for index, (legacy_id, canonical_id) in enumerate(zip(legacy_ids, canonical_ids, strict=True), 1):
+        label = members[legacy_id]["document_hypothesis"] if not restored else (
+            f"Ancien scénario {index}" if fr else f"Former scenario {index}"
+        )
+        destination = canonical + "#scenario-" + canonical_id
+        target_attr = ' data-poll-permalink-target' if restored else ''
+        links.append(f'<section id="scenario-{index}"><span id="scenario-{legacy_id}"></span>'
+                     f'<p><a href="{destination}"{target_attr}>{label} · {"Voir le scénario" if fr else "View scenario"}</a></p></section>')
     head = f'''  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{_escape(title)} · France 2027 Signal Lab</title>
@@ -1613,8 +1630,11 @@ def render_compatibility_page(page, *, language, shell, wave_count):
   <link rel="alternate" hreflang="en" href="{canonical_en}">
   <link rel="alternate" hreflang="x-default" href="{canonical_fr}">
 '''
+    if restored:
+        head += '  <script src="/assets/poll-permalink.js" defer></script>\n'
+    study_attr = ' data-poll-permalink-study' if restored else ''
     content = (f'<section class="poll-detail-hero"><h1>{_escape(title)}</h1>'
-               f'<p>{_escape(description)}</p><p><a href="{canonical}">{"Voir l’enquête complète" if fr else "View the complete study"}</a></p>'
+               f'<p>{_escape(description)}</p><p><a href="{canonical}"{study_attr}>{"Voir l’enquête complète" if fr else "View the complete study"}</a></p>'
                f'<h2>{heading}</h2>{"".join(links)}</section>')
     return render_document(language=language, head=head, content=content,
                            asset_prefix="/assets", header=prepare_header(shell[language]["header"], language, page),
@@ -1789,11 +1809,13 @@ def expected_artifacts(
     return artifacts, manifest
 
 
-def _registered_page_files(manifest: dict[str, Any]) -> set[Path]:
+def _registered_page_files(
+    manifest: dict[str, Any],
+    categories=("pages", "source_pages", "compatibility_pages"),
+) -> set[Path]:
     files: set[Path] = set()
 
-    for page in (manifest.get("pages", []) + manifest.get("source_pages", [])
-                 + manifest.get("compatibility_pages", [])):
+    for page in (page for category in categories for page in manifest.get(category, [])):
         if not isinstance(page, dict):
             continue
 
@@ -1817,10 +1839,14 @@ def _remove_stale_registered_pages(
     if not manifest_path.exists():
         return []
 
-    try:
-        prior = _load_json(manifest_path)
-    except (json.JSONDecodeError, OSError):
-        return []
+    prior = _load_json(manifest_path)
+    # Published study paths must remain canonical or receive a reviewed successor
+    # before the builder may reconcile generated files. This uses the checkout's
+    # current manifest, so scheduled builds need no retained Git history.
+    missing = sorted(_registered_page_files(prior, ("pages", "compatibility_pages")) - expected)
+    if missing:
+        paths = ", ".join(path.as_posix() for path in missing)
+        raise PollPageError("Published polling permalinks require reviewed compatibility: " + paths)
 
     stale = sorted(_registered_page_files(prior) - expected)
     removed: list[Path] = []
