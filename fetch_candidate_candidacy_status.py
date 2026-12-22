@@ -10,7 +10,7 @@ import os
 import re
 import tempfile
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -28,10 +28,15 @@ from candidate_candidacy_status import (
     active_candidate_ids,
     display_tier_for_status,
     load_candidate_candidacy_status,
+    latest_lifecycle_events,
     project_active_monitoring_field,
     project_display_tiers,
     semantic_sha256,
     validate_candidate_candidacy_status,
+)
+from candidate_conflict_register import (
+    conflict_state, conflict_summary, empty_conflict_register, load_conflict_register,
+    record_observation, serialize_conflict_register, validate_conflict_register,
 )
 from candidate_identity import (
     CandidateIdentityError,
@@ -53,6 +58,7 @@ USER_AGENT = "FR27CandidateUniverse/2.0 (public MediaWiki collector)"
 SCHEMA_VERSION = "2.0"
 DEFAULT_PREVIOUS_PATH = Path("candidate_candidacy_status.json")
 DEFAULT_SOURCES_PATH = Path("candidate_candidacy_sources.json")
+DEFAULT_CONFLICTS_PATH = Path("candidate_candidacy_conflicts.json")
 
 
 class CandidateCandidacyFetchError(ValueError):
@@ -257,6 +263,8 @@ class FetchResult:
     name_changes: tuple[tuple[str, str, str], ...]
     semantic_changed: bool
     reviewed_identity_repairs: tuple[dict[str, Any], ...] = ()
+    conflicts: dict[str, Any] = field(default_factory=empty_conflict_register)
+    reviewed_evidence_changed: bool = False
 
 
 @dataclass
@@ -781,6 +789,7 @@ def extract_candidates(
     *,
     section_rules: Mapping[str, SectionRule] = SECTION_RULES,
     source_page_title: str = PAGE_TITLE,
+    allow_conflicts: bool = False,
 ) -> list[ExtractedCandidate]:
     """Extract section-owned candidate records from MediaWiki parse HTML."""
 
@@ -814,18 +823,24 @@ def extract_candidates(
         _fail("no candidates were extracted from required semantic sections")
 
     identities: dict[str, ExtractedCandidate] = {}
+    sections_by_identity: dict[str, set[str]] = {}
     for candidate in state.candidates:
         key = normalized_candidate_key(candidate.candidate_name)
         prior = identities.get(key)
+        sections = sections_by_identity.setdefault(key, set())
+        if candidate.section_title in sections:
+            _fail(f"duplicate candidate identity: {candidate.candidate_name!r}")
         if prior is not None:
-            if prior.section_title != candidate.section_title:
+            if not allow_conflicts:
                 _fail(
                     "candidate appears in conflicting semantic categories: "
                     f"{prior.candidate_name!r} in {prior.section_title!r} and "
                     f"{candidate.section_title!r}"
                 )
-            _fail(f"duplicate candidate identity: {candidate.candidate_name!r}")
-        identities[key] = candidate
+            if prior.candidate_name != candidate.candidate_name:
+                _fail(f"ambiguous names in conflicting semantic categories: {candidate.candidate_name!r}")
+        sections.add(candidate.section_title)
+        identities.setdefault(key, candidate)
 
     try:
         candidate_identity_map(
@@ -1308,6 +1323,7 @@ def validate_extraction_anomalies(
     extracted: list[ExtractedCandidate],
     previous_registry: dict[str, Any] | None,
     matches: Mapping[str, dict[str, Any] | None],
+    *, unambiguous: list[ExtractedCandidate] | None = None,
 ) -> None:
     """Reject catastrophic raw-source losses before retaining absences.
 
@@ -1317,10 +1333,11 @@ def validate_extraction_anomalies(
 
     if not extracted:
         _fail("raw candidate extraction is empty")
+    classified = extracted if unambiguous is None else unambiguous
     if not any(
         SECTION_RULES[candidate.section_title].display_tier
         in {"main", "secondary"}
-        for candidate in extracted
+        for candidate in classified
     ):
         _fail("active raw candidate extraction is empty")
     if previous_registry is None:
@@ -1350,7 +1367,7 @@ def validate_extraction_anomalies(
         return
 
     raw_section_counts = {
-        title: sum(candidate.section_title == title for candidate in extracted)
+        title: sum(candidate.section_title == title for candidate in classified)
         for title in SECTION_RULES
     }
     previous_section_members: dict[str, list[dict[str, Any]]] = {
@@ -1556,6 +1573,57 @@ def _reviewed_false_addition_recovery(
     },)
 
 
+def _group_source_observations(extracted: list[ExtractedCandidate]):
+    """Reconcile only exact-name categories with consistent resolved article identity."""
+    groups: dict[str, list[ExtractedCandidate]] = {}
+    page_owners: dict[int, str] = {}
+    for row in extracted:
+        key = normalized_candidate_key(row.candidate_name)
+        groups.setdefault(key, []).append(row)
+        if row.wikipedia_article is not None:
+            page_id = row.wikipedia_article["page_id"]
+            owner = page_owners.setdefault(page_id, key)
+            if owner != key:
+                _fail(f"multiple raw candidates resolve to Wikipedia article {page_id}")
+    representatives = []
+    for group in groups.values():
+        names = {row.candidate_name for row in group}
+        pages = {row.wikipedia_article["page_id"] for row in group if row.wikipedia_article}
+        if len(names) != 1 or len(pages) > 1:
+            _fail(f"ambiguous identity in source observations: {sorted(names)}")
+        if len({row.section_title for row in group}) != len(group):
+            _fail(f"duplicate candidate identity: {group[0].candidate_name!r}")
+        representatives.append(next((row for row in group if row.wikipedia_article), group[0]))
+    disputes = [group for group in groups.values() if len(group) > 1]
+    # Separate the new ambiguity guard from (and never relax) the existing roster-loss thresholds.
+    if (len(disputes) >= max(3, min(5, math.ceil(len(groups) * 0.20)))
+            or (len(disputes) >= 2 and len(disputes) * 4 > len(groups))):
+        _fail(f"widespread contradictory source classifications: {len(disputes)} identities")
+    return representatives, groups
+
+
+def _revision_evidence(revision: RevisionSnapshot) -> dict[str, Any]:
+    return {
+        "publisher": SOURCE_PUBLISHER, "page_title": revision.page_title,
+        "page_url": "https://fr.wikipedia.org/wiki/" + quote(revision.page_title.replace(" ", "_"), safe="()_-"),
+        "revision_id": revision.revision_id, "revision_timestamp": revision.revision_timestamp,
+        "revision_url": revision.permanent_url,
+    }
+
+
+def _observations_evidence(group, revision, supplemental_revision):
+    return [
+        {
+            "candidate_name": row.candidate_name, "section": row.section_title,
+            "status": section_rule_for_candidate(row).status,
+            "requested_article_title": row.requested_article_title,
+            "wikipedia_article": copy.deepcopy(row.wikipedia_article),
+            "revision": _revision_evidence(_evidence_revision_for_candidate(row, revision, supplemental_revision)),
+        }
+        for row in sorted(group, key=lambda row: (row.source_page_title, row.section_title))
+    ]
+
+
 def _build_payload_details(
     revision: RevisionSnapshot,
     parsed_html: str,
@@ -1567,6 +1635,7 @@ def _build_payload_details(
     as_of: str | None = None,
     article_resolver: Callable[[str], dict[str, Any]] | None = None,
     article_fetch_json: FetchJson | None = None,
+    previous_conflicts: dict[str, Any] | None = None,
 ) -> tuple[
     dict[str, Any],
     tuple[ExtractedCandidate, ...],
@@ -1574,6 +1643,7 @@ def _build_payload_details(
     tuple[str, ...],
     tuple[tuple[str, str, str], ...],
     tuple[dict[str, Any], ...],
+    dict[str, Any],
 ]:
     as_of = as_of or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     _utc_instant(as_of)
@@ -1597,7 +1667,10 @@ def _build_payload_details(
                     for row in previous_registry["candidates"]
                 ):
                     _fail("historical rebuild requires a registry from before the lifecycle event")
-    extracted = extract_candidates(parsed_html)
+    isolate_conflicts = previous_conflicts is not None
+    conflicts = copy.deepcopy(previous_conflicts) if isolate_conflicts else empty_conflict_register()
+    validate_conflict_register(conflicts)
+    extracted = extract_candidates(parsed_html, allow_conflicts=isolate_conflicts)
     if supplemental_candidates:
         extracted = merge_candidate_extractions(
             extracted,
@@ -1620,6 +1693,8 @@ def _build_payload_details(
             for candidate in extracted
         ]
 
+    raw_extracted = extracted
+    extracted, observations = _group_source_observations(raw_extracted)
     previous_registry, reviewed_repairs = _reviewed_false_addition_recovery(
         revision, extracted, previous_registry,
     )
@@ -1628,7 +1703,8 @@ def _build_payload_details(
         _matched_present,
         _matched_previous,
     ) = reconcile_candidate_identities(extracted, previous_registry)
-    validate_extraction_anomalies(extracted, previous_registry, matches)
+    unambiguous = [row for row in extracted if len(observations[normalized_candidate_key(row.candidate_name)]) == 1]
+    validate_extraction_anomalies(extracted, previous_registry, matches, unambiguous=unambiguous)
 
     previous_candidates = (
         previous_registry["candidates"] if previous_registry is not None else []
@@ -1648,8 +1724,27 @@ def _build_payload_details(
         if source.effective_at is None and source.status_as_of <= as_of[:10]
     }
 
+    current_observations = {}
+    current_revision = _revision_evidence(revision)
+    reviewed_events = latest_lifecycle_events(curated_sources, as_of=_utc_instant(as_of))
+    open_conflicts = {entry["identity_ref"] for entry in conflicts["conflicts"]
+                      if conflict_state(entry) != "resolved_source"}
     for candidate in extracted:
         previous = matches[candidate.candidate_name]
+        group = observations[normalized_candidate_key(candidate.candidate_name)]
+        identifier = previous["candidate_id"] if previous is not None else candidate_id(candidate.candidate_name)
+        if previous is None and identifier in used_ids:
+            _fail(f"new candidate ID collides with an existing stable ID: {identifier}")
+        current_observations[identifier] = (candidate, group, previous)
+        if len(group) > 1:
+            if previous is not None:
+                article = _previous_article(previous)
+                if article and candidate.wikipedia_article and article["page_id"] != candidate.wikipedia_article["page_id"]:
+                    _fail(f"conflicting identity evidence for previously verified candidate: {identifier}")
+                records.append(copy.deepcopy(previous))
+                present_ids.add(identifier)
+            # New disputed identities are tracked in the conflict register, never in the roster.
+            continue
         rule = effective_rule_for_candidate(candidate, previous)
         evidence_revision = _evidence_revision_for_candidate(
             candidate,
@@ -1748,6 +1843,9 @@ def _build_payload_details(
     for previous in previous_candidates:
         if previous["candidate_id"] in present_ids:
             continue
+        if previous["candidate_id"] in open_conflicts:
+            records.append(copy.deepcopy(previous))
+            continue
         retained = {
             field: copy.deepcopy(previous[field])
             for field in (
@@ -1770,7 +1868,40 @@ def _build_payload_details(
         )
         records.append(retained)
 
+    # A potential-candidacy decision needs a verified baseline and may not silently
+    # overwrite a contradictory previous reviewed decision.
+    for identifier, review in reviewed_events.items():
+        if review.event_type == "potential_candidacy":
+            previous = previous_by_id.get(identifier)
+            if previous is not None and previous["status"] not in {review.prior_status, review.status}:
+                _fail(f"potential candidacy has an incompatible last verified status: {identifier}")
     apply_lifecycle_events(records, curated_sources, as_of=as_of)
+    final_by_id = {record["candidate_id"]: record for record in records}
+    if isolate_conflicts:
+        for identifier, (candidate, group, previous) in current_observations.items():
+            review = reviewed_events.get(identifier)
+            # Ordinary Wikipedia editing cannot supersede accepted potential-candidacy evidence.
+            # A divergent single category is still surfaced for editorial review.
+            statuses = {section_rule_for_candidate(row).status for row in group}
+            has_potential_decision = any(source.candidate_id == identifier and source.event_type == "potential_candidacy"
+                                         for source in curated_sources)
+            editorial_disagreement = (review is not None and (has_potential_decision or identifier in open_conflicts)
+                                       and review.status not in statuses)
+            if len(group) > 1:
+                state = ("resolved_editorial" if review is not None and review.status in statuses else
+                         "review_required" if review is not None else "unresolved")
+            elif editorial_disagreement:
+                state = "review_required"
+            else:
+                state = "resolved_source"
+            record_observation(conflicts, identity_ref=identifier,
+                candidate_id=identifier if identifier in final_by_id else None,
+                candidate_name=previous["candidate_name"] if previous and len(group) > 1 else candidate.candidate_name,
+                revision=current_revision,
+                observations=_observations_evidence(group, revision, supplemental_revision),
+                previous_verified=previous, state=state,
+                reviewed_resolution=json.loads(json.dumps(asdict(review))) if review else None)
+        validate_conflict_register(conflicts)
     records.sort(
         key=lambda candidate: (
             candidate["candidate_name"].casefold(),
@@ -1801,11 +1932,12 @@ def _build_payload_details(
         ) from error
     return (
         payload,
-        tuple(extracted),
+        tuple(raw_extracted),
         preserved,
         tuple(sorted(new_ids)),
         tuple(sorted(name_changes)),
         reviewed_repairs,
+        conflicts,
     )
 
 
@@ -1822,7 +1954,7 @@ def build_payload(
 ) -> tuple[dict[str, Any], tuple[ExtractedCandidate, ...]]:
     """Build and validate one deterministic schema-v2 registry payload."""
 
-    payload, extracted, _preserved, _new_ids, _name_changes, _reviewed_repairs = (
+    payload, extracted, _preserved, _new_ids, _name_changes, _reviewed_repairs, _conflicts = (
         _build_payload_details(
             revision,
             parsed_html,
@@ -1843,6 +1975,7 @@ def fetch_candidate_candidacy_status(
     previous_registry: dict[str, Any] | None = None,
     curated_sources: tuple[CuratedCandidacySource, ...] = (),
     as_of: str | None = None,
+    previous_conflicts: dict[str, Any] | None = None,
 ) -> FetchResult:
     """Fetch metadata, parse its exact revision, and build the registry."""
 
@@ -1877,17 +2010,26 @@ def fetch_candidate_candidacy_status(
             curated_sources=curated_sources,
             as_of=as_of,
             article_fetch_json=fetch_json,
+            previous_conflicts=previous_conflicts if previous_conflicts is not None else empty_conflict_register(),
         )
-    except CandidateCandidacyFetchError as error:
+    except (CandidateCandidacyFetchError, CandidateCandidacyStatusError) as error:
         raise CandidateCandidacyFetchError(
             "failed to build Candidate Registry from "
             f"Wikipedia revision {revision.revision_id} "
             f"({revision.revision_timestamp}): {error}"
         ) from error
-    payload, candidates, preserved, new_ids, name_changes, reviewed_repairs = details
+    payload, candidates, preserved, new_ids, name_changes, reviewed_repairs, conflicts = details
     semantic_changed = (
         previous_registry is None
         or semantic_sha256(payload) != semantic_sha256(previous_registry)
+    )
+    previous_rows = {row["candidate_id"]: row for row in previous_registry["candidates"]} if previous_registry else {}
+    authoritative = latest_lifecycle_events(curated_sources,
+        as_of=_utc_instant(as_of or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
+    reviewed_evidence_changed = any(
+        row["candidate_id"] in authoritative and row["candidate_id"] in previous_rows
+        and _retained_status_source_fields(row) != _retained_status_source_fields(previous_rows[row["candidate_id"]])
+        for row in payload["candidates"]
     )
     return FetchResult(
         revision=revision,
@@ -1899,6 +2041,8 @@ def fetch_candidate_candidacy_status(
         name_changes=name_changes,
         semantic_changed=semantic_changed,
         reviewed_identity_repairs=reviewed_repairs,
+        conflicts=conflicts,
+        reviewed_evidence_changed=reviewed_evidence_changed,
     )
 
 
@@ -1917,7 +2061,14 @@ def serialize_payload(payload: Any) -> str:
 def write_payload_atomic(payload: Any, output_path: str | Path) -> None:
     """Validate fully, then atomically replace ``output_path``."""
 
-    serialized = serialize_payload(payload)
+    _write_serialized_atomic(serialize_payload(payload), output_path)
+
+
+def write_conflicts_atomic(payload: Any, output_path: str | Path) -> None:
+    _write_serialized_atomic(serialize_conflict_register(payload), output_path)
+
+
+def _write_serialized_atomic(serialized: str, output_path: str | Path) -> None:
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
@@ -1950,6 +2101,8 @@ def _parser() -> argparse.ArgumentParser:
         )
     )
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--previous-conflicts", type=Path, default=DEFAULT_CONFLICTS_PATH)
+    parser.add_argument("--conflicts-output", type=Path)
     parser.add_argument(
         "--as-of",
         help="UTC lifecycle cutoff (default: current UTC time); historical inputs must precede it",
@@ -1986,11 +2139,18 @@ def main(argv: list[str] | None = None) -> int:
         if args.no_previous
         else load_previous_registry(args.previous)
     )
+    previous_conflicts = (load_conflict_register(args.previous_conflicts)
+                          if args.previous_conflicts.exists() else empty_conflict_register())
     result = fetch_candidate_candidacy_status(
         previous_registry=previous_registry,
+        previous_conflicts=previous_conflicts,
         curated_sources=load_curated_candidacy_sources(args.sources),
         as_of=args.as_of,
     )
+    if args.conflicts_output is None and result.conflicts["conflicts"]:
+        _fail("conflict register must be written with the candidate registry; use --conflicts-output")
+    if args.conflicts_output is not None:
+        write_conflicts_atomic(result.conflicts, args.conflicts_output)
     write_payload_atomic(result.payload, args.output)
     counts: dict[str, int] = {}
     for candidate in result.payload["candidates"]:
@@ -2041,6 +2201,8 @@ def main(argv: list[str] | None = None) -> int:
                     in result.name_changes
                 ],
                 "semantic_changed": result.semantic_changed,
+                "reviewed_evidence_changed": result.reviewed_evidence_changed,
+                "conflicts": conflict_summary(result.conflicts),
                 "reviewed_identity_repairs": list(result.reviewed_identity_repairs),
                 "semantic_sha256": semantic_sha256(result.payload),
                 "output": str(args.output),

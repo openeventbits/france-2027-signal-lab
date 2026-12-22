@@ -319,7 +319,7 @@ class CandidateUniverseWorkflowContractTests(unittest.TestCase):
             "Verify bounded generated-file scope",
         )
         allowed_pattern = (
-            "^((candidate_candidacy_status|candidate_signals|"
+            "^((candidate_candidacy_status|candidate_candidacy_conflicts|candidate_signals|"
             "candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|closest_tested_runoff|"
             "publication_manifest)\\.json|index\\.html|en/index\\.html|route_registry\\.json|sitemap(-core|-candidates)?\\.xml)$"
         )
@@ -336,6 +336,7 @@ class CandidateUniverseWorkflowContractTests(unittest.TestCase):
 
         for required in (
             "candidate_candidacy_status.json",
+            "candidate_candidacy_conflicts.json",
             "campaign_events.json",
             "closest_tested_runoff.json",
             "candidate_signals.json",
@@ -373,6 +374,27 @@ class CandidateUniverseWorkflowContractTests(unittest.TestCase):
             'git commit -m "Update candidate universe"',
             commit,
         )
+
+    def test_conflict_only_transaction_and_reviewed_evidence_are_independently_gated(self):
+        self.assertIn("- candidate_candidacy_sources.json", self.workflow.split("permissions:", 1)[0])
+        fetch = step_block(self.workflow, "Fetch and reconcile exact Wikipedia revision")
+        self.assertIn("--previous-conflicts candidate_candidacy_conflicts.json", fetch)
+        self.assertIn("--conflicts-output /tmp/candidate_candidacy_conflicts.json", fetch)
+        validation = step_block(self.workflow, "Validate candidate and promote semantic change atomically")
+        self.assertIn("registry_changed = semantic_changed or reviewed_evidence_changed", validation)
+        self.assertIn("write_conflicts_atomic(candidate_conflicts, conflicts_path)", validation)
+        conflict = step_block(self.workflow, "Commit conflict history without a registry change")
+        self.assertIn("steps.registry.outputs.changed != 'true' && steps.registry.outputs.conflicts_changed == 'true'", conflict)
+        self.assertIn("git add -- candidate_candidacy_conflicts.json", conflict)
+        self.assertIn("git merge-base --is-ancestor origin/main HEAD", conflict)
+        self.assertNotIn("build_campaign_events", conflict)
+        self.assertNotIn("publication_manifest.json", conflict)
+        full = step_block(self.workflow, "Commit, rebase, validate, and push candidate universe")
+        for block in (conflict, full):
+            self.assertIn("git diff --quiet HEAD^ origin/main -- candidate_candidacy_status.json candidate_candidacy_conflicts.json candidate_candidacy_sources.json", block)
+            self.assertIn("cmp candidate_candidacy_conflicts.json /tmp/candidate_candidacy_conflicts.json", block)
+            self.assertIn("git merge-base --is-ancestor origin/main HEAD", block)
+        self.assertIn("Unresolved classification conflicts", self.workflow)
 
     def test_rebase_push_is_non_forcing_and_revalidates_derived_artifacts(self):
         commit = step_block(

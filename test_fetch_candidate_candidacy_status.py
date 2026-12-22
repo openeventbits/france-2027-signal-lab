@@ -1063,7 +1063,7 @@ class ReviewedFalseAdditionRecoveryTests(unittest.TestCase):
 
     def test_reviewed_pair_removed_without_mutating_previous_or_registry_schema(self):
         original = copy.deepcopy(self.previous)
-        payload, extracted, preserved, new_ids, changes, repairs = collector._build_payload_details(
+        payload, extracted, preserved, new_ids, changes, repairs, conflicts = collector._build_payload_details(
             self.current, fixture_html(), previous_registry=self.previous,
         )
         self.assertEqual(self.previous, original)
@@ -1096,9 +1096,9 @@ class ReviewedFalseAdditionRecoveryTests(unittest.TestCase):
     def test_later_revision_can_remove_pair_but_already_recovered_registry_is_noop(self):
         later = collector.RevisionSnapshot(240212265, '2026-10-10T00:00:00Z')
         details = collector._build_payload_details(later, fixture_html(), previous_registry=self.previous)
-        self.assertEqual(len(details[-1]), 1)
+        self.assertEqual(len(details[-2]), 1)
         repeat = collector._build_payload_details(later, fixture_html(), previous_registry=details[0])
-        self.assertEqual(repeat[-1], ())
+        self.assertEqual(repeat[-2], ())
 
     def test_changed_reviewed_facts_do_not_activate_recovery(self):
         bad_id = 'gilles-platret-53-ans-les-republicains'
@@ -1157,7 +1157,7 @@ class ReviewedFalseAdditionRecoveryTests(unittest.TestCase):
                 else:
                     with mock.patch.object(collector, 'extract_candidates', return_value=extracted):
                         details = collector._build_payload_details(revision, 'fixture', previous_registry=previous)
-                    self.assertEqual(details[-1], ())
+                    self.assertEqual(details[-2], ())
 
 
 # Reduced identity fixtures transcribed from exact revision 240073416.
@@ -1305,7 +1305,7 @@ class PinnedCandidateUniverseRegressionTests(unittest.TestCase):
             collector.RevisionSnapshot(240073416, '2026-10-04T17:28:26Z'),
             pinned_revision_html(), previous_registry=self.last_good)
         self.assert_universe(details, 71, 74, 44, [32, 13, 29])
-        self.assertEqual(details[-1], ())
+        self.assertEqual(details[-2], ())
 
     def test_revision_240211682_exactly_one_gilles(self):
         details = collector._build_payload_details(
@@ -1324,7 +1324,7 @@ class PinnedCandidateUniverseRegressionTests(unittest.TestCase):
         self.assertEqual(names[position - 1:position + 2],
                          ['Florian Philippot', 'Gilles Platret', 'Bruno Retailleau'])
         self.assertTrue(set(collector._REVIEWED_FALSE_IDENTITIES).isdisjoint(current))
-        self.assertEqual(details[-1], ())
+        self.assertEqual(details[-2], ())
 
     def test_revision_240212264_reviewed_live_recovery(self):
         details = collector._build_payload_details(
@@ -1332,10 +1332,10 @@ class PinnedCandidateUniverseRegressionTests(unittest.TestCase):
             pinned_revision_html(), previous_registry=self.polluted)
         current = self.assert_universe(details, 71, 74, 44, [32, 13, 29])
         self.assertTrue((set(collector._REVIEWED_FALSE_IDENTITIES) | {'gilles-platret'}).isdisjoint(current))
-        self.assertEqual(len(details[-1]), 1)
-        self.assertEqual(details[-1][0]['removed_candidate_ids'],
+        self.assertEqual(len(details[-2]), 1)
+        self.assertEqual(details[-2][0]['removed_candidate_ids'],
                          sorted(collector._REVIEWED_FALSE_IDENTITIES))
-        self.assertIsNone(details[-1][0]['replacement_candidate_id'])
+        self.assertIsNone(details[-2][0]['replacement_candidate_id'])
         self.assertEqual(sum(row['upstream_presence'] == 'temporarily_missing'
                              for row in current.values()), 3)
 
