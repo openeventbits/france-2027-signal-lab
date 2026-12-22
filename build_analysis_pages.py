@@ -143,6 +143,10 @@ def render_page(language, paths, title, description, content, domains, *, record
         '  <meta property="og:image:height" content="630">\n' if cover else ""
     )
     share_script = '  <script src="/assets/analysis-share.js" defer></script>\n' if record else ""
+    font_stylesheet = (
+        f'  <link rel="stylesheet" href="/assets/analysis/{record["id"]}/fonts.css">\n'
+        if record and record.get("local_fonts") else ""
+    )
     schema = {
         "@context": "https://schema.org",
         "@type": "Article" if record else "CollectionPage",
@@ -227,7 +231,7 @@ def render_page(language, paths, title, description, content, domains, *, record
   <link rel="stylesheet" href="/assets/candidate-page.css">
   <link rel="stylesheet" href="/assets/candidate-hub.css">
   <link rel="stylesheet" href="/assets/analysis.css">
-  <script src="/assets/fr27-ui.js" defer></script>
+{font_stylesheet}  <script src="/assets/fr27-ui.js" defer></script>
   <script src="/assets/candidate-hub.js" defer></script>
   <script src="/assets/candidate-family-hud.js" defer></script>
 {share_script}</head>

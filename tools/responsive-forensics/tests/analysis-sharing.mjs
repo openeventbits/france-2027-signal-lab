@@ -8,7 +8,7 @@ const {chromium} = await import(process.env.FR27_PLAYWRIGHT_MODULE || "playwrigh
 const browser = await chromium.launch({executablePath: process.env.FR27_CHROMIUM});
 const server = await startStaticServer();
 const local = s => new URL(s, server.url).href;
-const pages = ["david-lisnard","david-lisnard-electorate"];
+const pages = new Map([["david-lisnard", 3], ["david-lisnard-electorate", 3], ["lecornu-budget", 4]]);
 const prefix = lang => lang === "fr" ? "/analyses/" : "/en/analysis/";
 try {
   for (const lang of ["fr","en"]) {
@@ -29,7 +29,7 @@ try {
           window.copied=value;
         }}});
       });
-      for (const slug of pages) {
+      for (const [slug, count] of pages) {
         const url = prefix(lang)+slug+"/";
         const canonical = "https://france2027.app"+url;
         requests.length=0;
@@ -37,8 +37,8 @@ try {
         assert(!requests.some(p=>p.includes("/charts/")), "PNG requested on article load");
         assert.equal(await page.locator('link[rel=canonical]').getAttribute("href"),canonical);
         const charts = page.locator("figure.analysis-figure");
-        assert.equal(await charts.count(),3);
-        for (let n=0;n<3;n++) {
+        assert.equal(await charts.count(),count);
+        for (let n=0;n<count;n++) {
           const figure = charts.nth(n);
           const hash = "#"+await figure.locator("h3").getAttribute("id");
           const expected = canonical+hash;
@@ -72,7 +72,7 @@ try {
           const switcher=page.locator('.candidate-language a[hreflang="'+other+'"]');
           await page.waitForFunction(([other,hash])=>document.querySelector('.candidate-language a[hreflang="'+other+'"]').hash===hash,[other,hash]);
           assert.equal(await switcher.getAttribute("href").then(s=>new URL(s,server.url).pathname),prefix(other)+slug+"/");
-          if (n===2) {
+          if (n===count-1) {
             await switcher.click();
             await page.waitForURL(local(prefix(other)+slug+"/"+hash));
             assert.equal(await page.locator("h3:target").count(),1);

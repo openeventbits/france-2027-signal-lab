@@ -165,6 +165,7 @@ class AnalysisPublicationTests(unittest.TestCase):
         editions = {
             "david-lisnard": ["contenders", "fillon", "favorability"],
             "david-lisnard-electorate": ["origins", "composition", "runoffs"],
+            "lecornu-budget": ["parliamentary-votes", "fiscal-effects", "pension-allowance", "fiscal-calendar"],
         }
         for slug, keys in editions.items():
             record = next(r for r in publications(ROOT) if r["id"] == slug)
@@ -190,6 +191,41 @@ class AnalysisPublicationTests(unittest.TestCase):
                     png = (ROOT / asset.lstrip("/")).read_bytes()
                     self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
                     self.assertEqual(unpack(">II", png[16:24])[0], 1600)
+
+    def test_lecornu_budget_fidelity_and_figure_placement(self):
+        from lxml import html
+
+        record = next(r for r in publications(ROOT) if r["id"] == "lecornu-budget")
+        self.assertEqual(record["research_cutoff"], "2026-12-22")
+        expected = {
+            "en": "97b2165db19f6ab76653af25c20391dd4c363f6b8e4dd8141858598a6c1900fb",
+            "fr": "59b007a87b4fa22def4bd876608ce8ec80c1ff87615a75e32f8cdb806e4e66b3",
+        }
+        expected_links = {
+            "en": "ee1b0d10d62956b021002fafe79d67ab1d6c20f07276b38d863c1e6e3c98d945",
+            "fr": "7db27561f80ec07f167da250a9ec76217ac282d455b6a5c0d740c086fc53db6a",
+        }
+        for lang, route in article_paths(record).items():
+            page = html.fromstring(self.pages[route])
+            body = page.xpath('//div[@class="analysis-prose"]')[0]
+            blocks = body.xpath("./p|./h2|./footer/p")
+            copy = [record["editions"][lang][k] for k in ("title", "subtitle")]
+            copy.extend(node.text_content() for node in blocks)
+            self.assertEqual(sha256("\n".join(copy).encode()).hexdigest(), expected[lang])
+            links = body.xpath("./p/a/@href")
+            self.assertEqual(len(links), 38)
+            self.assertEqual(sha256("\n".join(links).encode()).hexdigest(), expected_links[lang])
+            self.assertTrue(all(not SOURCE_TRACKING.search(unquote(url)) for url in links))
+            for local in (urlsplit(url) for url in links if url.startswith("/")):
+                evidence = html.parse(str(ROOT / local.path.lstrip("/")))
+                self.assertEqual(len(evidence.xpath('//*[@id=$name]', name=local.fragment)), 1)
+            figures = body.xpath("./figure")
+            self.assertEqual([len(figure.xpath("preceding-sibling::p|preceding-sibling::h2")) for figure in figures],
+                             [6, 18, 28, 33])
+            for figure in figures:
+                self.assertEqual(len(figure.xpath(".//details/table")), 1)
+            cover = record["editions"][lang]["cover"]["path"]
+            self.assertEqual(unpack(">II", (ROOT / cover.lstrip("/")).read_bytes()[16:24]), (1200, 630))
 
     def test_modified_figure_cannot_offer_an_old_png(self):
         from build_analysis_pages import chart_actions
