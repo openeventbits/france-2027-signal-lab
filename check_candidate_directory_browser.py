@@ -85,6 +85,7 @@ def verify_layout(page, language, width, touch):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     search = page.locator("[data-candidate-search]")
+    expect(page.locator("[data-candidate-filter-fallback]")).to_be_hidden()
     if language == "fr":
         expect(search).to_have_attribute("placeholder", "Nom ou prénom")
         expect(search).to_have_accessible_name("Rechercher une candidature")
@@ -227,6 +228,7 @@ def main():
             expect(active_cards(page)).to_have_count(page.locator("[data-candidate-card]").count())
             expect(page.locator("[data-candidate-archive-directory]")).to_be_visible()
             expect(page.locator("[data-candidate-search]")).to_be_disabled()
+            expect(page.locator("[data-candidate-filter-fallback]")).to_be_visible()
             expect(page.locator("[data-candidate-potential-toggle]")).to_be_hidden()
             assert active_cards(page).last.get_by_role("link").get_attribute("href").startswith(PATHS[lang])
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

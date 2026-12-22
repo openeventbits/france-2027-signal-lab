@@ -33,10 +33,10 @@
   <link rel="stylesheet" href="/assets/fr27-ui.css">
   <link rel="stylesheet" href="/assets/candidate-page-shell.css">
   <link rel="stylesheet" href="/assets/candidate-page.css">
-  <link rel="stylesheet" href="/assets/candidate-hub.css">
+  <link rel="stylesheet" href="/assets/candidate-hub.css?v=2b672f45bcbc69baf354120d31164ed0299e122a214e8d856b1e6094514451fa">
   <script src="/assets/fr27-ui.js" defer></script>
-  <script src="/assets/candidate-hub.js" defer></script>
-  <script src="/assets/candidate-family-hud.js" defer></script>
+  <script src="/assets/candidate-hub.js?v=6d6a1d0a4fafee54a4cbd538bdf54476a5e7a3f2b8600edeada4872ec3b555b7" defer></script>
+  <script src="/assets/candidate-family-hud.js?v=9d8e99a7b0adafcac040d9d0dfd97cb6894f050eb63d157a907a84b1b3bb5272" defer></script>
   <link rel="stylesheet" href="/assets/fr27-section-launcher.css">
   <script src="/assets/fr27-section-launcher.js" defer></script>
   <script src="/assets/fr27-analytics.js" defer></script>
@@ -92,7 +92,7 @@
            data-one="{count} matching profile" data-many="{count} matching profiles" data-empty="No matching profiles. Try a different name or clear the filters."></p>
         <button class="candidate-hub-reset" type="button" data-candidate-reset hidden>Clear filters</button>
       </div>
-      <noscript><p>The complete list remains available below without JavaScript.</p></noscript>
+      <p class="candidate-hub-filter-fallback" data-candidate-filter-fallback>Search is unavailable. The complete list remains accessible below.</p>
     </section>
 
     <div class="candidate-hub-legend" data-candidate-legend>

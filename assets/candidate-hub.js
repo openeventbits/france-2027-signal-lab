@@ -5,6 +5,7 @@
   const category = document.querySelector("select[data-candidate-status]");
   const status = document.querySelector("[data-candidate-visible-count]");
   const reset = document.querySelector("[data-candidate-reset]");
+  const fallback = document.querySelector("[data-candidate-filter-fallback]");
   const disclosure = document.querySelector("[data-candidate-disclosure]");
   const toggle = document.querySelector("[data-candidate-potential-toggle]");
   const legend = document.querySelector("[data-candidate-legend]");
@@ -84,8 +85,6 @@
     if (focused?.hidden) (disclosure.hidden ? search : toggle).focus();
   };
 
-  search.disabled = false;
-  category.disabled = false;
   search.addEventListener("input", render);
   category.addEventListener("change", render);
   reset.addEventListener("click", () => {
@@ -127,4 +126,7 @@
   desktop.addEventListener("change", render);
   tablet.addEventListener("change", render);
   render();
+  search.disabled = false;
+  category.disabled = false;
+  if (fallback) fallback.hidden = true;
 })();
