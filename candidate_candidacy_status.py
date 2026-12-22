@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
@@ -830,6 +830,8 @@ class CuratedCandidacySource:
     effective_at: str | None = None
     event_type: str | None = None
     prior_status: str | None = None
+    effective_date: str | None = None
+    supporting_evidence: tuple[dict[str, str], ...] = ()
 
 
 def parse_candidacy_instant(value: str) -> datetime:
@@ -853,6 +855,10 @@ def load_curated_candidacy_sources(
             f"could not load candidacy source inventory: {error}"
         ) from error
 
+    return validate_curated_candidacy_sources(payload)
+
+
+def validate_curated_candidacy_sources(payload: Any) -> tuple[CuratedCandidacySource, ...]:
     if type(payload) is not dict or set(payload) != {"schema_version", "sources"}:
         _fail("candidacy source inventory must contain schema_version and sources")
     if payload["schema_version"] != "1.0":
@@ -882,10 +888,14 @@ def load_curated_candidacy_sources(
 
     for index, value in enumerate(payload["sources"]):
         context = f"candidacy source inventory sources[{index}]"
-        is_event = isinstance(value, dict) and "effective_at" in value
-        keys = expected_keys | {"effective_at", "event_type"} if is_event else expected_keys
+        date_only = isinstance(value, dict) and "effective_date" in value
+        is_event = isinstance(value, dict) and ("effective_at" in value or date_only)
+        boundary_key = "effective_date" if date_only else "effective_at"
+        keys = expected_keys | {boundary_key, "event_type"} if is_event else expected_keys
         if is_event and "prior_status" in value:
             keys = keys | {"prior_status"}
+        if is_event and "supporting_evidence" in value:
+            keys = keys | {"supporting_evidence"}
         if type(value) is not dict or set(value) != keys:
             _fail(f"{context} has invalid keys")
         if type(value["enabled"]) is not bool:
@@ -913,8 +923,7 @@ def load_curated_candidacy_sources(
             and value["event_type"] == "primary_result"
         ):
             _fail(f"{context}.source_type must be first-party or a primary-result report")
-        if not value["url"].startswith("https://"):
-            _fail(f"{context}.url must use HTTPS")
+        _require_source_url(value["url"], f"{context}.url")
 
         try:
             source_date = datetime.strptime(
@@ -930,24 +939,64 @@ def load_curated_candidacy_sources(
         if status_as_of < source_date:
             _fail(f"{context}.status_as_of cannot precede source_date")
 
+        effective_at = None
+        supporting_evidence = ()
         if is_event:
             if not isinstance(value["event_type"], str):
                 _fail(f"{context}.event_type must be text")
             if "prior_status" in value:
                 display_tier_for_status(value["prior_status"])
-            effective = parse_candidacy_instant(value["effective_at"])
-            if not source_date <= effective.date() <= status_as_of:
-                _fail(f"{context}.effective_at must fall between source_date and status_as_of")
+            if date_only:
+                try:
+                    if not _ISO_DATE_PATTERN.fullmatch(value["effective_date"]):
+                        raise ValueError("noncanonical date")
+                    boundary_date = date.fromisoformat(value["effective_date"])
+                except (TypeError, ValueError) as error:
+                    raise CandidateCandidacyStatusError(f"{context}.effective_date is invalid") from error
+                # Date-only evidence becomes effective at the end of its confirmed Paris date.
+                # The computed UTC boundary is a conservative evaluation convention, not an event time.
+                effective = (datetime.combine(boundary_date + timedelta(days=1), datetime.min.time(),
+                                              tzinfo=ZoneInfo("Europe/Paris"))
+                             - timedelta(seconds=1)).astimezone(timezone.utc)
+            else:
+                effective = parse_candidacy_instant(value["effective_at"])
+                boundary_date = effective.date()
+            if not source_date <= boundary_date <= status_as_of:
+                _fail(f"{context}.effective boundary must fall between source_date and status_as_of")
+            effective_at = effective.strftime("%Y-%m-%dT%H:%M:%SZ")
+            evidence = value.get("supporting_evidence", [])
+            if not isinstance(evidence, list):
+                _fail(f"{context}.supporting_evidence must be a list")
+            seen_urls = {value["url"]}
+            for item in evidence:
+                fields = {"publisher", "url", "source_date", "source_title"}
+                if not isinstance(item, dict) or set(item) != fields or any(
+                    not isinstance(item[key], str) or not item[key].strip() for key in fields
+                ):
+                    _fail(f"{context}.supporting_evidence is invalid")
+                try:
+                    evidence_date = date.fromisoformat(item["source_date"])
+                except ValueError as error:
+                    raise CandidateCandidacyStatusError(f"{context}.supporting_evidence date is invalid") from error
+                _require_source_url(item["url"], f"{context}.supporting_evidence.url")
+                if (evidence_date.isoformat() != item["source_date"] or evidence_date > boundary_date
+                        or item["url"] in seen_urls):
+                    _fail(f"{context}.supporting_evidence provenance is invalid")
+                seen_urls.add(item["url"])
+            supporting_evidence = tuple(sorted(evidence, key=lambda row: (row["source_date"], row["url"])))
             event_statuses = {
                 "primary_result": {"party_selected", "primary_eliminated"},
                 "declaration": {"declared"},
                 "withdrawal": {"withdrawn"},
                 "selection": {"party_selected"},
                 "ruled_out": {"ruled_out"},
+                "potential_candidacy": {"active_potential"},
             }
             if value["status"] not in event_statuses.get(value["event_type"], set()):
                 _fail(f"{context} has incompatible event_type and status")
-            event_key = (value["candidate_id"], value["effective_at"])
+            if value["event_type"] == "potential_candidacy" and value.get("prior_status") is None:
+                _fail(f"{context}.potential candidacy requires a verified prior_status")
+            event_key = (value["candidate_id"], effective_at)
             if event_key in seen_event_instants:
                 _fail(f"ambiguous simultaneous lifecycle events: {event_key}")
             seen_event_instants.add(event_key)
@@ -986,9 +1035,11 @@ def load_curated_candidacy_sources(
                 status=value["status"],
                 status_as_of=value["status_as_of"],
                 status_note=value["status_note"],
-                effective_at=value.get("effective_at"),
+                effective_at=effective_at,
                 event_type=value.get("event_type"),
                 prior_status=value.get("prior_status"),
+                effective_date=value.get("effective_date"),
+                supporting_evidence=supporting_evidence,
             )
         )
 
@@ -1030,7 +1081,7 @@ def apply_lifecycle_events(
         record.update({
             "status": source.status,
             "display_tier": display_tier_for_status(source.status),
-            "status_as_of": source.effective_at[:10],
+            "status_as_of": source.effective_date or source.effective_at[:10],
             "source_date": source.source_date,
             "source_url": source.url,
             "source_title": source.source_title,
@@ -1118,6 +1169,16 @@ def active_candidate_records_as_of(
     candidacy_evaluation_instant(effective_at)
     if sources is None:
         sources = load_curated_candidacy_sources()
+        current = {record["candidate_id"]: record for record in payload["candidates"]}
+        accepted = {}
+        for source in sources:
+            record = current.get(source.candidate_id)
+            if (source.effective_at and record and record["source_url"] == source.url
+                    and record["source_date"] == source.source_date and record["status"] == source.status
+                    and record["status_as_of"] == (source.effective_date or source.effective_at[:10])):
+                accepted[source.candidate_id] = max(accepted.get(source.candidate_id, ""), source.effective_at)
+        sources = tuple(source for source in sources if source.event_type != "potential_candidacy"
+                        or source.effective_at <= accepted.get(source.candidate_id, ""))
     dated_ids = {source.candidate_id for source in sources if source.effective_at}
     records = []
     for candidate in payload["candidates"]:

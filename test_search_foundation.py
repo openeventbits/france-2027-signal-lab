@@ -837,6 +837,7 @@ class SearchFoundationTests(unittest.TestCase):
                 "sitemap-core.xml",
                 "sitemap-candidates.xml",
                 "candidate_candidacy_status.json",
+                "candidate_candidacy_conflicts.json",
                 "campaign_events.json",
                 "closest_tested_runoff.json",
                 "candidate_signals.json",

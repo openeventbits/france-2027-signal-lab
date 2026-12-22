@@ -108,6 +108,11 @@ Discovery does not automatically change downstream semantics.
 
 Candidate identity, conservative status transitions, provenance, retained last-good records, and fail-closed handling of ambiguity remain required.
 
+Contradictory classifications for an unambiguously identified political figure are recorded in the operational candidate conflict register. An existing disputed identity retains its last verified record, while a new disputed identity remains outside the monitoring field. Independently validated updates may continue only when the full source and roster-loss checks pass.
+
+Reviewed, effective-dated statements may resolve a dispute and remain authoritative until superseded by newer reviewed evidence. A source-page revision is the date of a page edit. Where an evidence date has no verified event time, the end of the confirmed Paris date is used as the conservative historical evaluation boundary.
+
+
 ## First-round polling
 
 ### Election scope and historical archive

@@ -1,6 +1,14 @@
 name: Update candidate universe
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - candidate_candidacy_sources.json
+      - fetch_candidate_candidacy_status.py
+      - candidate_candidacy_status.py
+      - candidate_conflict_register.py
+      - .github/workflows/update-candidate-universe.yml
   schedule:
     - cron: "5 4 * * *"
   workflow_dispatch:
@@ -40,6 +48,7 @@ jobs:
         run: |
           python -B -m unittest -v \
             test_fetch_candidate_candidacy_status \
+            test_candidate_conflict_isolation \
             test_candidate_candidacy_status \
             test_candidate_registry_v2 \
             test_candidate_lifecycle \
@@ -72,6 +81,8 @@ jobs:
           set -euo pipefail
           if ! python -B fetch_candidate_candidacy_status.py \
             --previous candidate_candidacy_status.json \
+            --previous-conflicts candidate_candidacy_conflicts.json \
+            --conflicts-output /tmp/candidate_candidacy_conflicts.json \
             --output /tmp/candidate_candidacy_status.json \
             > /tmp/candidate-universe-fetch.json \
             2> /tmp/candidate-universe-error.txt
@@ -112,7 +123,8 @@ jobs:
               semantic_sha256,
               validate_candidate_candidacy_status,
           )
-          from fetch_candidate_candidacy_status import write_payload_atomic
+          from fetch_candidate_candidacy_status import write_payload_atomic, write_conflicts_atomic
+          from candidate_conflict_register import load_conflict_register, conflict_summary
 
           previous_path = Path("candidate_candidacy_status.json")
           candidate_path = Path("/tmp/candidate_candidacy_status.json")
@@ -136,6 +148,13 @@ jobs:
           previous_sha = semantic_sha256(previous)
           candidate_sha = semantic_sha256(candidate)
           semantic_changed = previous_sha != candidate_sha
+          reviewed_evidence_changed = fetch_report["reviewed_evidence_changed"]
+          registry_changed = semantic_changed or reviewed_evidence_changed
+          conflicts_path = Path("candidate_candidacy_conflicts.json")
+          previous_conflicts = load_conflict_register(conflicts_path)
+          candidate_conflicts = load_conflict_register(Path("/tmp/candidate_candidacy_conflicts.json"))
+          conflicts_changed = previous_conflicts != candidate_conflicts
+          conflicts_before = conflicts_path.read_bytes()
           previous_by_id = {
               row["candidate_id"]: row for row in previous["candidates"]
           }
@@ -198,6 +217,9 @@ jobs:
               "previous_semantic_sha256": previous_sha,
               "candidate_semantic_sha256": candidate_sha,
               "semantic_changed": semantic_changed,
+              "reviewed_evidence_changed": reviewed_evidence_changed,
+              "conflicts_changed": conflicts_changed,
+              "conflicts": conflict_summary(candidate_conflicts),
               "candidate_total": len(candidate["candidates"]),
               "main_total": tiers["main"],
               "secondary_total": tiers["secondary"],
@@ -232,16 +254,24 @@ jobs:
               encoding="utf-8",
           )
 
-          if semantic_changed:
+          if registry_changed:
               write_payload_atomic(candidate, previous_path)
               promoted = load_candidate_candidacy_status(previous_path)
-              if semantic_sha256(promoted) != candidate_sha:
+              if promoted != candidate or semantic_sha256(promoted) != candidate_sha:
                   raise SystemExit("atomic Candidate Registry promotion did not verify")
           elif previous_path.read_bytes() != previous_bytes:
               raise SystemExit("semantic no-op changed the tracked Candidate Registry")
 
+          if conflicts_changed:
+              write_conflicts_atomic(candidate_conflicts, conflicts_path)
+              if load_conflict_register(conflicts_path) != candidate_conflicts:
+                  raise SystemExit("atomic conflict register promotion did not verify")
+          elif conflicts_path.read_bytes() != conflicts_before:
+              raise SystemExit("conflict no-op changed the tracked conflict register")
+
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"changed={'true' if semantic_changed else 'false'}\n")
+              output.write(f"changed={'true' if registry_changed else 'false'}\n")
+              output.write(f"conflicts_changed={'true' if conflicts_changed else 'false'}\n")
           PY
 
       - name: Rebuild Campaign Events on registry change
@@ -588,7 +618,7 @@ jobs:
           unexpected="$(
             git status --porcelain=v1 --untracked-files=all \
               | sed -E 's/^...//' \
-              | grep -Ev '^((candidate_candidacy_status|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|closest_tested_runoff|publication_manifest)\.json|index\.html|en/index\.html|route_registry\.json|sitemap(-core|-candidates)?\.xml)$' \
+              | grep -Ev '^((candidate_candidacy_status|candidate_candidacy_conflicts|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|closest_tested_runoff|publication_manifest)\.json|index\.html|en/index\.html|route_registry\.json|sitemap(-core|-candidates)?\.xml)$' \
               || true
           )"
           if [[ -n "$unexpected" ]]; then
@@ -596,12 +626,18 @@ jobs:
             echo "$unexpected"
             exit 1
           fi
-          if [[ "${{ steps.registry.outputs.changed }}" != "true" ]] \
-            && [[ -n "$(git status --porcelain=v1 --untracked-files=all)" ]]
-          then
-            echo "Semantic no-op left repository changes."
-            git status --short
-            exit 1
+          if [[ "${{ steps.registry.outputs.changed }}" != "true" ]]; then
+            if [[ "${{ steps.registry.outputs.conflicts_changed }}" == "true" ]]; then
+              if [[ -n "$(git status --porcelain=v1 --untracked-files=all | sed -E 's/^...//' | grep -vx candidate_candidacy_conflicts.json || true)" ]]; then
+                echo "Conflict-only update left other repository changes."
+                git status --short
+                exit 1
+              fi
+            elif [[ -n "$(git status --porcelain=v1 --untracked-files=all)" ]]; then
+              echo "Semantic no-op left repository changes."
+              git status --short
+              exit 1
+            fi
           fi
 
       - name: Commit, rebase, validate, and push candidate universe
@@ -617,6 +653,7 @@ jobs:
 
           git add -- \
             candidate_candidacy_status.json \
+            candidate_candidacy_conflicts.json \
             campaign_events.json \
             closest_tested_runoff.json \
             candidate_signals.json \
@@ -635,6 +672,7 @@ jobs:
           git diff --cached --check
           git commit -m "Update candidate universe" -- \
             candidate_candidacy_status.json \
+            candidate_candidacy_conflicts.json \
             campaign_events.json \
             closest_tested_runoff.json \
             candidate_signals.json \
@@ -652,6 +690,11 @@ jobs:
             publication_manifest.json
 
           git fetch origin main
+          # Never rebase a candidate decision over a newer candidate/evidence transaction.
+          if ! git diff --quiet HEAD^ origin/main -- candidate_candidacy_status.json candidate_candidacy_conflicts.json candidate_candidacy_sources.json fetch_candidate_candidacy_status.py candidate_candidacy_status.py candidate_conflict_register.py; then
+            echo "Candidate evidence advanced; retry from latest main."
+            exit 1
+          fi
           git rebase origin/main
           python -B build_runoff_projection.py
 
@@ -845,7 +888,7 @@ jobs:
           unexpected="$(
             git status --porcelain=v1 --untracked-files=all \
               | sed -E 's/^...//' \
-              | grep -Ev '^((candidate_candidacy_status|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|closest_tested_runoff|publication_manifest)\.json|index\.html|en/index\.html|route_registry\.json|sitemap(-core|-candidates)?\.xml)$' \
+              | grep -Ev '^((candidate_candidacy_status|candidate_candidacy_conflicts|candidate_signals|candidate_agenda_history|candidate_visibility_history|candidate_bluesky|candidate_bluesky_history|candidate_youtube|candidate_youtube_history|candidate_polymarket|candidate_polymarket_history|campaign_events|closest_tested_runoff|publication_manifest)\.json|index\.html|en/index\.html|route_registry\.json|sitemap(-core|-candidates)?\.xml)$' \
               || true
           )"
           if [[ -n "$unexpected" ]]; then
@@ -881,6 +924,7 @@ jobs:
             --published-at "$final_published_at"
           git diff --exit-code -- \
             candidate_candidacy_status.json \
+            candidate_candidacy_conflicts.json \
             campaign_events.json \
             closest_tested_runoff.json \
             candidate_signals.json \
@@ -896,13 +940,42 @@ jobs:
             en/index.html \
             route_registry.json sitemap.xml sitemap-core.xml sitemap-candidates.xml \
             publication_manifest.json
+          cmp candidate_candidacy_conflicts.json /tmp/candidate_candidacy_conflicts.json
+          python -B -c 'from pathlib import Path; from candidate_conflict_register import load_conflict_register; load_conflict_register(Path("candidate_candidacy_conflicts.json"))'
+          git fetch origin main
+          git merge-base --is-ancestor origin/main HEAD
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Commit conflict history without a registry change
+        id: conflict_commit
+        if: steps.registry.outputs.changed != 'true' && steps.registry.outputs.conflicts_changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          exec 2> >(tee /tmp/candidate-universe-error.txt >&2)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- candidate_candidacy_conflicts.json
+          git diff --cached --check
+          git commit -m "Update candidate classification conflict register" -- candidate_candidacy_conflicts.json
+          git fetch origin main
+          if ! git diff --quiet HEAD^ origin/main -- candidate_candidacy_status.json candidate_candidacy_conflicts.json candidate_candidacy_sources.json fetch_candidate_candidacy_status.py candidate_candidacy_status.py candidate_conflict_register.py; then
+            echo "Candidate evidence advanced; retry from latest main."
+            exit 1
+          fi
+          git rebase origin/main
+          cmp candidate_candidacy_conflicts.json /tmp/candidate_candidacy_conflicts.json
+          python -B -c 'from pathlib import Path; from candidate_conflict_register import load_conflict_register; load_conflict_register(Path("candidate_candidacy_conflicts.json"))'
+          git fetch origin main
+          git merge-base --is-ancestor origin/main HEAD
           git push origin HEAD:main
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Write candidate-universe summary
         if: success()
         env:
-          PUBLISHED_SHA: ${{ steps.commit.outputs.sha }}
+          PUBLISHED_SHA: ${{ steps.commit.outputs.sha || steps.conflict_commit.outputs.sha }}
         shell: bash
         run: |
           python -B - <<'PY'
@@ -934,6 +1007,10 @@ jobs:
               f"- Checked Wikipedia revision: `{summary['revision_id']}`",
               f"- Revision timestamp: `{summary['revision_timestamp']}`",
               f"- Semantic changed: `{str(summary['semantic_changed']).lower()}`",
+              f"- Reviewed evidence changed: {summary['reviewed_evidence_changed']}",
+              f"- Conflict register changed: {summary['conflicts_changed']}",
+              f"- Unresolved classification conflicts: {render([row for row in summary['conflicts'] if row['state'] in ('unresolved', 'review_required')])}",
+              f"- Source contradictions with reviewed editorial resolution: {render([row for row in summary['conflicts'] if row['state'] == 'resolved_editorial'])}",
               f"- Previous semantic SHA: `{summary['previous_semantic_sha256']}`",
               f"- Candidate semantic SHA: `{summary['candidate_semantic_sha256']}`",
               f"- Schemas: `{summary['previous_schema']} → {summary['candidate_schema']}`",
