@@ -12,6 +12,7 @@ from urllib.error import HTTPError, URLError
 
 import build_candidate_polymarket as builder
 import candidate_polymarket as contract
+from candidate_dossier_test_support import dossier_test_sources
 
 ROOT = Path(__file__).resolve().parent
 OBSERVED = "2026-10-17T01:00:00Z"
@@ -279,7 +280,7 @@ process.stdout.write(JSON.stringify({results,requests}));
         self.assertEqual(row["source_updated_at"], self.event["markets"][0]["updatedAt"])
         self.assertEqual(self.build()["source_updated_at"], self.event["updatedAt"])
         published = json.loads((ROOT / "candidate_polymarket.json").read_text(encoding="utf-8"))
-        projection = reference.build_projection(reference.load_sources(ROOT), ROOT)
+        projection = reference.build_projection(dossier_test_sources(ROOT), ROOT)
         source_row = contract.candidate_record(published, "marine-le-pen")
         self.assertIn("source_updated_at", projection["polymarket"])
         self.assertEqual(projection["polymarket"]["source_updated_at"], source_row["source_updated_at"])

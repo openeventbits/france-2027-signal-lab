@@ -15,6 +15,7 @@ from lxml import html
 
 import build_candidate_reference as reference
 
+from candidate_dossier_test_support import dossier_test_sources
 
 ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "candidates" / "marine-le-pen" / "data.json"
@@ -27,7 +28,7 @@ JS_PATH = ROOT / "assets" / "candidate-page.js"
 class CandidateReferenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sources = reference.load_sources(ROOT)
+        cls.sources = dossier_test_sources(ROOT)
         cls.projection = reference.build_projection(cls.sources, ROOT)
         cls.published = json.loads(DATA_PATH.read_text(encoding="utf-8"))
         cls.html = HTML_PATH.read_text(encoding="utf-8")

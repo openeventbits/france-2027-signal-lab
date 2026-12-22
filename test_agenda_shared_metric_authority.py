@@ -1,6 +1,7 @@
 """Exact authority/consumer parity; no publication artifacts are regenerated."""
 import copy
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -8,6 +9,7 @@ from unittest.mock import patch
 import agenda_page_contract as authority
 import build_agenda_pages as page
 import coverage_metric_contract as metrics
+from candidate_page_contract import project_candidate_page_lifecycle
 
 
 ROOT = Path(__file__).resolve().parent
@@ -97,7 +99,16 @@ class AgendaSharedMetricTests(unittest.TestCase):
         self.assertEqual(comparison["latest_agenda_share"], metric.rows[0].raw_share)
 
     def test_page_composition_denominator_captions_use_authority(self):
-        topics = page.build_from_paths(write=False)["projection"]["topics"]
+        registry = json.loads(page.CANDIDATE_REGISTRY_PATH.read_bytes())
+        lifecycle = project_candidate_page_lifecycle(registry, ROOT)
+        published_ids = set(lifecycle["published_ids"]) - set(lifecycle["missing_artifacts"])
+        registry["candidates"] = [
+            row for row in registry["candidates"] if row["candidate_id"] in published_ids
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "candidate_candidacy_status.json"
+            path.write_text(json.dumps(registry), encoding="utf8")
+            topics = page.build_from_paths(candidate_registry_path=path, write=False)["projection"]["topics"]
         rows = authority.agenda_source_day_rows({key: 1 for key in authority.CANONICAL_AGENDA_IDS})
         metric = authority.AgendaPeriodMetric("2026-10-03", "2026-10-04", rows)
         for history in (False, True):

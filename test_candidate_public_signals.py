@@ -14,6 +14,7 @@ from pathlib import Path
 
 from lxml import html
 import build_candidate_reference as reference
+from candidate_dossier_test_support import dossier_test_sources
 
 ROOT = Path(__file__).resolve().parent
 PROVIDERS = ["polymarket", "youtube", "bluesky"]
@@ -22,7 +23,7 @@ PROVIDERS = ["polymarket", "youtube", "bluesky"]
 class CandidatePublicSignalsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sources = reference.load_sources(ROOT)
+        cls.sources = dossier_test_sources(ROOT)
         cls.payload = reference.build_projection(cls.sources, ROOT)
 
     def setUp(self):
@@ -386,7 +387,7 @@ class CandidatePublicSignalsTests(unittest.TestCase):
 class PublicSignalMovementTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sources = reference.load_sources(ROOT)
+        cls.sources = dossier_test_sources(ROOT)
         cls.payload = reference.build_projection(cls.sources, ROOT)
         cls.histories = trend.load_histories(ROOT)
 

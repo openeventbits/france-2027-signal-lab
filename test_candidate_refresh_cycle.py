@@ -18,6 +18,7 @@ import build_search_entrypoints as search
 import build_sitemaps as sitemaps
 from build_candidate_signals import atomic_write
 from candidate_history import HistoryError, encode, instant, iso
+from candidate_dossier_test_support import dossier_test_sources
 
 ROOT = Path(__file__).resolve().parent
 PROVIDERS = ("polymarket", "youtube", "bluesky")
@@ -73,6 +74,9 @@ class CandidateRefreshCycleTests(unittest.TestCase):
         # Newly added test files are not staged during development.
         for name in ("test_candidate_refresh_cycle.py",):
             shutil.copyfile(ROOT / name, self.root / name)
+        # Simulate the dependent claims refresh before publishing dossier fixtures.
+        claims = dossier_test_sources(self.root)["claims_under_scrutiny"]
+        atomic_write(self.root / "claims_under_scrutiny.json", encode(claims))
         self.mapping = {p: self.read(MAPPINGS[p]) for p in PROVIDERS}
         self.original = {p: self.read(f"candidate_{p}_history.json") for p in PROVIDERS}
         # Attention/news may have refreshed after the provider snapshots. The
