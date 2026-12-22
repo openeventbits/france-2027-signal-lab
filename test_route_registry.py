@@ -1059,5 +1059,122 @@ class PollingHubDependencyHashTests(
         )
 
 
+class CoreRoutePublicationTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.output = self.root / REGISTRY.name
+        self.published = json.loads(REGISTRY.read_bytes())
+        self.candidate_registry = json.loads(CANDIDATE_REGISTRY.read_bytes())
+        identities = sorted({
+            row["entity_id"] for row in self.published["routes"]
+            if row["kind"] == "candidate-detail"
+        })
+        self.returning, self.status_change = identities[:2]
+        self.inputs = {
+            "root": self.root,
+            "existing_registry_path": self.output,
+            "candidate_registry_path": self.root / CANDIDATE_REGISTRY.name,
+            "effective_date": "2026-12-22",
+        }
+
+    def stage(self, *, pending_return=False):
+        if pending_return:
+            self.published["routes"] = [
+                row for row in self.published["routes"]
+                if row["family"] != "candidates" or row["entity_id"] != self.returning
+            ]
+            self.published["family_counts"]["candidates"] -= 2
+            self.published["route_count"] -= 2
+        for row in self.published["routes"]:
+            if row["family"] not in ("core", "candidates"):
+                continue
+            paths = [row["source_file"]]
+            if row["kind"] in ("candidate-detail", "candidate-archive"):
+                paths.append(f'candidates/{row["entity_id"]}/data.json')
+            for filename in paths:
+                self.copy_site_file(filename)
+        self.output.write_bytes(routes.serialize_registry(self.published))
+        self.write_candidate_registry()
+
+    def copy_site_file(self, filename):
+        target = self.root / filename
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((ROOT / filename).read_bytes())
+
+    def write_candidate_registry(self):
+        (self.root / CANDIDATE_REGISTRY.name).write_text(
+            json.dumps(self.candidate_registry, ensure_ascii=False), encoding="utf-8"
+        )
+
+    def test_unchanged_core_publication_reproduces_published_registry_and_sitemaps(self):
+        self.stage()
+        rebuilt = routes.build_registry(**self.inputs, core_only=True)
+        self.assertEqual(routes.serialize_registry(rebuilt), self.output.read_bytes())
+        self.assertEqual(routes.check_core_routes(root=self.root, registry_path=self.output), [])
+        self.assertEqual(sitemaps.expected_artifacts(rebuilt), sitemaps.expected_artifacts(self.published))
+
+    def test_core_refresh_preserves_routes_until_updated_dossiers_are_published(self):
+        from candidate_page_contract import CandidatePageContractError, candidate_detail_artifacts
+
+        self.stage(pending_return=True)
+        changed = next(row for row in self.candidate_registry["candidates"]
+                       if row["candidate_id"] == self.status_change)
+        changed.update(status="ruled_out", display_tier="hidden")
+        self.write_candidate_registry()
+        # A changed dashboard may publish immediately. The strict candidate
+        # builder must still reject any active identity missing either dossier.
+        dashboard = self.root / "index.html"
+        original = dashboard.read_text(encoding="utf-8")
+        dashboard.write_text(original.replace("</body>", "<p>New core snapshot</p></body>", 1), encoding="utf-8")
+        with self.assertRaisesRegex(CandidatePageContractError, self.returning):
+            routes.build_registry(**self.inputs, candidate_and_core_only=True)
+        partial = routes.build_registry(**self.inputs, core_only=True)
+        self.assertEqual(
+            [row for row in partial["routes"] if row["family"] != "core"],
+            [row for row in self.published["routes"] if row["family"] != "core"],
+        )
+        self.assertEqual(partial["compatibility_pages"], self.published["compatibility_pages"])
+        self.assertNotEqual(partial, self.published)
+        self.output.write_bytes(routes.serialize_registry(partial))
+        self.assertEqual(routes.build_registry(**self.inputs, core_only=True), partial)
+        self.assertEqual(routes.check_core_routes(root=self.root, registry_path=self.output), [])
+        prior_maps = sitemaps.expected_artifacts(self.published)
+        rebuilt_maps = sitemaps.expected_artifacts(partial)
+        for path in prior_maps:
+            if path.name not in {"sitemap.xml", "sitemap-core.xml"}:
+                self.assertEqual(rebuilt_maps[path], prior_maps[path], path)
+
+        # The dossier publisher owns this later transition. Once both languages
+        # exist the original strict registry path indexes them and the archive.
+        for file in candidate_detail_artifacts(self.returning):
+            self.copy_site_file(file)
+        self.root.joinpath(candidate_detail_artifacts(self.returning)[2]).unlink()
+        with self.assertRaisesRegex(CandidatePageContractError, self.returning):
+            routes.build_registry(**self.inputs, candidate_and_core_only=True)
+        self.copy_site_file(candidate_detail_artifacts(self.returning)[2])
+        published = routes.build_registry(**self.inputs, candidate_and_core_only=True)
+        for identity, kind in ((self.returning, "candidate-detail"), (self.status_change, "candidate-archive")):
+            self.assertEqual(
+                {(row["language"], row["kind"]) for row in published["routes"]
+                 if row["family"] == "candidates" and row["entity_id"] == identity},
+                {("fr", kind), ("en", kind)},
+            )
+        for path in ("/candidates/", "/en/candidates/"):
+            old = next(row for row in self.published["routes"] if row["path"] == path)
+            new = next(row for row in published["routes"] if row["path"] == path)
+            self.assertEqual(new, old)
+        self.assertEqual(published["compatibility_pages"], self.published["compatibility_pages"])
+
+    def test_core_validation_rejects_changed_published_candidate_artifact(self):
+        self.stage()
+        hub = self.root / "candidates/index.html"
+        data = hub.read_bytes().replace(b"</body>", b"<p>Unregistered change</p></body>", 1)
+        hub.write_bytes(data)
+        self.assertTrue(any("content_sha256" in message for message in
+                            routes.check_core_routes(root=self.root, registry_path=self.output)))
+
+
 if __name__ == "__main__":
     unittest.main()

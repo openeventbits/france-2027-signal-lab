@@ -266,6 +266,17 @@ class CandidateUniverseWorkflowContractTests(unittest.TestCase):
             manifest_position,
         )
 
+    def test_ingestion_refreshes_core_routes_without_owning_candidate_pages(self):
+        entrypoints = step_block(self.workflow, "Rebuild semantic search entrypoints on registry change")
+        commit = step_block(self.workflow, "Commit, rebase, validate, and push candidate universe")
+        for block in (entrypoints, commit):
+            self.assertIn("python -B build_route_registry.py --core-only --effective-date", block)
+            self.assertIn("python -B build_route_registry.py --core-only --check", block)
+            self.assertNotIn("--candidate-and-core-only", block)
+            self.assertNotIn("build_candidate_reference.py", block)
+            self.assertIn("python -B build_sitemaps.py --check", block)
+        self.assertEqual(commit.count("build_route_registry.py --core-only --check"), 2)
+
     def test_active_runoff_is_rebuilt_on_registry_change_and_after_rebase(self):
         rebuild = step_block(self.workflow, "Rebuild active runoff projection on registry change")
         self.assertIn("if: steps.registry.outputs.changed == 'true'", rebuild)

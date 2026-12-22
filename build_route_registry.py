@@ -446,6 +446,7 @@ def discover_routes(
     issue_manifest: dict[str, Any] | None = None,
     agenda_manifest: dict[str, Any] | None = None,
     candidate_and_core_only: bool = False,
+    core_only: bool = False,
 ) -> list[dict[str, Any]]:
     routes: list[dict[str, Any]] = []
 
@@ -471,6 +472,9 @@ def discover_routes(
             path_en=INTRODUCTIONS["en"],
         )
     )
+
+    if core_only:
+        return routes
 
     routes.extend(
         _route_pair(
@@ -708,6 +712,31 @@ def discover_routes(
     return routes
 
 
+def _snapshot_route(route: dict[str, Any], root: Path) -> dict[str, Any]:
+    relative_source = _source_file(route["path"])
+    absolute_source = root / relative_source
+    if not absolute_source.exists():
+        raise RouteRegistryError(f"Registered page missing: {relative_source.as_posix()}")
+
+    canonical_url = _canonical_url(route["path"])
+    document = absolute_source.read_text(encoding="utf-8")
+    _validate_canonical(document, canonical_url, source_file=relative_source)
+
+    return {
+        **route,
+        "canonical_url": canonical_url,
+        "alternate_url_fr": _canonical_url(route["alternate_fr"]),
+        "alternate_url_en": _canonical_url(route["alternate_en"]),
+        "x_default_url": _canonical_url(route["x_default"]),
+        "source_file": relative_source.as_posix(),
+        "title": _extract_title(document),
+        "description": _extract_description(document),
+        "content_sha256": _route_content_hash(
+            route=route, root=root, source_path=absolute_source,
+        ),
+    }
+
+
 def current_snapshot(
     *,
     root: Path,
@@ -716,11 +745,13 @@ def current_snapshot(
     issue_manifest_path: Path = ISSUE_MANIFEST_PATH,
     agenda_manifest_path: Path = AGENDA_MANIFEST_PATH,
     candidate_and_core_only: bool = False,
+    core_only: bool = False,
 ) -> list[dict[str, Any]]:
-    poll_manifest = {} if candidate_and_core_only else _load_json(poll_manifest_path)
-    candidate_registry = _load_json(candidate_registry_path)
-    issue_manifest = None if candidate_and_core_only else _load_json(issue_manifest_path)
-    agenda_manifest = None if candidate_and_core_only else _load_json(agenda_manifest_path)
+    partial = candidate_and_core_only or core_only
+    poll_manifest = {} if partial else _load_json(poll_manifest_path)
+    candidate_registry = None if core_only else _load_json(candidate_registry_path)
+    issue_manifest = None if partial else _load_json(issue_manifest_path)
+    agenda_manifest = None if partial else _load_json(agenda_manifest_path)
     routes = discover_routes(
         poll_manifest,
         candidate_registry,
@@ -728,6 +759,7 @@ def current_snapshot(
         issue_manifest=issue_manifest,
         agenda_manifest=agenda_manifest,
         candidate_and_core_only=candidate_and_core_only,
+        core_only=core_only,
     )
 
     seen_ids: set[str] = set()
@@ -751,50 +783,7 @@ def current_snapshot(
             )
         seen_urls.add(canonical_url)
 
-        relative_source = _source_file(route["path"])
-        absolute_source = root / relative_source
-
-        if not absolute_source.exists():
-            raise RouteRegistryError(
-                f"Registered page missing: "
-                f"{relative_source.as_posix()}"
-            )
-
-        document = absolute_source.read_text(
-            encoding="utf-8"
-        )
-
-        _validate_canonical(
-            document,
-            canonical_url,
-            source_file=relative_source,
-        )
-
-        item = dict(route)
-        item.update(
-            {
-                "canonical_url": canonical_url,
-                "alternate_url_fr": _canonical_url(
-                    route["alternate_fr"]
-                ),
-                "alternate_url_en": _canonical_url(
-                    route["alternate_en"]
-                ),
-                "x_default_url": _canonical_url(
-                    route["x_default"]
-                ),
-                "source_file": relative_source.as_posix(),
-                "title": _extract_title(document),
-                "description": _extract_description(document),
-                "content_sha256": _route_content_hash(
-                    route=route,
-                    root=root,
-                    source_path=absolute_source,
-                ),
-            }
-        )
-
-        snapshot.append(item)
+        snapshot.append(_snapshot_route(route, root))
 
     snapshot.sort(
         key=lambda item: (
@@ -849,8 +838,12 @@ def build_registry(
     existing_registry_path: Path = REGISTRY_PATH,
     effective_date: str,
     candidate_and_core_only: bool = False,
+    core_only: bool = False,
 ) -> dict[str, Any]:
     effective_date = _validate_date(effective_date)
+    refreshed_families = {"core"} if core_only else (
+        {"core", "candidates"} if candidate_and_core_only else None
+    )
 
     snapshot = current_snapshot(
         root=root,
@@ -859,12 +852,13 @@ def build_registry(
         issue_manifest_path=issue_manifest_path,
         agenda_manifest_path=agenda_manifest_path,
         candidate_and_core_only=candidate_and_core_only,
+        core_only=core_only,
     )
 
     previous_by_id: dict[str, dict[str, Any]] = {}
     previous = {}
-    if candidate_and_core_only and not existing_registry_path.exists():
-        raise RouteRegistryError("candidate-only refresh requires the existing published route registry")
+    if refreshed_families and not existing_registry_path.exists():
+        raise RouteRegistryError("partial refresh requires the existing published route registry")
 
     if existing_registry_path.exists():
         previous = _load_json(existing_registry_path)
@@ -904,12 +898,12 @@ def build_registry(
         item["lastmod"] = lastmod
         routes.append(item)
 
-    if candidate_and_core_only:
-        routes.extend(row for row in previous_by_id.values() if row["family"] not in ("core", "candidates"))
+    if refreshed_families:
+        routes.extend(row for row in previous_by_id.values() if row["family"] not in refreshed_families)
         routes.sort(key=lambda row: (row["family"], row["route_key"], row["language"]))
         if (len({row["route_id"] for row in routes}) != len(routes)
             or len({row["canonical_url"] for row in routes}) != len(routes)):
-            raise RouteRegistryError("candidate/core route collisions with other route families")
+            raise RouteRegistryError("refreshed route collisions with preserved route families")
     family_counts: dict[str, int] = {}
 
     for item in routes:
@@ -921,7 +915,7 @@ def build_registry(
     return {
         "schema_version": SCHEMA_VERSION,
         "compatibility_pages": (
-            previous.get("compatibility_pages", []) if candidate_and_core_only
+            previous.get("compatibility_pages", []) if refreshed_families
             else compatibility_snapshot(root=root, poll_manifest_path=poll_manifest_path)
         ),
         "route_count": len(routes),
@@ -960,15 +954,35 @@ def check_candidate_routes(*, root: Path = ROOT, include_core: bool = False) -> 
         agenda_manifest_path=root / AGENDA_MANIFEST_PATH.name,
         candidate_and_core_only=True,
     ) if row["family"] in families]
+    return _check_partial_routes(registry, expected, families, census_name="candidate")
+
+
+def _check_partial_routes(registry, expected, families, *, census_name):
     stored = [row for row in registry["routes"] if row["family"] in families]
     by_id = {row["route_id"]: row for row in stored}
     if len(by_id) != len(stored) or set(by_id) != {row["route_id"] for row in expected}:
-        return ["candidate route census is out of date"]
+        return [f"{census_name} route census is out of date"]
     return [
         f"out of date: {row['route_id']} ({field})"
         for row in expected for field, value in row.items()
         if by_id[row["route_id"]].get(field) != value
     ]
+
+
+def check_core_routes(*, root: Path = ROOT, registry_path: Path = REGISTRY_PATH) -> list[str]:
+    """Validate core and last published dossier routes during candidate ingestion."""
+    registry = _load_json(registry_path)
+    if registry.get("schema_version") != SCHEMA_VERSION:
+        return ["route registry schema version mismatch"]
+
+    core = current_snapshot(root=root, poll_manifest_path=root / POLL_MANIFEST_PATH.name, core_only=True)
+    candidates = [
+        _snapshot_route(route, root)
+        for route in registry["routes"]
+        if route["family"] == "candidates"
+    ]
+    return _check_partial_routes(registry, core + candidates, {"core", "candidates"},
+                                 census_name="core/published candidate")
 
 
 def check_registry(
@@ -1147,7 +1161,12 @@ def _parser() -> argparse.ArgumentParser:
         "--effective-date",
     )
 
-    parser.add_argument("--candidate-and-core-only", action="store_true")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--candidate-and-core-only", action="store_true")
+    scope.add_argument(
+        "--core-only", action="store_true",
+        help="refresh core routes while preserving the last published dossier routes",
+    )
 
     parser.add_argument(
         "--check",
@@ -1162,14 +1181,19 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if arguments.check:
-            errors = check_candidate_routes(include_core=True) if arguments.candidate_and_core_only else check_registry(
-                root=ROOT,
-                poll_manifest_path=arguments.poll_manifest,
-                candidate_registry_path=arguments.candidate_registry,
-                issue_manifest_path=arguments.issue_manifest,
-                agenda_manifest_path=arguments.agenda_manifest,
-                registry_path=arguments.output,
-            )
+            if arguments.core_only:
+                errors = check_core_routes(root=ROOT, registry_path=arguments.output)
+            elif arguments.candidate_and_core_only:
+                errors = check_candidate_routes(include_core=True)
+            else:
+                errors = check_registry(
+                    root=ROOT,
+                    poll_manifest_path=arguments.poll_manifest,
+                    candidate_registry_path=arguments.candidate_registry,
+                    issue_manifest_path=arguments.issue_manifest,
+                    agenda_manifest_path=arguments.agenda_manifest,
+                    registry_path=arguments.output,
+                )
 
             if errors:
                 for error in errors:
@@ -1201,6 +1225,7 @@ def main(argv: list[str] | None = None) -> int:
             existing_registry_path=arguments.output,
             effective_date=arguments.effective_date,
             candidate_and_core_only=arguments.candidate_and_core_only,
+            core_only=arguments.core_only,
         )
 
         _atomic_write(
