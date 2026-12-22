@@ -15,9 +15,58 @@ from lxml import html
 import build_introductions as intro
 import build_route_registry as registry
 from analysis_links import article_paths, publications
+from build_candidate_reference import build_all_active_artifacts, load_sources
+from candidate_page_contract import project_candidate_page_index
 from test_production_publication_queue import production_concurrency
 
 ROOT = intro.ROOT
+
+
+class CandidateDirectoryIntroductionTests(unittest.TestCase):
+    def test_generated_directories_supply_bilingual_introduction_profiles(self):
+        sources = load_sources(ROOT)
+        artifacts = build_all_active_artifacts(sources, ROOT)
+        roster = project_candidate_page_index(sources["candidate_candidacy_status"])["candidates"]
+        ordered = sorted(roster, key=lambda candidate: intro.surname(candidate["candidate_name"]))
+        for lang, path in (("fr", "/candidates/"), ("en", "/en/candidates/")):
+            with self.subTest(lang=lang):
+                directory = html.fromstring(artifacts[Path(path.lstrip("/")) / "index.html"])
+                cards = {card.get("data-candidate-id"): card for card in directory.xpath("//*[@data-candidate-card]")}
+                markup = intro.candidate_profile_links(directory, ROOT, path)
+                profiles = html.fromstring("<ul>" + "".join(markup) + "</ul>").xpath("./li/a")
+                self.assertEqual(len(profiles), len(ordered))
+                for candidate, profile in zip(ordered, profiles):
+                    self.assertEqual(profile.get("href"), candidate["canonical"][lang])
+                    self.assertEqual(profile.xpath("./text()"), [candidate["candidate_name"]])
+                    card = cards[candidate["candidate_id"]]
+                    pictures = card.xpath(".//img/@srcset")
+                    if pictures:
+                        self.assertEqual(profile.xpath("./img/@src"), [pictures[0].split()[0]])
+                    else:
+                        self.assertEqual(
+                            profile.xpath('./span[@class="initials"]/text()'),
+                            card.xpath('.//span[@class="candidate-hub-portrait-fallback"]/text()'),
+                        )
+
+    def test_rejects_missing_duplicate_and_invalid_dossier_links(self):
+        valid = '<a class="candidate-hub-open" href="/candidates/example/">Open</a>'
+        for links in (
+            "",
+            '<a class="candidate-hub-open">Open</a>',
+            valid + '<a class="candidate-hub-open">Open</a>',
+            valid * 2,
+            valid.replace("/candidates/", "/en/candidates/"),
+            valid.replace("/example/", "/another-candidate/"),
+            valid.replace("/example/", "/example/?copy=1"),
+            valid.replace("/candidates/", "https://example.com/candidates/"),
+        ):
+            with self.subTest(links=links):
+                directory = html.fromstring(
+                    '<article data-candidate-card data-candidate-id="example" '
+                    f'data-candidate-name="Example Candidate"><h2>Example Candidate</h2>{links}</article>'
+                )
+                with self.assertRaisesRegex(ValueError, "exactly one candidate dossier link to /candidates/example/"):
+                    intro.candidate_profile_links(directory, ROOT, "/candidates/")
 
 
 class IntroductionTests(unittest.TestCase):
