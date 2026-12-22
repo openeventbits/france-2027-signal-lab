@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import re
 import subprocess
@@ -7,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import build_candidate_reference as reference
+from candidate_hub import DIRECTORY_ASSETS, directory_asset_urls
 from candidate_candidacy_status import active_candidate_records
 from candidate_page_contract import (
     candidate_detail_artifacts,
@@ -251,6 +253,28 @@ class CandidateHubTests(unittest.TestCase):
             self.assertTrue(all(link == fr_route for link in fr_links[candidate_id]))
             self.assertTrue(all(link == en_route for link in en_links[candidate_id]))
 
+    def test_directory_asset_versions_follow_exact_bytes(self):
+        versions = directory_asset_urls(ROOT)
+        self.assertEqual(versions, directory_asset_urls(ROOT))
+        for name in DIRECTORY_ASSETS:
+            path = ROOT / "assets" / name
+            self.assertEqual(versions[name], f"/assets/{name}?v={hashlib.sha256(path.read_bytes()).hexdigest()}")
+            for document in (self.fr, self.en):
+                self.assertIn(f'"{versions[name]}"', document)
+                self.assertNotIn(f'"/assets/{name}"', document)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "assets").mkdir()
+            for name in DIRECTORY_ASSETS:
+                (root / "assets" / name).write_bytes((ROOT / "assets" / name).read_bytes())
+            self.assertEqual(versions, directory_asset_urls(root))
+            with (root / "assets" / "candidate-hub.js").open("ab") as output:
+                output.write(b"\\n// changed bytes\\n")
+            changed = directory_asset_urls(root)
+            self.assertNotEqual(changed["candidate-hub.js"], versions["candidate-hub.js"])
+            self.assertEqual(changed["candidate-hub.css"], versions["candidate-hub.css"])
+            self.assertEqual(changed["candidate-family-hud.js"], versions["candidate-family-hud.js"])
+
     def test_directory_search_metadata_is_localized_and_reproducible(self):
         expected = (
             (self.fr, "candidates/index.html",
@@ -362,7 +386,7 @@ class CandidateHubTests(unittest.TestCase):
             self.assertIn("data-candidate-search", document)
             self.assertIn("data-candidate-status", document)
             self.assertIn("data-candidate-visible-count", document)
-            self.assertIn("<noscript>", document)
+            self.assertIn("data-candidate-filter-fallback", document)
 
     def test_directory_feedback_and_dossier_accessibility(self):
         from lxml import html
@@ -413,7 +437,7 @@ class CandidateHubTests(unittest.TestCase):
             self.assertIn('id="fr27-hud-polls-value"', document)
             self.assertIn('class="fr27-dashboard-cta"', document)
             self.assertIn('<link rel="stylesheet" href="/assets/candidate-page.css">', document)
-            self.assertIn('<script src="/assets/candidate-family-hud.js" defer></script>', document)
+            self.assertIn(f'<script src="{directory_asset_urls(ROOT)["candidate-family-hud.js"]}" defer></script>', document)
 
     def test_directory_mobile_toolbar_caption_and_search_label(self):
         self.assertIn('placeholder="Nom ou prénom"', self.fr)

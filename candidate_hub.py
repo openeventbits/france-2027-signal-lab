@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
+from pathlib import Path
 from typing import Any
 
 from introduction_links import ROUTES as INTRODUCTIONS, introduction_link
@@ -86,7 +88,7 @@ COPY = {
             "prévision, ni une évaluation d’éligibilité. Les indicateurs signalent "
             "uniquement si des éléments sont publiés dans chaque corpus."
         ),
-        "no_js": "La liste complète reste disponible ci-dessous sans JavaScript.",
+        "no_js": "La recherche est indisponible. La liste complète reste accessible ci-dessous.",
         "dashboard": "OUVRIR LE MONITEUR",
         "directory": "ANNUAIRE DES CANDIDATURES",
         "locale_name": "Français",
@@ -152,7 +154,7 @@ COPY = {
             "of electability. Indicators only state whether evidence is published "
             "in each corpus."
         ),
-        "no_js": "The complete list remains available below without JavaScript.",
+        "no_js": "Search is unavailable. The complete list remains accessible below.",
         "dashboard": "OPEN THE MONITOR",
         "directory": "CANDIDATE DIRECTORY",
         "locale_name": "English",
@@ -627,6 +629,17 @@ def render_candidate_hud(
     </footer>'''
 
     raise ValueError(f"unsupported HUD locale: {lang}")
+DIRECTORY_ASSETS = ("candidate-hub.css", "candidate-hub.js", "candidate-family-hud.js")
+
+
+def directory_asset_urls(root: Path) -> dict[str, str]:
+    """Cache keys follow the exact published bytes, independent of generation time."""
+    return {
+        name: f"/assets/{name}?v={hashlib.sha256((root / 'assets' / name).read_bytes()).hexdigest()}"
+        for name in DIRECTORY_ASSETS
+    }
+
+
 def render_hub(
     model: dict[str, Any],
     *,
@@ -634,6 +647,7 @@ def render_hub(
     favicon_markup: str,
     og_image: str,
     hud_metrics: dict[str, int],
+    asset_urls: dict[str, str],
 ) -> bytes:
     """Render an indexable, useful-without-JavaScript candidate directory."""
 
@@ -729,10 +743,10 @@ def render_hub(
   <link rel="stylesheet" href="/assets/fr27-ui.css">
   <link rel="stylesheet" href="/assets/candidate-page-shell.css">
   <link rel="stylesheet" href="/assets/candidate-page.css">
-  <link rel="stylesheet" href="/assets/candidate-hub.css">
+  <link rel="stylesheet" href="{_h(asset_urls['candidate-hub.css'])}">
   <script src="/assets/fr27-ui.js" defer></script>
-  <script src="/assets/candidate-hub.js" defer></script>
-  <script src="/assets/candidate-family-hud.js" defer></script>
+  <script src="{_h(asset_urls['candidate-hub.js'])}" defer></script>
+  <script src="{_h(asset_urls['candidate-family-hud.js'])}" defer></script>
 </head>
 <body class="candidate-page candidate-hub-page">
   <main class="candidate-shell">
@@ -760,7 +774,7 @@ def render_hub(
            data-one="{_h(copy["results_one"])}" data-many="{_h(copy["results_many"])}" data-empty="{_h(copy["results_empty"])}"></p>
         <button class="candidate-hub-reset" type="button" data-candidate-reset hidden>{_h(copy["reset_search"])}</button>
       </div>
-      <noscript><p>{_h(copy["no_js"])}</p></noscript>
+      <p class="candidate-hub-filter-fallback" data-candidate-filter-fallback>{_h(copy["no_js"])}</p>
     </section>
 
     <div class="candidate-hub-legend" data-candidate-legend>

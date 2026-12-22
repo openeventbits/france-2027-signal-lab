@@ -4214,7 +4214,7 @@ def build_all_active_artifacts(
 ) -> dict[Path, bytes]:
     """Build current dossiers, retained archives and both generated hubs."""
 
-    from candidate_hub import build_hub_model, render_hub
+    from candidate_hub import build_hub_model, directory_asset_urls, render_hub
 
     validate_sources(sources, root)
     site_root = site_root or root
@@ -4310,12 +4310,14 @@ def build_all_active_artifacts(
         sources["candidate_signals"],
         archived_projections=archived_projections,
     )
+    asset_urls = directory_asset_urls(root)
     artifacts[Path("candidates") / "index.html"] = render_hub(
         hub_model,
         lang="fr",
         favicon_markup=FR27_FAVICON_MARKUP,
         og_image=DEFAULT_OG_IMAGE,
         hud_metrics=hud_metrics,
+        asset_urls=asset_urls,
     )
     artifacts[Path("en") / "candidates" / "index.html"] = render_hub(
         hub_model,
@@ -4323,6 +4325,7 @@ def build_all_active_artifacts(
         favicon_markup=FR27_FAVICON_MARKUP,
         og_image=DEFAULT_OG_IMAGE,
         hud_metrics=hud_metrics,
+        asset_urls=asset_urls,
     )
     return artifacts
 
