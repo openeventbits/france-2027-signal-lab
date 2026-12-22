@@ -84,15 +84,14 @@ class CandidateHubTests(unittest.TestCase):
         )["retained_archived_ids"]
         self.assertTrue(archived_ids)
         for lang, document in (("fr", self.fr), ("en", self.en)):
-            archive_section = re.search(
-                r'<section data-candidate-archive-directory.*?</section>',
-                document, re.DOTALL,
-            ).group(0)
+            from lxml import html
+            tree = html.fromstring(document)
+            archive_links = tree.xpath('//*[@data-candidate-archive-directory]//a/@href')
             prefix = "/en" if lang == "en" else ""
             for candidate_id in archived_ids:
-                self.assertIn(f'href="{prefix}/candidates/{candidate_id}/"', archive_section)
+                self.assertIn(f"{prefix}/candidates/{candidate_id}/", archive_links)
                 self.assertNotIn(candidate_id, self._candidate_ids(document))
-        self.assertIn('selectedStatus === "archived"', self.javascript)
+        self.assertIn('selected === "archived"', self.javascript)
 
     def test_active_dossier_becomes_retained_ruled_out_archive(self):
         from build_candidate_signals import build_candidate_signals
@@ -365,6 +364,42 @@ class CandidateHubTests(unittest.TestCase):
             self.assertIn("data-candidate-visible-count", document)
             self.assertIn("<noscript>", document)
 
+    def test_directory_feedback_and_dossier_accessibility(self):
+        from lxml import html
+
+        for language, source in (("fr", self.fr), ("en", self.en)):
+            document = html.fromstring(source)
+            status, = document.xpath('//*[@data-candidate-visible-count]')
+            self.assertEqual(status.get("role"), "status")
+            self.assertEqual(status.get("aria-atomic"), "true")
+            self.assertNotIn("visually-hidden", status.get("class").split())
+            self.assertNotEqual(status.get("data-one"), status.get("data-many"))
+            self.assertTrue(status.get("data-empty"))
+            self.assertTrue(document.xpath('//button[@data-candidate-reset and @hidden]'))
+            self.assertEqual(document.xpath('//button[@data-candidate-potential-toggle]/@aria-controls'),
+                             ["candidate-hub-directory-grid"])
+            self.assertTrue(document.xpath('//input[@data-candidate-search and @disabled]'))
+            self.assertTrue(document.xpath('//select[@data-candidate-status and @disabled]'))
+            legend, = document.xpath('//*[@data-candidate-legend]/ul')
+            self.assertEqual(len(legend.xpath('./li')), 3)
+            self.assertEqual(legend.xpath('./li/span[@aria-hidden="true"]/text()'), ["✓", "–", "×"])
+
+            for card in document.xpath('//*[@data-candidate-card]'):
+                name = card.get("data-candidate-name")
+                self.assertEqual(card.xpath("string(.//h2)"), name)
+                link, = card.xpath('.//a')
+                expected = f"Ouvrir le dossier de {name}" if language == "fr" else f"Open {name}’s dossier"
+                self.assertEqual(link.get("aria-label"), expected)
+                self.assertEqual(link.get("tabindex"), "0")
+                for signal in card.xpath('.//li[@data-evidence-state]'):
+                    self.assertTrue(signal.xpath('./span[@class="visually-hidden"]/text()'))
+            for link in document.xpath('//*[@data-candidate-archive-record]/a'):
+                self.assertIn(link.text_content(), link.get("aria-label"))
+
+            project, = document.xpath('//*[@id="fr27-hud-share"]/@aria-label')
+            self.assertEqual(project, "France 2027 Signal Lab " +
+                             ("sur" if language == "fr" else "on") + " X · @fr27signal")
+
     def test_polling_lab_aligned_masthead_countdown_metrics_and_hud(self):
         for document in (self.fr, self.en):
             self.assertIn('class="candidate-masthead-tools"', document)
@@ -379,6 +414,15 @@ class CandidateHubTests(unittest.TestCase):
             self.assertIn('class="fr27-dashboard-cta"', document)
             self.assertIn('<link rel="stylesheet" href="/assets/candidate-page.css">', document)
             self.assertIn('<script src="/assets/candidate-family-hud.js" defer></script>', document)
+
+    def test_directory_mobile_toolbar_caption_and_search_label(self):
+        self.assertIn('placeholder="Nom ou prénom"', self.fr)
+        self.assertIn('<span>Rechercher une candidature</span><input type="search"', self.fr)
+        for document, caption in ((self.fr, "Tableau de bord et outils"), (self.en, "Dashboard and tools")):
+            self.assertIn(f'data-mobile-toolbar-caption="{caption}" aria-expanded="true"', document)
+        for path, content in self.artifacts.items():
+            if path.name == "index.html" and path.parent.name != "candidates":
+                self.assertNotIn(b"data-mobile-toolbar-caption", content)
 
     def test_summary_metrics_are_derived_from_canonical_statuses(self):
         expected = {
@@ -576,7 +620,8 @@ setTimeout(() => process.stdout.write(hudPollsValue.textContent), 20);
                 'data-evidence-state="unavailable"',
                 card,
             )
-            self.assertIn(f"<small>{label}</small>", card)
+            self.assertIn('class="candidate-hub-mark is-unavailable" aria-hidden="true">×', card)
+            self.assertIn(f'<span class="visually-hidden"> · {label}</span>', card)
 
     def test_no_duplicate_element_ids(self):
         for document in (self.fr, self.en):

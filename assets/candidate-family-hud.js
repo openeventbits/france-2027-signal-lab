@@ -62,8 +62,10 @@
     const root = document.body;
     if (!shell || !toggle || !content || !root) return;
 
-    let expanded = !(root.classList.contains("analysis-page") &&
-      window.matchMedia?.("(max-width: 767px)")?.matches);
+    const compactViewport = window.matchMedia?.("(max-width: 767px)");
+    const directoryCaption = toggle.dataset.mobileToolbarCaption;
+    let expanded = !((root.classList.contains("analysis-page") || directoryCaption) &&
+      compactViewport?.matches);
 
     const syncHudGeometry = () => {
       const rect = shell.getBoundingClientRect();
@@ -100,7 +102,9 @@
       toggle.setAttribute("aria-expanded", String(expanded));
       const label = expanded
         ? shellText("Réduire le dock système", "Collapse system dock")
-        : shellText("Développer le dock système", "Expand system dock");
+        : directoryCaption && compactViewport?.matches
+          ? shellText("Afficher le tableau de bord et les outils", "Show dashboard and tools")
+          : shellText("Développer le dock système", "Expand system dock");
       toggle.setAttribute("aria-label", label);
       toggle.dataset.fr27Tooltip = label;
       content.setAttribute("aria-hidden", String(!expanded));
