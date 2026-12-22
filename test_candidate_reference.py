@@ -2370,7 +2370,7 @@ class CandidateBilingualReferenceTests(unittest.TestCase):
         import re
 
         cls.re = re
-        cls.sources = reference.load_sources(ROOT)
+        cls.sources = dossier_test_sources(ROOT)
         reference.validate_sources(cls.sources, ROOT)
         cls.projection = reference.build_projection(cls.sources, ROOT)
         cls.hud_metrics = reference.derive_hud_metrics(cls.sources)
