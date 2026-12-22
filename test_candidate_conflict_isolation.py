@@ -126,6 +126,22 @@ class PinnedConflictTests(unittest.TestCase):
                     from candidate_candidacy_status import validate_curated_candidacy_sources
                     validate_curated_candidacy_sources({"schema_version": "1.0", "sources": [evidence]})
 
+    def test_supporting_evidence_change_is_detected_even_when_registry_status_is_unchanged(self):
+        initial = self.fetch()
+        decision = next(source for source in self.sources if source.candidate_id == "yael-braun-pivet")
+        revised_decision = replace(decision, supporting_evidence=(*decision.supporting_evidence, {
+            "publisher":"Test source", "url":"https://www.parti-socialiste.fr/fixture-additional-evidence",
+            "source_date":"2026-12-18", "source_title":"Test additional corroboration",
+        }))
+        sources = tuple(revised_decision if source == decision else source for source in self.sources)
+        revised = self.fetch(previous=initial.payload, conflicts=initial.conflicts, sources=sources)
+        self.assertEqual(initial.payload, revised.payload)
+        self.assertTrue(revised.reviewed_evidence_changed)
+        self.assertNotEqual(initial.conflicts["reviewed_evidence_sha256"], revised.conflicts["reviewed_evidence_sha256"])
+        repeated = self.fetch(previous=revised.payload, conflicts=revised.conflicts, sources=sources)
+        self.assertFalse(repeated.reviewed_evidence_changed)
+        self.assertEqual(revised.conflicts, repeated.conflicts)
+
     def test_new_authoritative_evidence_supersedes_without_wikipedia_edit(self):
         initial = self.fetch()
         decision = next(source for source in self.sources if source.candidate_id == "yael-braun-pivet")

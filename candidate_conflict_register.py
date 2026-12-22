@@ -16,7 +16,7 @@ STATES = {"unresolved", "review_required", "resolved_editorial", "resolved_sourc
 
 
 def empty_conflict_register():
-    return {"schema_version": SCHEMA_VERSION, "conflicts": []}
+    return {"schema_version": SCHEMA_VERSION, "reviewed_evidence_sha256": None, "conflicts": []}
 
 
 def _require(condition, message):
@@ -33,9 +33,12 @@ def conflict_state(entry):
 
 
 def validate_conflict_register(payload):
-    _require(isinstance(payload, dict) and set(payload) == {"schema_version", "conflicts"}
+    _require(isinstance(payload, dict) and set(payload) == {"schema_version", "reviewed_evidence_sha256", "conflicts"}
              and payload["schema_version"] == SCHEMA_VERSION and isinstance(payload["conflicts"], list),
              "invalid schema")
+    digest = payload["reviewed_evidence_sha256"]
+    _require(digest is None or (isinstance(digest, str) and re.fullmatch(r"[a-f0-9]{64}", digest)),
+             "invalid reviewed evidence fingerprint")
     refs = set()
     for entry in payload["conflicts"]:
         _require(isinstance(entry, dict) and set(entry) == {"identity_ref", "candidate_id", "candidate_name",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import math
 import os
@@ -2046,7 +2047,18 @@ def fetch_candidate_candidacy_status(
     previous_rows = {row["candidate_id"]: row for row in previous_registry["candidates"]} if previous_registry else {}
     authoritative = latest_lifecycle_events(curated_sources,
         as_of=_utc_instant(as_of or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
-    reviewed_evidence_changed = any(
+    evaluation = _utc_instant(as_of or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    effective_sources = [
+        asdict(source) for source in sorted(curated_sources, key=lambda source: source.source_id)
+        if (source.effective_at and _utc_instant(source.effective_at) <= evaluation)
+        or (source.effective_at is None and source.status_as_of <= evaluation.date().isoformat())
+    ]
+    evidence_digest = (hashlib.sha256(json.dumps(effective_sources, sort_keys=True, ensure_ascii=False,
+                                                separators=(",", ":")).encode("utf-8")).hexdigest()
+                       if effective_sources else None)
+    inventory_changed = previous_conflicts is not None and previous_conflicts["reviewed_evidence_sha256"] != evidence_digest
+    conflicts["reviewed_evidence_sha256"] = evidence_digest
+    reviewed_evidence_changed = inventory_changed or any(
         row["candidate_id"] in authoritative and row["candidate_id"] in previous_rows
         and _retained_status_source_fields(row) != _retained_status_source_fields(previous_rows[row["candidate_id"]])
         for row in payload["candidates"]
