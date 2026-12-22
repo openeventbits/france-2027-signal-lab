@@ -59,17 +59,23 @@ COPY = {
             "sont disponibles."
         ),
         "search_label": "Rechercher une candidature",
-        "search_placeholder": "Nom de la candidate ou du candidat",
+        "search_placeholder": "Nom ou prénom",
         "filter_label": "CATÉGORIE",
         "all": "Toutes les catégories",
-        "results": "profils affichés",
+        "filters_label": "Recherche et filtres de l’annuaire",
+        "results_one": "{count} profil correspondant",
+        "results_many": "{count} profils correspondants",
+        "results_empty": "Aucun profil ne correspond. Essayez un autre nom ou effacez les filtres.",
+        "reset_search": "Effacer les filtres",
+        "dossier_name": "Ouvrir le dossier de {name}",
+        "evidence_legend": "État des données",
         "archived": "Archivés",
         "archive_cta": "ARCHIVES · {count}",
         "archive_collapse": "RÉDUIRE LES ARCHIVES",
         "show_potential": "AFFICHER PLUS",
         "collapse_directory": "RÉDUIRE",
         "open": "Ouvrir le dossier",
-        "availability": "PREUVES DISPONIBLES",
+        "availability": "ÉTAT DES DONNÉES",
         "available": "disponible",
         "not_observed": "non observé",
         "unavailable": "indisponible",
@@ -122,7 +128,13 @@ COPY = {
         "search_placeholder": "Candidate name",
         "filter_label": "CATEGORY",
         "all": "All categories",
-        "results": "profiles shown",
+        "filters_label": "Candidate search and filters",
+        "results_one": "{count} matching profile",
+        "results_many": "{count} matching profiles",
+        "results_empty": "No matching profiles. Try a different name or clear the filters.",
+        "reset_search": "Clear filters",
+        "dossier_name": "Open {name}’s dossier",
+        "evidence_legend": "Evidence status",
         "archived": "Archived",
         "archive_cta": "ARCHIVED · {count}",
         "archive_collapse": "COLLAPSE ARCHIVE",
@@ -482,28 +494,31 @@ def _portrait(candidate: dict[str, Any], copy: dict[str, str]) -> str:
     )
 
 
+EVIDENCE_MARKS = {"available": "✓", "not_observed": "–", "unavailable": "×"}
+
+
+def _evidence_mark(state: str) -> str:
+    return (f'<span class="candidate-hub-mark is-{state.replace("_", "-")}" aria-hidden="true">'
+            f'{EVIDENCE_MARKS[state]}</span>')
+
+
 def _card(candidate: dict[str, Any], lang: str) -> str:
     copy = COPY[lang]
-    name = candidate["candidate_name"]
-    route = candidate["routes"][lang]
+    name = _h(candidate["candidate_name"])
+    route = _h(candidate["routes"][lang])
     status = candidate["status"]
+    dossier_name = _h(copy["dossier_name"].format(name=candidate["candidate_name"]))
     availability = "".join(
-        '<li class="candidate-hub-signal '
-        + ("is-available" if state == "available" else "is-not-observed")
-        + f'" data-signal="{_h(signal)}" data-available="'
-        + ("true" if state == "available" else "false")
-        + f'" data-evidence-state="{_h(state)}'
-        + '"><span aria-hidden="true"></span><b>'
-        + _h(SIGNAL_LABELS[lang][signal])
-        + "</b><small>"
-        + _h(copy[state])
-        + "</small></li>"
+        f'<li class="candidate-hub-signal" data-signal="{_h(signal)}" '
+        f'data-available="{str(state == "available").lower()}" data-evidence-state="{_h(state)}">'
+        f'{_evidence_mark(state)}<b>{_h(SIGNAL_LABELS[lang][signal])}</b>'
+        f'<span class="visually-hidden"> · {_h(copy[state])}</span></li>'
         for signal, state in candidate["availability"].items()
     )
-    return f'''<article class="candidate-hub-card" data-candidate-card data-candidate-id="{_h(candidate["candidate_id"])}" data-candidate-name="{_h(name)}" data-candidate-status="{_h(status)}">
-  <div class="candidate-hub-card-top">{_portrait(candidate, copy)}<div><p class="candidate-hub-card-kicker">{_h(STATUS_LABELS[lang][status])}</p><h2><a href="{_h(route)}">{_h(name)}</a></h2></div></div>
-  <div class="candidate-hub-availability"><h3>{_h(copy["availability"])}</h3><ul>{availability}</ul></div>
-  <a class="candidate-hub-open" href="{_h(route)}">{_h(copy["open"])} <span aria-hidden="true">↗</span></a>
+    return f'''<article class="candidate-hub-card" data-candidate-card data-candidate-id="{_h(candidate["candidate_id"])}" data-candidate-name="{name}" data-candidate-status="{_h(status)}">
+  <div class="candidate-hub-card-top">{_portrait(candidate, copy)}<div><h2>{name}</h2><p class="candidate-hub-card-kicker">{_h(STATUS_LABELS[lang][status])}</p></div></div>
+  <div class="candidate-hub-availability"><ul aria-label="{_h(copy["availability"])}">{availability}</ul></div>
+  <a class="candidate-hub-open" href="{route}" aria-label="{dossier_name}" tabindex="0">{_h(copy["open"])} <span aria-hidden="true">↗</span></a>
 </article>'''
 
 
@@ -549,12 +564,19 @@ def render_candidate_masthead(lang: str, copy: dict[str, str], *, paths: dict[st
     </header>'''
 
 
-def render_candidate_hud(lang: str, domains: int, *, project_name: str = "FR27") -> str:
+def render_candidate_hud(
+    lang: str, domains: int, *, project_name: str = "FR27", share_label: str | None = None,
+    mobile_toolbar_caption: str | None = None,
+) -> str:
+    toolbar_caption = (
+        f' data-mobile-toolbar-caption="{_h(mobile_toolbar_caption)}"' if mobile_toolbar_caption else ""
+    )
+    share_label = _h(share_label or f"{project_name} sur X · @fr27signal")
     """Render the current-main Polling Lab HUD contract for candidate pages."""
 
     if lang == "fr":
         return f'''<footer id="candidate-app-hud" class="fr27-app-hud" data-expanded="true" aria-label="Dock système France 2027 Signal Lab">
-      <button class="fr27-app-hud-toggle" id="fr27-app-hud-toggle" type="button" aria-expanded="true" aria-controls="fr27-app-hud-surface" aria-label="Réduire le dock système" data-fr27-tooltip="Réduire le dock système"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 8.5 12 14l5.5-5.5"></path></svg></button>
+      <button class="fr27-app-hud-toggle" id="fr27-app-hud-toggle" type="button"{toolbar_caption} aria-expanded="true" aria-controls="fr27-app-hud-surface" aria-label="Réduire le dock système" data-fr27-tooltip="Réduire le dock système"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 8.5 12 14l5.5-5.5"></path></svg></button>
       <div class="fr27-app-hud-surface" id="fr27-app-hud-surface">
         <div class="fr27-app-hud-content fr27-linear-console" aria-hidden="false">
           <section class="fr27-linear-zone fr27-zone-live" aria-label="Heure de Paris"><div class="fr27-zone-meta"><span>PARIS</span><span>/ <span id="fr27-hud-paris-zone">UTC+2</span></span></div><div class="fr27-zone-main fr27-live-main"><time id="fr27-hud-paris-time" datetime="">--:--:--</time><span id="fr27-hud-paris-date">—</span></div></section>
@@ -567,7 +589,7 @@ def render_candidate_hud(lang: str, domains: int, *, project_name: str = "FR27")
           <section class="fr27-linear-zone fr27-zone-utility" aria-label="Liens utilitaires"><div class="fr27-linear-actions">
             <a class="fr27-hud-command github" href="https://github.com/openeventbits/france-2027-signal-lab" target="_blank" rel="noreferrer" data-fr27-tooltip="Voir le dépôt" aria-label="Ouvrir le dépôt GitHub"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.04c-3.34.73-4.04-1.42-4.04-1.42-.55-1.37-1.33-1.73-1.33-1.73-1.09-.74.08-.73.08-.73 1.2.08 1.83 1.21 1.83 1.21 1.08 1.82 2.82 1.29 3.5.99.11-.76.42-1.29.76-1.59-2.67-.3-5.48-1.31-5.48-5.84 0-1.29.47-2.34 1.23-3.16-.12-.3-.53-1.53.12-3.18 0 0 1.01-.32 3.3 1.21a11.6 11.6 0 0 1 6 0c2.29-1.53 3.3-1.21 3.3-1.21.65 1.65.24 2.88.12 3.18.77.82 1.23 1.87 1.23 3.16 0 4.54-2.81 5.54-5.49 5.84.43.37.81 1.09.81 2.19v3.25c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"></path></svg></a>
             <button type="button" id="fr27-hud-email-toggle" class="fr27-hud-command email" data-fr27-tooltip="Contact" aria-label="Contacter France 2027 Signal Lab" aria-haspopup="dialog" aria-controls="fr27-hud-contact-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.25" y="5.5" width="17.5" height="13" rx="1.7"></rect><path d="m4.6 7.1 7.4 5.55 7.4-5.55"></path></svg></button>
-            <a id="fr27-hud-share" class="fr27-hud-command share" href="https://x.com/fr27signal" target="_blank" rel="noopener noreferrer" data-fr27-tooltip="{project_name} sur X · @fr27signal" aria-label="{project_name} sur X · @fr27signal"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="none" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.264 2.25H8.09l4.713 6.231zm-1.161 17.52h1.833L7.095 4.126H5.127z"></path></svg></a>
+            <a id="fr27-hud-share" class="fr27-hud-command share" href="https://x.com/fr27signal" target="_blank" rel="noopener noreferrer" data-fr27-tooltip="{share_label}" aria-label="{share_label}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="none" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.264 2.25H8.09l4.713 6.231zm-1.161 17.52h1.833L7.095 4.126H5.127z"></path></svg></a>
             <button type="button" id="fr27-hud-info-toggle" class="fr27-hud-command" aria-haspopup="dialog" aria-controls="fr27-hud-info-popover" aria-expanded="false" data-fr27-tooltip="À propos de France 2027 Signal Lab" aria-label="Informations sur le projet"><svg class="fr27-info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.25"></circle><path d="M12 10.8v5"></path><path d="M12 7.7h.01"></path></svg></button>
           </div></section>
         </div>
@@ -580,7 +602,7 @@ def render_candidate_hud(lang: str, domains: int, *, project_name: str = "FR27")
 
     if lang == "en":
         return f'''<footer id="candidate-app-hud" class="fr27-app-hud" data-expanded="true" aria-label="France 2027 Signal Lab system dock">
-      <button class="fr27-app-hud-toggle" id="fr27-app-hud-toggle" type="button" aria-expanded="true" aria-controls="fr27-app-hud-surface" aria-label="Collapse system dock" data-fr27-tooltip="Collapse system dock"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 8.5 12 14l5.5-5.5"></path></svg></button>
+      <button class="fr27-app-hud-toggle" id="fr27-app-hud-toggle" type="button"{toolbar_caption} aria-expanded="true" aria-controls="fr27-app-hud-surface" aria-label="Collapse system dock" data-fr27-tooltip="Collapse system dock"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 8.5 12 14l5.5-5.5"></path></svg></button>
       <div class="fr27-app-hud-surface" id="fr27-app-hud-surface">
         <div class="fr27-app-hud-content fr27-linear-console" aria-hidden="false">
           <section class="fr27-linear-zone fr27-zone-live" aria-label="Paris time"><div class="fr27-zone-meta"><span>PARIS</span><span>/ <span id="fr27-hud-paris-zone">UTC+2</span></span></div><div class="fr27-zone-main fr27-live-main"><time id="fr27-hud-paris-time" datetime="">--:--:--</time><span id="fr27-hud-paris-date">—</span></div></section>
@@ -593,7 +615,7 @@ def render_candidate_hud(lang: str, domains: int, *, project_name: str = "FR27")
           <section class="fr27-linear-zone fr27-zone-utility" aria-label="Utility links"><div class="fr27-linear-actions">
             <a class="fr27-hud-command github" href="https://github.com/openeventbits/france-2027-signal-lab" target="_blank" rel="noreferrer" data-fr27-tooltip="View repository" aria-label="Open GitHub repository"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.04c-3.34.73-4.04-1.42-4.04-1.42-.55-1.37-1.33-1.73-1.33-1.73-1.09-.74.08-.73.08-.73 1.2.08 1.83 1.21 1.83 1.21 1.08 1.82 2.82 1.29 3.5.99.11-.76.42-1.29.76-1.59-2.67-.3-5.48-1.31-5.48-5.84 0-1.29.47-2.34 1.23-3.16-.12-.3-.53-1.53.12-3.18 0 0 1.01-.32 3.3 1.21a11.6 11.6 0 0 1 6 0c2.29-1.53 3.3-1.21 3.3-1.21.65 1.65.24 2.88.12 3.18.77.82 1.23 1.87 1.23 3.16 0 4.54-2.81 5.54-5.49 5.84.43.37.81 1.09.81 2.19v3.25c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"></path></svg></a>
             <button type="button" id="fr27-hud-email-toggle" class="fr27-hud-command email" data-fr27-tooltip="Contact" aria-label="Contact France 2027 Signal Lab" aria-haspopup="dialog" aria-controls="fr27-hud-contact-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.25" y="5.5" width="17.5" height="13" rx="1.7"></rect><path d="m4.6 7.1 7.4 5.55 7.4-5.55"></path></svg></button>
-            <a id="fr27-hud-share" class="fr27-hud-command share" href="https://x.com/fr27signal" target="_blank" rel="noopener noreferrer" data-fr27-tooltip="{project_name} sur X · @fr27signal" aria-label="{project_name} sur X · @fr27signal"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="none" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.264 2.25H8.09l4.713 6.231zm-1.161 17.52h1.833L7.095 4.126H5.127z"></path></svg></a>
+            <a id="fr27-hud-share" class="fr27-hud-command share" href="https://x.com/fr27signal" target="_blank" rel="noopener noreferrer" data-fr27-tooltip="{share_label}" aria-label="{share_label}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="none" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.264 2.25H8.09l4.713 6.231zm-1.161 17.52h1.833L7.095 4.126H5.127z"></path></svg></a>
             <button type="button" id="fr27-hud-info-toggle" class="fr27-hud-command" aria-haspopup="dialog" aria-controls="fr27-hud-info-popover" aria-expanded="false" data-fr27-tooltip="About France 2027 Signal Lab" aria-label="Project information"><svg class="fr27-info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.25"></circle><path d="M12 10.8v5"></path><path d="M12 7.7h.01"></path></svg></button>
           </div></section>
         </div>
@@ -640,7 +662,6 @@ def render_hub(
         *potential_candidates,
     ]
 
-    potential_count = len(potential_candidates)
     potential_label = copy["show_potential"]
 
     cards = "\n".join(
@@ -648,8 +669,11 @@ def render_hub(
         for candidate in directory_candidates
     )
 
+    filter_labels = dict(STATUS_LABELS[lang])
+    if lang == "fr":
+        filter_labels["party_selected"] = "Sélectionnée par un parti"
     options = "".join(
-        f'<option value="{_h(status)}">{_h(STATUS_LABELS[lang][status])}</option>'
+        f'<option value="{_h(status)}">{_h(filter_labels[status])}</option>'
         for status in model["statuses"]
     )
     options += (
@@ -659,11 +683,19 @@ def render_hub(
     archive_links = "\n".join(
         '<li data-candidate-archive-record '
         f'data-candidate-name="{_h(candidate["candidate_name"])}">'
-        f'<a href="{copy["canonical_path"]}{_h(candidate["candidate_id"])}/">'
+        f'<a href="{copy["canonical_path"]}{_h(candidate["candidate_id"])}/" '
+        f'aria-label="{_h(copy["dossier_name"].format(name=candidate["candidate_name"]))}" tabindex="0">'
         f'{_h(candidate["candidate_name"])}</a></li>'
         for candidate in model.get("archives", [])
     )
     breadcrumb_json_ld = _breadcrumb_json_ld(lang, copy, canonical)
+    legend = "".join(
+        f'<li>{_evidence_mark(state)}<span>{_h(copy[state])}</span></li>'
+        for state in EVIDENCE_MARKS
+    )
+    site_name = "France 2027 Signal Lab"
+    share_label = f'{site_name} {"sur" if lang == "fr" else "on"} X · @fr27signal'
+    toolbar_caption = "Tableau de bord et outils" if lang == "fr" else "Dashboard and tools"
 
     document = f'''<!doctype html>
 <html lang="{lang}">
@@ -700,7 +732,6 @@ def render_hub(
   <link rel="stylesheet" href="/assets/candidate-hub.css">
   <script src="/assets/fr27-ui.js" defer></script>
   <script src="/assets/candidate-hub.js" defer></script>
-  <script src="/assets/candidate-hub-directory.js" defer></script>
   <script src="/assets/candidate-family-hud.js" defer></script>
 </head>
 <body class="candidate-page candidate-hub-page">
@@ -710,7 +741,6 @@ def render_hub(
     <nav class="candidate-hub-breadcrumb" aria-label="{'Fil d’Ariane' if lang == 'fr' else 'Breadcrumb'}"><a href="{INTRODUCTIONS[lang]}">{_h(copy["home"])}</a><span aria-hidden="true">/</span><span aria-current="page">{_h(copy["breadcrumb"])}</span></nav>
 
     <section class="candidate-hub-intro" aria-labelledby="candidate-hub-title">
-      <div class="candidate-hub-eyebrow">{_h(copy["eyebrow"])}</div>
       <div class="candidate-hub-title-row"><h1 id="candidate-hub-title">{_h(copy["heading"])}</h1><span class="candidate-hub-title-info-wrap"><button class="candidate-hub-title-info" type="button" aria-label="{_h(copy["info_label"])}" aria-describedby="candidate-hub-title-note">i</button><span class="candidate-hub-title-tooltip" id="candidate-hub-title-note" role="tooltip">{_h(copy["intro"])}</span></span></div>
     </section>
 
@@ -722,12 +752,21 @@ def render_hub(
       <div class="candidate-hub-metric"><span>{_h(copy["metric_potential"])}</span><strong>{status_counts["active_potential"]}</strong></div>
     </section>
 
-    <section class="candidate-hub-controls" aria-label="Candidate search and filters">
-      <label><span>{_h(copy["search_label"])}</span><input type="search" data-candidate-search placeholder="{_h(copy["search_placeholder"])}" autocomplete="off"></label>
-      <label><span>{_h(copy["filter_label"])}</span><select data-candidate-status><option value="">{_h(copy["all"])}</option>{options}</select></label>
-      <p class="visually-hidden" aria-live="polite"><strong data-candidate-visible-count>{model["count"]}</strong> {_h(copy["results"])}</p>
+    <section class="candidate-hub-controls" aria-label="{_h(copy["filters_label"])}">
+      <label><span>{_h(copy["search_label"])}</span><input type="search" data-candidate-search placeholder="{_h(copy["search_placeholder"])}" autocomplete="off" disabled></label>
+      <label><span>{_h(copy["filter_label"])}</span><select data-candidate-status disabled><option value="">{_h(copy["all"])}</option>{options}</select></label>
+      <div class="candidate-hub-feedback">
+        <p class="candidate-hub-result-count" role="status" aria-atomic="true" data-candidate-visible-count
+           data-one="{_h(copy["results_one"])}" data-many="{_h(copy["results_many"])}" data-empty="{_h(copy["results_empty"])}"></p>
+        <button class="candidate-hub-reset" type="button" data-candidate-reset hidden>{_h(copy["reset_search"])}</button>
+      </div>
       <noscript><p>{_h(copy["no_js"])}</p></noscript>
     </section>
+
+    <div class="candidate-hub-legend" data-candidate-legend>
+      <span>{_h(copy["evidence_legend"])}</span>
+      <ul aria-label="{_h(copy["evidence_legend"])}">{legend}</ul>
+    </div>
 
     <section
       class="candidate-hub-grid"
@@ -738,7 +777,7 @@ def render_hub(
 {cards}
     </section>
 
-    <section data-candidate-archive-directory aria-label="{_h(copy['archived'])}">
+    <section class="candidate-hub-archives" data-candidate-archive-directory aria-label="{_h(copy['archived'])}">
       <h2>{_h(copy['archived'])}</h2>
       <ul>{archive_links}</ul>
     </section>
@@ -753,11 +792,13 @@ def render_hub(
         data-candidate-potential-toggle
         data-collapsed-label="{_h(potential_label)}"
         data-expanded-label="{_h(copy["collapse_directory"])}"
+        aria-controls="candidate-hub-directory-grid"
         aria-expanded="false">{_h(potential_label)}</button>
     </div>
 
     <p class="candidate-hub-breadcrumb">{introduction_link(lang)}</p>
-{render_candidate_hud(lang, hud_metrics["domains"])}
+{render_candidate_hud(lang, hud_metrics["domains"], project_name=site_name,
+                      share_label=share_label, mobile_toolbar_caption=toolbar_caption)}
   </main>
 </body>
 </html>
