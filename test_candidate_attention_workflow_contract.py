@@ -73,6 +73,19 @@ class CandidateAttentionWorkflowContractTests(
             self.workflow,
         )
 
+    def test_publication_test_dependencies_install_before_tests(self):
+        setup = self.workflow.index("      - name: Set up Python")
+        install = self.workflow.index("      - name: Install Python dependencies")
+        tests = self.workflow.index("      - name: Run Candidate Attention publication tests")
+        self.assertLess(setup, install)
+        self.assertLess(install, tests)
+        expected = "run: python -m pip install --disable-pip-version-check pandas lxml pypdf"
+        self.assertEqual(self.lower.count("pip install"), 1)
+        self.assertEqual(
+            self.workflow[install:tests].splitlines()[1].strip(), expected,
+        )
+        self.assertIn("test_publication_manifest", self.workflow[tests:])
+
     def test_preferred_observation_date_is_yesterday(self):
         self.assertEqual(
             self.workflow.count(
@@ -449,7 +462,6 @@ class CandidateAttentionWorkflowContractTests(
 
     def test_no_unrelated_work_or_extra_permissions(self):
         for forbidden in (
-            "pip install",
             "playwright",
             "selenium",
             "chromium",

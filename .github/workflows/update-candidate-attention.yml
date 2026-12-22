@@ -43,6 +43,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Python dependencies
+        run: python -m pip install --disable-pip-version-check pandas lxml pypdf
+
       - name: Pin preferred UTC observation date
         id: observation_date
         shell: bash
