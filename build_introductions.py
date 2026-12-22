@@ -132,6 +132,32 @@ def documents(root, today):
     }
 
 
+def candidate_profile_links(directory, root, candidate_path):
+    profiles = []
+    for card in directory.xpath("//*[@data-candidate-card]"):
+        name = card.get("data-candidate-name")
+        candidate_id = card.get("data-candidate-id", "")
+        if not name or not name.strip() or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", candidate_id):
+            raise ValueError(f"Invalid candidate identity in {candidate_path}: {candidate_id!r}, {name!r}")
+        links = card.xpath(".//a[contains(concat(' ', normalize-space(@class), ' '), ' candidate-hub-open ')]")
+        expected = f"{candidate_path}{candidate_id}/"
+        if len(links) != 1 or links[0].get("href") != expected:
+            raise ValueError(f"Expected exactly one candidate dossier link to {expected}")
+        url = links[0].get("href")
+
+        pictures = card.xpath(".//img/@srcset")
+        if pictures:
+            src = pictures[0].split()[0]
+            if not src.startswith("/assets/candidates/thumbs/") or not (root / src[1:]).is_file():
+                raise ValueError(f"Missing portrait: {src}")
+            pic = f'<img src="{h(src)}" alt="" width="38" height="38" loading="lazy" decoding="async">'
+        else:
+            initials = card.xpath('.//span[@class="candidate-hub-portrait-fallback"]/text()')[0]
+            pic = f'<span class="initials" aria-hidden="true">{h(initials)}</span>'
+        profiles.append((surname(name), f'<li><a href="{live+h(url)}">{pic}{h(name)}</a></li>'))
+    return [markup for _, markup in sorted(profiles)]
+
+
 def render(lang, root, mark, daily, metrics, recent, articles, issues, agenda, labels):
     fr = lang == "fr"
 
@@ -192,24 +218,9 @@ def render(lang, root, mark, daily, metrics, recent, articles, issues, agenda, l
         "about": {"@type": "Thing", "name": social},
         "significantLink": [dash, *routes.values()],
     }
-    directory = html.fromstring(
-        (root / (routes["candidates"][len(live) :].strip("/") + "/index.html")).read_text("utf8")
-    )
-    profiles = []
-    for card in directory.xpath("//*[@data-candidate-card]"):
-        name = card.get("data-candidate-name")
-        url = card.xpath(".//h2/a/@href")[0]
-        pictures = card.xpath(".//img/@srcset")
-        if pictures:
-            src = pictures[0].split()[0]
-            if not src.startswith("/assets/candidates/thumbs/") or not (root / src[1:]).is_file():
-                raise ValueError(f"Missing portrait: {src}")
-            pic = f'<img src="{h(src)}" alt="" width="38" height="38" loading="lazy" decoding="async">'
-        else:
-            initials = card.xpath('.//span[@class="candidate-hub-portrait-fallback"]/text()')[0]
-            pic = f'<span class="initials" aria-hidden="true">{h(initials)}</span>'
-        profiles.append((surname(name), f'<li><a href="{live+h(url)}">{pic}{h(name)}</a></li>'))
-    profiles.sort()
+    candidate_path = routes["candidates"].removeprefix(live)
+    directory = html.fromstring((root / candidate_path.lstrip("/") / "index.html").read_text("utf8"))
+    profiles = candidate_profile_links(directory, root, candidate_path)
 
     def topic(rows):
         return "".join(
@@ -459,7 +470,7 @@ def render(lang, root, mark, daily, metrics, recent, articles, issues, agenda, l
    <p>{t('Explorez les dossiers par personnalité ou par sujet. Dans le tableau de bord, retrouvez les faits de campagne, les dates à venir et les duels testés au second tour.','Browse by person or topic. The dashboard brings together campaign developments, upcoming events and second-round polling scenarios.')}</p>
    <div class="shortcuts">{link(dash+'#what-changed-title',t('Actualités','Campaign updates'))}{link(dash+'#signal-events',t('Calendrier électoral','Election calendar'),context=t('— onglet du tableau de bord','— dashboard tab'))}{link(dash+'#signal-runoff',t('Duels du second tour','Runoff scenarios'),context=t('— onglet du tableau de bord','— dashboard tab'))}</div></div>
    <div class="directory">
-   {category(t('Personnalités suivies','Political figures'),t('Statut de la candidature, sondages et couverture médiatique','Candidacy status, polling and media coverage'),''.join(s for _,s in profiles),'profiles')}
+   {category(t('Personnalités suivies','Political figures'),t('Statut de la candidature, sondages et couverture médiatique','Candidacy status, polling and media coverage'),''.join(profiles),'profiles')}
    {category(t('Enjeux de fond','Policy issues'),t('Place des grands sujets dans la presse française','Coverage of policy debates in French media'),topics,'topics')}
    {category(t('Agenda politique','Campaign agenda'),t('Candidatures, soutiens et stratégies des partis','Candidacies, endorsements and party strategy'),events,'topics')}
    </div>
