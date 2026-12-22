@@ -15,8 +15,8 @@ from lxml import html
 import build_introductions as intro
 import build_route_registry as registry
 from analysis_links import article_paths, publications
-from build_candidate_reference import build_all_active_artifacts, load_sources
-from candidate_page_contract import project_candidate_page_index
+from candidate_hub import directory_asset_urls, render_hub
+from candidate_portraits import load_candidate_portraits
 from test_production_publication_queue import production_concurrency
 
 ROOT = intro.ROOT
@@ -24,29 +24,47 @@ ROOT = intro.ROOT
 
 class CandidateDirectoryIntroductionTests(unittest.TestCase):
     def test_generated_directories_supply_bilingual_introduction_profiles(self):
-        sources = load_sources(ROOT)
-        artifacts = build_all_active_artifacts(sources, ROOT)
-        roster = project_candidate_page_index(sources["candidate_candidacy_status"])["candidates"]
-        ordered = sorted(roster, key=lambda candidate: intro.surname(candidate["candidate_name"]))
+        portrait = load_candidate_portraits(ROOT / "index.html")["Marine Le Pen"]
+        model = {
+            "candidates": [
+                {
+                    "candidate_id": "marine-le-pen",
+                    "candidate_name": "Marine Le Pen",
+                    "routes": {"fr": "/candidates/marine-le-pen/", "en": "/en/candidates/marine-le-pen/"},
+                    "status": "declared",
+                    "portrait_path": portrait,
+                    "availability": {},
+                },
+                {
+                    "candidate_id": "zoe-abel",
+                    "candidate_name": "Zoë Abel",
+                    "routes": {"fr": "/candidates/zoe-abel/", "en": "/en/candidates/zoe-abel/"},
+                    "status": "active_potential",
+                    "portrait_path": None,
+                    "availability": {},
+                },
+            ],
+            "count": 2,
+            "statuses": ["declared", "active_potential"],
+            "status_counts": {"declared": 1, "active_potential": 1, "party_selected": 0, "primary_contender": 0},
+        }
         for lang, path in (("fr", "/candidates/"), ("en", "/en/candidates/")):
             with self.subTest(lang=lang):
-                directory = html.fromstring(artifacts[Path(path.lstrip("/")) / "index.html"])
-                cards = {card.get("data-candidate-id"): card for card in directory.xpath("//*[@data-candidate-card]")}
+                directory = html.fromstring(render_hub(
+                    model, lang=lang, favicon_markup="", og_image="",
+                    hud_metrics={"domains": 0}, asset_urls=directory_asset_urls(ROOT),
+                ))
                 markup = intro.candidate_profile_links(directory, ROOT, path)
                 profiles = html.fromstring("<ul>" + "".join(markup) + "</ul>").xpath("./li/a")
-                self.assertEqual(len(profiles), len(ordered))
-                for candidate, profile in zip(ordered, profiles):
-                    self.assertEqual(profile.get("href"), candidate["canonical"][lang])
-                    self.assertEqual(profile.xpath("./text()"), [candidate["candidate_name"]])
-                    card = cards[candidate["candidate_id"]]
-                    pictures = card.xpath(".//img/@srcset")
-                    if pictures:
-                        self.assertEqual(profile.xpath("./img/@src"), [pictures[0].split()[0]])
-                    else:
-                        self.assertEqual(
-                            profile.xpath('./span[@class="initials"]/text()'),
-                            card.xpath('.//span[@class="candidate-hub-portrait-fallback"]/text()'),
-                        )
+                self.assertEqual(
+                    [profile.get("href") for profile in profiles],
+                    [intro.live + path + slug + "/" for slug in ("zoe-abel", "marine-le-pen")],
+                )
+                self.assertEqual([profile.xpath("./text()") for profile in profiles], [["Zoë Abel"], ["Marine Le Pen"]])
+                self.assertEqual(profiles[0].xpath('./span[@class="initials"]/text()'), ["ZA"])
+                self.assertEqual(
+                    profiles[1].xpath("./img/@src"), [f"/assets/candidates/thumbs/{Path(portrait).stem}-192.webp"]
+                )
 
     def test_rejects_missing_duplicate_and_invalid_dossier_links(self):
         valid = '<a class="candidate-hub-open" href="/candidates/example/">Open</a>'
