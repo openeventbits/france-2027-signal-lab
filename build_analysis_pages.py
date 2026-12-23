@@ -369,6 +369,10 @@ def chart_actions(record, language, chart, root):
         filename = f'FR27-{record["id"]}-{key}-{language}.png'
         download = f'<a class="chart-download" href="{asset}" download="{filename}">{png}</a>'
     svg_asset = f'/assets/analysis/{record["id"]}/{key}.{language}.svg'
+    if key in record.get("versioned_svg_downloads", []) and (root / svg_asset.lstrip("/")).is_file():
+        markup = (root / svg_asset.lstrip("/")).read_text(encoding="utf-8")
+        svg_digest = sha256(markup.encode("utf-8")).hexdigest()[:16]
+        svg_asset = f'/assets/analysis/{record["id"]}/charts/{key}.{language}.{svg_digest}.svg'
     if record.get("svg_downloads") and (root / svg_asset.lstrip("/")).is_file():
         svg_label = "Télécharger le SVG" if fr else "Download SVG"
         svg_filename = f'FR27-{record["id"]}-{key}-{language}.svg'

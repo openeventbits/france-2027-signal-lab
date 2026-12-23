@@ -1,5 +1,6 @@
 """Render the locked presidential-competition evidence with the FR27 chart primitives."""
 from base64 import b64encode
+from hashlib import sha256
 from html import escape
 import json
 from pathlib import Path
@@ -10,6 +11,7 @@ from analysis_figures import figure, source_link, table
 
 ROOT = Path(__file__).resolve().parent
 PUBLICATION = "presidential-competition"
+VERSIONED_DOWNLOADS = {"f01", "f03", "f05"}
 
 
 def lines(plot, text, x, y, limit, *, color=TEXT, size=14, weight=500):
@@ -26,21 +28,53 @@ def bar(plot, x, y, width, label, value, maximum, color=CYAN, decimal=False):
     plot.rect(x, y + 7, width * value / maximum, 7, color)
 
 
+def arrow(plot, start, end, y, color, *, dashed=False, both=False):
+    direction = 1 if end > start else -1
+    dash = ' stroke-dasharray="4 4"' if dashed else ""
+    plot.marks.append(f'<path d="M{start:g} {y:g} H{end:g}" stroke="{color}" stroke-width="1.5"{dash} fill="none"/>')
+    for point, sign in [(end, direction)] + ([(start, -direction)] if both else []):
+        plot.marks.append(f'<path d="M{point - sign * 5:g} {y - 4:g} L{point:g} {y:g} L{point - sign * 5:g} {y + 4:g}" stroke="{color}" stroke-width="1.5" fill="none"/>')
+
+
 def bipolar(plot, data, copy):
-    y = 25
-    for i, (camp, parties) in enumerate(zip(copy["camps"], copy["parties"], strict=True)):
-        color = VIOLET if i == 0 else CYAN
-        plot.text(0, y, camp, color, 16, 700)
-        y += 29
-        for party in parties:
-            plot.text(22, y, party, TEXT, 17, 700)
-            plot.rect(0, y - 9, 7, 7, color)
-            y += 33
-        plot.rect(3, y - 69, 1, 34, color)
-        y = lines(plot, copy["connection"], 22, y - 6, 34 if plot.compact else 80, color=MUTED)
-        plot.rule(y + 7)
-        y += 38
-    return y - 20
+    """An annotated two-round contest, with positions distinct from voter flows."""
+    w = plot.width
+    compact = plot.compact
+    mid = w / 2
+    positions = [w * f for f in (.125, .375, .625, .875)]
+    colors = [VIOLET, VIOLET, CYAN, CYAN]
+    election = data["illustration_1981"]
+    plot.text(0, 18, copy["round_one"], TEXT, 14 if compact else 16, 700)
+    plot.rule(29)
+    for center, camp, color in zip((w / 4, 3 * w / 4), copy["camps"], (VIOLET, CYAN), strict=True):
+        plot.text(center, 51, camp, color, 12 if compact else 16, 700, "middle")
+    for x, (party, candidate, count), color in zip(positions, election["first_round"], colors, strict=True):
+        plot.text(x, 80, party, color, 16 if compact else 20, 700, "middle")
+        plot.text(x, 100, candidate, TEXT, 12 if compact else 15, 600, "middle")
+        plot.text(x, 124, plot.pct(100 * count / election["valid_first"], True), TEXT, 15 if compact else 20, 700, "middle")
+    offset = 22 if compact else 35
+    for left, right, color in ((positions[0], positions[1], VIOLET), (positions[2], positions[3], CYAN)):
+        arrow(plot, left + offset, right - offset, 75, color, both=True)
+    plot.marks.append(f'<path d="M{mid:g} 38 V135" stroke="{RULE}" fill="none"/>')
+
+    plot.rule(143)
+    plot.text(0, 164, copy["between_rounds"], MUTED, 13 if compact else 15, 700)
+    # Dashed lines encode public positions, with no magnitude or vote transfer implied.
+    for index, (start, end, color) in enumerate(((positions[0], positions[1], VIOLET), (positions[3], positions[2], CYAN))):
+        center = (start + end) / 2
+        arrow(plot, start, end, 187, color, dashed=True)
+        labels = copy["positions"][index]
+        leading = 17 if compact else 20
+        for row, line in enumerate(labels):
+            plot.text(center, 225 - (len(labels) - 1) * leading / 2 + row * leading, line, TEXT, 11.5 if compact else 14, 600, "middle")
+    plot.rule(260)
+    plot.text(0, 282, copy["round_two"], TEXT, 14 if compact else 16, 700)
+    for x, (name, count), color in zip((w / 4, 3 * w / 4), election["second_round"], (VIOLET, CYAN), strict=True):
+        plot.text(x, 311, name, color, 15 if compact else 20, 700, "middle")
+        plot.text(x, 348, plot.pct(100 * count / election["valid_second"], True), TEXT, 22 if compact else 28, 700, "middle")
+    arrow(plot, mid - (16 if compact else 45), mid + (16 if compact else 45), 342, MUTED, both=True)
+    plot.text(w / 4, 372, copy["elected"], VIOLET, 12 if compact else 14, 700, "middle")
+    return 383
 
 
 def rise(plot, data, copy):
@@ -62,21 +96,50 @@ def rise(plot, data, copy):
     return y - 7
 
 
+def grouped_electorate(panel, leading):
+    values = dict(panel["rows"])
+    chosen = [(name, values[name]) for name in leading]
+    other = sum(value for name, value in values.items() if name not in leading)
+    assert sum(value for _, value in chosen) + other == 100
+    return chosen + [("other", other)]
+
+
 def electorates(plot, data, copy):
-    panel_width = plot.width if plot.compact else (plot.width - 28) / 2
-    y = 22
-    heights = []
+    w = plot.width
+    compact = plot.compact
+    # Candidate labels are direct. Macron's identical cyan segment is aligned at zero;
+    # the two traditional party nominees and Le Pen retain the same colors.
+    colors = {"Macron": CYAN, "Mélenchon": VIOLET, "Hamon": MUTED, "Pécresse": MUTED,
+              "Le Pen": WARN, "Zemmour": TEXT, "other": GRID}
+    y = 20
     for i, panel in enumerate(data["panels"]):
-        x = 0 if plot.compact else i * (panel_width + 28)
-        current = y if plot.compact else 22
-        current = lines(plot, copy["panels"][i], x, current, 33, color=CYAN, size=15, weight=700) + 10
-        for name, value in sorted(panel["rows"], key=lambda row: -row[1]):
-            bar(plot, x, current, panel_width, copy["other"] if name == "other" else name, value,
-                50, CYAN if name == "Macron" else VIOLET if name in ("Mélenchon", "Hamon", "Pécresse") else MUTED)
-            current += 38
-        heights.append(current)
-        y = current + 18
-    return max(heights) + 4
+        chosen = grouped_electorate(panel, data["display_candidates"][i])
+        plot.text(0, y, copy["panels"][i], TEXT, 13 if compact else 16, 700)
+        y += 14
+        height = 42 if compact else 48
+        x = 0
+        for name, value in chosen:
+            size = w * value / 100
+            plot.rect(x, y, size, height, colors[name])
+            if x:
+                plot.rect(x - .5, y, 1, height, PANEL)
+            if name == "Macron":
+                plot.text(x + 8, y + height / 2 + 5, f"Macron {plot.pct(value)}", PANEL, 14 if compact else 19, 700)
+            x += size
+        y += height + 22
+        columns = 2 if compact else 4
+        cell = w / columns
+        for j, (name, value) in enumerate(chosen[1:]):
+            x = (j % columns) * cell
+            yy = y + (j // columns) * 23
+            plot.rect(x, yy - 10, 10, 10, colors[name])
+            plot.text(x + 16, yy, copy["other_short"] if name == "other" else name, TEXT, 13 if compact else 14, 600)
+            plot.text(x + cell - 9, yy, plot.pct(value), TEXT, 13 if compact else 15, 700, "end")
+        y += (2 if compact else 1) * 23 + 14
+        if i == 0:
+            plot.rule(y - 8)
+            y += 12
+    return y - 20
 
 
 def pair_bounds(values):
@@ -111,31 +174,64 @@ def divisions(plot, data, copy):
     return y - 20
 
 
-def competition(plot, data, copy):
-    y = 22
-    plot.text(0, y, copy["historical"], CYAN, 15, 700)
-    y += 27
-    panel_width = plot.width if plot.compact else (plot.width - 28) / 2
-    heights = []
+def competition_matrix(plot, data, copy, *, social=False, top=0):
+    """Align historical candidates by political tendency, leaving 2027 unquantified."""
+    w = plot.width
+    compact = plot.compact
+    # 2027 gets a slightly wider column for qualitative names, not an electoral scale.
+    cell = w * (.30 if compact else .32)
+    gap = 8 if compact else 18
+    bar_width = cell - gap
+    right = cell * 2 + gap
+    year_size = 19 if compact else (26 if social else 24)
+    body_size = 12 if compact else (18 if social else 15)
+    small_size = 11 if compact else (15 if social else 13)
+    row_height = 56 if compact else (49 if social else 47)
+    y = top + 24
     for i, panel in enumerate(data["history"]):
-        x = 0 if plot.compact else i * (panel_width + 28)
-        current = y if plot.compact else 49
-        plot.text(x, current, str(panel["year"]), TEXT, 19, 700)
-        current += 27
-        for name, votes in panel["rows"]:
-            bar(plot, x, current, panel_width, name, 100 * votes / panel["valid"], 30, CYAN, decimal=True)
-            current += 39
-        heights.append(current)
-        y = current + 12
-    y = max(heights) + 5
+        x = i * cell
+        plot.text(x, y, str(panel["year"]), TEXT, year_size, 700)
+        plot.text(x, y + 19, copy["leading_counts"][i], CYAN, small_size, 600)
+    plot.text(right, y, "2027", VIOLET, year_size, 700)
+    plot.text(right, y + 19, copy["claim_count"], VIOLET, small_size, 600)
+    y += 30
     plot.rule(y)
-    y += 27
-    y = lines(plot, copy["contemporary"], 0, y, 32 if plot.compact else 80, color=VIOLET, size=16, weight=700) + 10
-    for claim in copy["claims"]:
-        plot.text(0, y, "·", VIOLET, 17, 700)
-        plot.text(16, y, claim, TEXT, 15)
-        y += 27
-    return y
+    divider = cell * 2 - gap / 2
+    end_y = y + len(data["claim_alignment"]) * row_height
+    plot.marks.append(f'<path d="M{divider:g} {y:g} V{end_y:g}" stroke="{VIOLET}" stroke-dasharray="3 5" stroke-opacity=".65" fill="none"/>')
+    history = [{name: 100 * votes / panel["valid"] for name, votes in panel["rows"]} for panel in data["history"]]
+    for index, (claim, names) in enumerate(zip(copy["claims"], data["claim_alignment"], strict=True)):
+        yy = y + index * row_height
+        for i, name in enumerate(names):
+            x = i * cell
+            if name is None:
+                plot.text(x, yy + row_height / 2 + 3, "—", MUTED, body_size, 500)
+                continue
+            score = history[i][name]
+            if compact:
+                plot.text(x, yy + 16, name, TEXT, body_size, 600)
+                plot.text(x, yy + 33, plot.pct(score, True), CYAN, body_size, 700)
+                bar_y = yy + 39
+            else:
+                plot.text(x, yy + 18, name, TEXT, body_size, 600)
+                plot.text(x + bar_width, yy + 18, plot.pct(score, True), TEXT, body_size, 700, "end")
+                bar_y = yy + 28
+            plot.rect(x, bar_y, bar_width, 6 if compact else 8, RULE)
+            plot.rect(x, bar_y, bar_width * score / 30, 6 if compact else 8, CYAN)
+        # The qualitative markers have constant typographic size; no bars or areas.
+        center_y = yy + row_height / 2 + 4
+        plot.text(right, center_y, "◇", VIOLET, body_size + 2, 700)
+        claim_x = right + (18 if compact else 22)
+        wrapped = wrap(claim, 13 if compact else 26, break_long_words=False)
+        start = center_y - (len(wrapped) - 1) * (body_size + 3) / 2
+        for j, line in enumerate(wrapped):
+            plot.text(claim_x, start + j * (body_size + 3), line, TEXT, body_size, 600)
+        plot.rule(yy + row_height)
+    return end_y + 5
+
+
+def competition(plot, data, copy):
+    return competition_matrix(plot, data, copy)
 
 
 DRAW = {"f01": bipolar, "f02": rise, "f03": electorates, "f04": divisions, "f05": competition}
@@ -179,8 +275,13 @@ def svg(key, data, copy, lang, *, compact=False, standalone=False):
 def data_table(key, data, copy, lang):
     pct = lambda value: number(value, lang, percent=True)
     if key == "f01":
-        return ""
-    if key == "f02":
+        election = data["illustration_1981"]
+        rows = [[copy["round_labels"][0], f"{name} ({party})", str(count), str(election["valid_first"]), pct(100 * count / election["valid_first"])]
+                for party, name, count in election["first_round"]]
+        parties = {name: party for party, name, _ in election["first_round"]}
+        rows += [[copy["round_labels"][1], f"{name} ({parties[name]})", str(count), str(election["valid_second"]), pct(100 * count / election["valid_second"])]
+                 for name, count in election["second_round"]]
+    elif key == "f02":
         rows = [[str(year), name or copy["absent"], str(votes) if votes is not None else "—", str(valid),
                  pct(100 * votes / valid) if votes is not None else "—"] for year, name, votes, valid in data["rows"]]
     elif key == "f03":
@@ -231,23 +332,7 @@ def social_svg(key, data, copy, lang):
             plot.rect(x, 426, width, 2, GRID)
             plot.marks.append(f'<line x1="{x + width * low / 100:g}" x2="{x + width * high / 100:g}" y1="427" y2="427" stroke="{WARN}" stroke-width="7" stroke-dasharray="5 4"/>')
     else:
-        for index, panel in enumerate(data["history"]):
-            x = index * 382
-            plot.text(x, 169, str(panel["year"]), CYAN, 26, 700)
-            plot.text(x, 195, copy["historical"], MUTED, 16)
-            for i, (name, votes) in enumerate(panel["rows"]):
-                value = 100 * votes / panel["valid"]
-                y = 235 + i * 58
-                plot.text(x, y, name, TEXT, 18)
-                plot.text(x + width, y, plot.pct(value, True), TEXT, 19, 700, "end")
-                plot.rect(x, y + 10, width, 12, RULE)
-                plot.rect(x, y + 10, width * value / 30, 12, CYAN)
-        x = 764
-        plot.text(x, 169, "2027", VIOLET, 26, 700)
-        plot.text(x, 195, copy["contemporary"].split(" · ")[1], MUTED, 16)
-        for i, claim in enumerate(copy["claims"]):
-            plot.text(x, 238 + i * 42, "·", VIOLET, 20, 700)
-            plot.text(x + 18, 238 + i * 42, claim, TEXT, 19)
+        competition_matrix(plot, data, copy, social=True, top=139)
     plot.rule(466)
     y = lines(plot, copy["note"], 0, 493, 125, color=MUTED, size=16)
     y = lines(plot, " · ".join(copy["source_labels"]), 0, y + 8, 120, color=CYAN, size=15)
@@ -267,6 +352,12 @@ if __name__ == "__main__":
     for lang in ("en", "fr"):
         copy = json.loads((folder / f"figures.{lang}.json").read_text(encoding="utf-8"))
         for key in data["groups"]:
-            (dest / f"{key}.{lang}.svg").write_text(svg(key, data[key], copy[key], lang, standalone=True) + "\n", encoding="utf-8", newline="\n")
+            markup = svg(key, data[key], copy[key], lang, standalone=True) + "\n"
+            (dest / f"{key}.{lang}.svg").write_text(markup, encoding="utf-8", newline="\n")
+            if key in VERSIONED_DOWNLOADS:
+                digest = sha256(markup.encode("utf-8")).hexdigest()[:16]
+                charts = dest / "charts"
+                charts.mkdir(exist_ok=True)
+                (charts / f"{key}.{lang}.{digest}.svg").write_text(markup, encoding="utf-8", newline="\n")
             if key in ("f04", "f05"):
                 (dest / f"{key}.x.{lang}.svg").write_text(social_svg(key, data[key], copy[key], lang) + "\n", encoding="utf-8", newline="\n")
