@@ -144,6 +144,9 @@ def render_figures(data, copy, language):
             elif spec["kind"] == "budget":
                 from analysis_budget import render
                 graphic = render(key, data[key], copy[key], language)
+            elif spec["kind"] == "competition":
+                from analysis_competition import render
+                graphic = render(key, data[key], copy[key], language)
             elif spec["kind"] == "line":
                 graphic = line_chart(key, data[key], copy[key], language)
             else:
