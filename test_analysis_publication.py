@@ -190,6 +190,12 @@ class AnalysisPublicationTests(unittest.TestCase):
                     if record.get("svg_downloads"):
                         svg, = [url for url in downloads if url.endswith(".svg")]
                         self.assertTrue((ROOT / svg.lstrip("/")).is_file())
+                        if key in record.get("versioned_svg_downloads", []):
+                            original = ROOT / "assets" / "analysis" / slug / f"{key}.{lang}.svg"
+                            markup = original.read_text(encoding="utf-8")
+                            digest = sha256(markup.encode("utf-8")).hexdigest()[:16]
+                            self.assertEqual(svg, f"/assets/analysis/{slug}/charts/{key}.{lang}.{digest}.svg")
+                            self.assertEqual((ROOT / svg.lstrip("/")).read_text(encoding="utf-8"), markup)
                     else:
                         self.assertEqual(downloads, [asset])
                     self.assertRegex(asset, rf"^/assets/analysis/{slug}/charts/{key}[.]{lang}[.][0-9a-f]{{16}}[.]png$")
@@ -244,7 +250,7 @@ class AnalysisPublicationTests(unittest.TestCase):
 
     def test_presidential_competition_manuscripts_and_evidence(self):
         from lxml import html
-        from analysis_competition import pair_bounds
+        from analysis_competition import grouped_electorate, pair_bounds
 
         record = next(r for r in publications(ROOT) if r["id"] == "presidential-competition")
         folder = ROOT / CONTENT / record["id"]
@@ -274,15 +280,28 @@ class AnalysisPublicationTests(unittest.TestCase):
             self.assertEqual(unpack(">II", (ROOT / cover.lstrip("/")).read_bytes()[16:24]), (1200, 630))
             self.assertIn(f'href="https://france2027.app{route}"', self.pages[route])
         data = json.loads((folder / "data.json").read_text(encoding="utf-8"))
+        illustration = data["f01"]["illustration_1981"]
+        self.assertEqual((illustration["valid_first"], illustration["valid_second"]), (29038117, 30350568))
+        self.assertEqual([row[-1] for row in illustration["first_round"]], [4456922, 7505960, 8222432, 5225845])
+        self.assertEqual([row[-1] for row in illustration["second_round"]], [15708262, 14642306])
+        self.assertEqual(sum(row[-1] for row in illustration["second_round"]), illustration["valid_second"])
         self.assertEqual([row[2:] for row in data["f02"]["rows"]], [[190921,25538636], [None,29038117],
                          [4375894,30406038], [4570838,30462633], [4804713,28498471], [3834530,36719396],
                          [6421426,35883209], [7678491,36054394], [8133828,35132947]])
         self.assertEqual([[v for _, v in p["rows"]] for p in data["f03"]["panels"]],
                          [[1,24,15,47,3,3,6,1], [0,2,0,3,0,39,21,2,3,18,12]])
+        self.assertEqual([grouped_electorate(panel, leading) for panel, leading in
+                          zip(data["f03"]["panels"], data["f03"]["display_candidates"], strict=True)],
+                         [[("Macron",47),("Mélenchon",24),("Hamon",15),("Le Pen",6),("other",8)],
+                          [("Macron",39),("Pécresse",21),("Le Pen",18),("Zemmour",12),("other",10)]])
         measurements = {name: values for name, *values in data["f04"]["rows"]}
         self.assertEqual([pair_bounds([measurements[name][i] for name in names])
                           for i, names in enumerate(data["f04"]["pairs"])], [(38,68), (0,15), (6,11)])
         self.assertEqual([sum(len(p["rows"]) for p in data["f05"]["history"]), data["f05"]["claim_count"]], [7,5])
+        alignment = data["f05"]["claim_alignment"]
+        self.assertEqual(alignment, [["Mélenchon","Mélenchon"],[None,None],["Macron","Macron"],["Fillon",None],["Le Pen","Le Pen"]])
+        for i, panel in enumerate(data["f05"]["history"]):
+            self.assertEqual({row[i] for row in alignment if row[i] is not None}, {name for name, _ in panel["rows"]})
 
     def test_frozen_chart_values_and_axis(self):
         data = json.loads((ROOT / CONTENT / self.record["id"] / "data.json").read_text(encoding="utf-8"))
