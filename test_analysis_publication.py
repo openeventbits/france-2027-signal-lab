@@ -166,6 +166,7 @@ class AnalysisPublicationTests(unittest.TestCase):
             "david-lisnard": ["contenders", "fillon", "favorability"],
             "david-lisnard-electorate": ["origins", "composition", "runoffs"],
             "lecornu-budget": ["parliamentary-votes", "fiscal-effects", "pension-allowance", "fiscal-calendar"],
+            "presidential-competition": ["f01", "f02", "f03", "f04", "f05"],
         }
         for slug, keys in editions.items():
             record = next(r for r in publications(ROOT) if r["id"] == slug)
@@ -184,7 +185,13 @@ class AnalysisPublicationTests(unittest.TestCase):
                     self.assertIn(figure.xpath('string(h3)'), citation)
                     self.assertIn(record["editions"][lang]["title"], citation)
                     self.assertNotRegex(citation, SOURCE_TRACKING)
-                    asset, = figure.xpath('.//a[@download]/@href')
+                    downloads = figure.xpath('.//a[@download]/@href')
+                    asset, = [url for url in downloads if url.endswith(".png")]
+                    if record.get("svg_downloads"):
+                        svg, = [url for url in downloads if url.endswith(".svg")]
+                        self.assertTrue((ROOT / svg.lstrip("/")).is_file())
+                    else:
+                        self.assertEqual(downloads, [asset])
                     self.assertRegex(asset, rf"^/assets/analysis/{slug}/charts/{key}[.]{lang}[.][0-9a-f]{{16}}[.]png$")
                     self.assertEqual(figure.xpath('.//div/@data-chart-asset'), [asset])
                     self.assertNotIn(asset, page.xpath('//@src'))
@@ -234,6 +241,48 @@ class AnalysisPublicationTests(unittest.TestCase):
         self.assertNotIn(" download=", changed)
         self.assertIn("Changed finding", changed)
         self.assertIn('class="chart-link"', changed)
+
+    def test_presidential_competition_manuscripts_and_evidence(self):
+        from lxml import html
+        from analysis_competition import pair_bounds
+
+        record = next(r for r in publications(ROOT) if r["id"] == "presidential-competition")
+        folder = ROOT / CONTENT / record["id"]
+        self.assertEqual(record["research_cutoff"], "2026-12-22")
+        filenames = {"en": "FR27_Presidential_Competition_EN_Final.md", "fr": "FR27_Presidentielle_2027_FR_Final.md"}
+        positions = [37, 55, 87, 115, 145]
+        for lang, route in article_paths(record).items():
+            manuscript = (folder / "evidence" / filenames[lang]).read_text(encoding="utf-8-sig").splitlines()
+            expected = [re.sub(r"\[([^]]+)\]\(https?://[^)]+\)", r"\1", line).strip("# ").replace("*", "")
+                        for line in manuscript if line.strip()]
+            page = html.fromstring(self.pages[route])
+            body = page.xpath('//div[@class="analysis-prose"]')[0]
+            blocks = body.xpath("./p|./h2|./footer/p")
+            edition = record["editions"][lang]
+            actual = [edition["title"], edition["subtitle"], *(node.text_content() for node in blocks)]
+            self.assertEqual(actual, expected)
+            self.assertEqual(len(body.xpath("./h2")), 7)
+            links = body.xpath("./p//a/@href")
+            self.assertEqual(links, re.findall(r"\]\((https?://[^)]+)\)", "\n".join(manuscript)))
+            self.assertEqual(len(links), 84)
+            self.assertFalse(any(SOURCE_TRACKING.search(unquote(url)) for url in links))
+            figures = body.xpath("./figure")
+            self.assertEqual([f.get("aria-labelledby") for f in figures], [f"f{i:02d}-title" for i in range(1, 6)])
+            self.assertEqual([len(f.xpath("preceding-sibling::p|preceding-sibling::h2")) for f in figures],
+                             [sum(bool(line.strip()) for line in manuscript[4:position]) for position in positions])
+            cover = edition["cover"]["path"]
+            self.assertEqual(unpack(">II", (ROOT / cover.lstrip("/")).read_bytes()[16:24]), (1200, 630))
+            self.assertIn(f'href="https://france2027.app{route}"', self.pages[route])
+        data = json.loads((folder / "data.json").read_text(encoding="utf-8"))
+        self.assertEqual([row[2:] for row in data["f02"]["rows"]], [[190921,25538636], [None,29038117],
+                         [4375894,30406038], [4570838,30462633], [4804713,28498471], [3834530,36719396],
+                         [6421426,35883209], [7678491,36054394], [8133828,35132947]])
+        self.assertEqual([[v for _, v in p["rows"]] for p in data["f03"]["panels"]],
+                         [[1,24,15,47,3,3,6,1], [0,2,0,3,0,39,21,2,3,18,12]])
+        measurements = {name: values for name, *values in data["f04"]["rows"]}
+        self.assertEqual([pair_bounds([measurements[name][i] for name in names])
+                          for i, names in enumerate(data["f04"]["pairs"])], [(38,68), (0,15), (6,11)])
+        self.assertEqual([sum(len(p["rows"]) for p in data["f05"]["history"]), data["f05"]["claim_count"]], [7,5])
 
     def test_frozen_chart_values_and_axis(self):
         data = json.loads((ROOT / CONTENT / self.record["id"] / "data.json").read_text(encoding="utf-8"))

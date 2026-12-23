@@ -8,11 +8,12 @@ const {chromium} = await import(process.env.FR27_PLAYWRIGHT_MODULE || "playwrigh
 const browser = await chromium.launch({executablePath: process.env.FR27_CHROMIUM});
 const server = await startStaticServer();
 const local = s => new URL(s, server.url).href;
-const pages = new Map([["david-lisnard", 3], ["david-lisnard-electorate", 3], ["lecornu-budget", 4]]);
+const pages = new Map([["david-lisnard", 3], ["david-lisnard-electorate", 3], ["lecornu-budget", 4], ["presidential-competition", 5]]);
+const selected = process.env.FR27_ANALYSIS_ID;
 const prefix = lang => lang === "fr" ? "/analyses/" : "/en/analysis/";
 try {
   for (const lang of ["fr","en"]) {
-    for (const width of [358,390,1440]) {
+    for (const width of [320,358,390,768,1024,1440]) {
       const page = await browser.newPage({viewport:{width,height:844},reducedMotion:"reduce"});
       const requests = [], errors = [];
       page.setDefaultTimeout(8000);
@@ -30,6 +31,8 @@ try {
         }}});
       });
       for (const [slug, count] of pages) {
+        if (selected && slug !== selected) continue;
+        if (slug !== "presidential-competition" && ![358,390,1440].includes(width)) continue;
         const url = prefix(lang)+slug+"/";
         const canonical = "https://france2027.app"+url;
         requests.length=0;
@@ -38,6 +41,24 @@ try {
         assert.equal(await page.locator('link[rel=canonical]').getAttribute("href"),canonical);
         const charts = page.locator("figure.analysis-figure");
         assert.equal(await charts.count(),count);
+        if (slug === "presidential-competition") {
+          assert(await page.evaluate(async () => {
+            await document.fonts.load("700 16px Inter");
+            await document.fonts.ready;
+            return [...document.fonts].some(font=>font.family === "Inter" && font.status === "loaded");
+          }));
+          for (const chart of await charts.all()) {
+            assert(await chart.evaluate(el => {
+              const svgs = [...el.querySelectorAll(".electorate-plot svg")].filter(svg=>getComputedStyle(svg).display !== "none");
+              if (svgs.length !== 1) return false;
+              const svg = svgs[0], bounds = svg.getBoundingClientRect();
+              return [...svg.querySelectorAll("text")].every(text => {
+                const box = text.getBoundingClientRect();
+                return box.left >= bounds.left - 1 && box.right <= bounds.right + 1 && box.bottom <= bounds.bottom + 1;
+              });
+            }), `${lang} ${width} ${await chart.locator("h3").textContent()} geometry`);
+          }
+        }
         for (let n=0;n<count;n++) {
           const figure = charts.nth(n);
           const hash = "#"+await figure.locator("h3").getAttribute("id");
@@ -60,11 +81,14 @@ try {
           await page.keyboard.press("Escape");
           assert(await controls.last().evaluate(el=>el===document.activeElement));
           await page.evaluate(()=>window.deny=false);
-          const link=figure.locator(".chart-download");
-          const [download]=await Promise.all([page.waitForEvent("download"),link.click()]);
-          const file=path.join(repoRoot,await link.getAttribute("href"));
-          assert.equal(download.suggestedFilename(),await link.getAttribute("download"));
-          assert(fs.readFileSync(file).equals(fs.readFileSync(await download.path())));
+          const links=figure.locator(".chart-download");
+          assert.equal(await links.count(), slug === "presidential-competition" ? 2 : 1);
+          for (const link of await links.all()) {
+            const [download]=await Promise.all([page.waitForEvent("download"),link.click()]);
+            const file=path.join(repoRoot,await link.getAttribute("href"));
+            assert.equal(download.suggestedFilename(),await link.getAttribute("download"));
+            assert(fs.readFileSync(file).equals(fs.readFileSync(await download.path())));
+          }
           await page.goto(local(url+hash));
           await page.waitForFunction(()=>document.querySelector(":target")?.getBoundingClientRect().top<180);
           assert(await figure.locator("h3").evaluate(el=>el.matches(":target")&&el.getBoundingClientRect().top>=0));

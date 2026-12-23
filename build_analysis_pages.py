@@ -368,6 +368,11 @@ def chart_actions(record, language, chart, root):
     if (root / asset.lstrip("/")).is_file():
         filename = f'FR27-{record["id"]}-{key}-{language}.png'
         download = f'<a class="chart-download" href="{asset}" download="{filename}">{png}</a>'
+    svg_asset = f'/assets/analysis/{record["id"]}/{key}.{language}.svg'
+    if record.get("svg_downloads") and (root / svg_asset.lstrip("/")).is_file():
+        svg_label = "Télécharger le SVG" if fr else "Download SVG"
+        svg_filename = f'FR27-{record["id"]}-{key}-{language}.svg'
+        download += f'<a class="chart-download" href="{svg_asset}" download="{svg_filename}">{svg_label}</a>'
     controls = f"""    <div class="chart-actions" role="group" aria-labelledby="{anchor}"
          data-chart-asset="{asset}" data-chart-date="{escape(day)}"
          data-success="{copied}" data-manual="{manual}">
