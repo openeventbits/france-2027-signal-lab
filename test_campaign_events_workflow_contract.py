@@ -52,7 +52,10 @@ class CampaignEventsWorkflowContractTests(unittest.TestCase):
         self.assertIn("actions/checkout@v7", self.text)
         self.assertIn("actions/setup-python@v6", self.text)
         self.assertIn('python-version: "3.12"', self.text)
-        self.assertNotIn("pip install", self.lower)
+        install = "python -m pip install --disable-pip-version-check 'pandas>=2.3,<4' lxml pypdf"
+        self.assertEqual(self.text.count("pip install"), 1)
+        self.assertIn(install, self.text)
+        self.assertLess(self.text.index(install), self.text.index("python -B -m unittest -v"))
         self.assertNotIn("requirements", self.lower)
 
     def test_manual_campaign_events_stack_is_validated(self):
