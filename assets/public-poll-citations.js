@@ -404,6 +404,72 @@ Object.assign(globalThis, (() => {
     return source;
   };
   const runoffEvidence = {
+  "676ba5f7e564d5acf432fc6626c49d9a63f6d5816549d91d4e3de0f070e308ca": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10442-pres-iv-toluna-harris-interactive-20-decembre.pdf#page=54",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          2388
+        ],
+        [
+          "Inscrits",
+          2059
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          1103
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          2388
+        ],
+        [
+          "Registered voters",
+          2059
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          1103
+        ]
+      ]
+    }
+  },
+  "63e785d1a034aef1944584f21929191536b70a04ee88509d2e5baeff5963b9ce": {
+    "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10442-pres-iv-toluna-harris-interactive-20-decembre.pdf#page=51",
+    "populations": {
+      "fr": [
+        [
+          "Adultes",
+          2388
+        ],
+        [
+          "Inscrits",
+          2059
+        ],
+        [
+          "Choix exprim\u00e9s parmi les inscrits certains de voter",
+          1135
+        ]
+      ],
+      "en": [
+        [
+          "Adults",
+          2388
+        ],
+        [
+          "Registered voters",
+          2059
+        ],
+        [
+          "Expressed choices among registered voters certain to vote",
+          1135
+        ]
+      ]
+    }
+  },
   "08d6fc3f6be744b30ef380b73f94fa06f14a9fbb91be909e080a1a99dce68020": {
     "url": "https://www.commission-des-sondages.fr/files/notices/2026/decembre/10434-pres-iv-ifop-16-decembre.pdf#page=5",
     "populations": {
