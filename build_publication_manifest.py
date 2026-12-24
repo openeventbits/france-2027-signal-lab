@@ -2136,6 +2136,8 @@ def _parser() -> argparse.ArgumentParser:
         "--published-at",
         help="coherent snapshot publication time as a UTC ISO-8601 timestamp",
     )
+    parser.add_argument("--poll-coverage-in-summary", action="store_true",
+                        help="omit poll coverage from console output when it is reported in the workflow summary")
     return parser
 
 
@@ -2158,7 +2160,8 @@ def main(argv: list[str] | None = None) -> int:
         f"(snapshot {manifest['snapshot_id']})"
     )
     for warning in manifest["warnings"]:
-        print(f"warning: {warning}")
+        if not arguments.poll_coverage_in_summary or not warning.startswith("poll coverage: unresolved relevant Commission notice "):
+            print(f"warning: {warning}")
     return 0
 
 

@@ -1880,6 +1880,7 @@ def integrate_french_migration_source(
     *,
     retain_published_history: bool = False,
     parsed_official_notices: Iterable[dict] = (),
+    harris_notices: dict[str, dict] | None = None,
 ) -> tuple[list[dict], list[dict], dict, tuple[int, int, int]]:
     """Feed migration-aware French discovery into the existing merge path."""
 
@@ -1898,6 +1899,7 @@ def integrate_french_migration_source(
         previous_second,
         retain_published_history=retain_published_history,
         composite_source_keys=composite_state["relocated_source_keys"] if composite_state else None,
+        harris_notices=harris_notices,
     )
     # Only explicitly reviewed corrections may replace retained first-round
     # facts. Keep them outside ordinary new-source/official-wave discovery.
@@ -2293,6 +2295,16 @@ def main() -> None:
             official_events, official_counts, parsed_notices = (
                 fetch_official_events(discovery.registry)
             )
+            harris_notices = {}
+            if not args.french_fixture:
+                from harris_commission_ingestion import pending_harris_notices
+                from reviewed_commission_waves import load_review
+
+                reviewed_ids = {record["identity"]["notice_id"] for record in load_review().values()}
+                harris_notices = pending_harris_notices(
+                    discovery.registry, previous_registry, previous_events,
+                    previous_second_events, reviewed_ids,
+                )
             (
                 events,
                 second_round_events,
@@ -2306,8 +2318,10 @@ def main() -> None:
                 overrides,
                 retain_published_history=not bool(args.french_fixture),
                 parsed_official_notices=parsed_notices,
+                harris_notices=harris_notices,
             )
             if not args.french_fixture:
+                from harris_commission_ingestion import admit_harris_waves
                 from reviewed_commission_coverage import admit_batch2_configurations
 
                 events, batch2_admissions = admit_batch2_configurations(
@@ -2341,6 +2355,9 @@ def main() -> None:
                     events, second_round_events, discovery.registry, previous_registry,
                 )
                 french_report["reviewed_wave_admissions"] = reviewed_wave_admissions
+                events, second_round_events, harris_decisions = admit_harris_waves(
+                    harris_notices, french_report.pop("harris_source_rows", ()), events, second_round_events,
+                )
             current_headings = {
                 canonical_french_runoff_heading(
                     normalize_identity(str(section.get("line", "")))
@@ -2507,6 +2524,13 @@ def main() -> None:
         )
         from reviewed_commission_waves import reconcile_reviewed_waves
         coverage_counts = reconcile_reviewed_waves(discovery.registry, [*events, *second_round_events])
+        if harris_decisions:
+            from commission_notice_coverage import coverage_summary
+
+            for notice in discovery.registry["notices"]:
+                if decision := harris_decisions.get(notice["notice_id"]):
+                    notice["coverage"] = decision
+            coverage_counts = coverage_summary(discovery.registry)
     validate_registry_retention(previous_registry, discovery.registry)
 
     generated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -2539,6 +2563,12 @@ def main() -> None:
     atomic_write_json(second_round_output, second_round_output_data)
     atomic_write_json(closest_runoff_output, closest_output_data)
     atomic_write_registry(registry_output, discovery.registry)
+
+    if (summary := os.getenv("GITHUB_STEP_SUMMARY")) and args.wikipedia_source == "french" and not args.french_fixture:
+        from polling_workflow_summary import write_summary
+
+        write_summary(summary, previous_registry, discovery.registry, [*previous_events, *previous_second_events],
+                      [*events, *second_round_events], french_report.get("admission_holds", ()))
 
     print(f"Wikipedia events: {len(wikipedia_events)}")
     for notice in parsed_notices:

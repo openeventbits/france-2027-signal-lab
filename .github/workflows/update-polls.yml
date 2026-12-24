@@ -72,6 +72,8 @@ jobs:
           test_commission_10419_review.py
           test_commission_10414_review.py
           test_reviewed_commission_waves.py
+          test_harris_commission_ingestion.py
+          test_polling_workflow_summary.py
           test_frontend_facts.py
           test_poll_studies.py
           test_reviewed_source_retention.py
@@ -548,9 +550,11 @@ jobs:
           fi
 
           python -B build_publication_manifest.py \
+            --poll-coverage-in-summary \
             --published-at "$published_at"
           python -B build_publication_manifest.py \
             --check \
+            --poll-coverage-in-summary \
             --published-at "$published_at"
 
           if git diff --quiet -- publication_manifest.json \
@@ -653,9 +657,11 @@ jobs:
 
           python -B build_runoff_projection.py --check
           python -B build_publication_manifest.py \
+            --poll-coverage-in-summary \
             --published-at "$published_at"
           python -B build_publication_manifest.py \
             --check \
+            --poll-coverage-in-summary \
             --published-at "$published_at"
 
           git diff --exit-code -- \

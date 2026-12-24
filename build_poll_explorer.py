@@ -372,7 +372,7 @@ def build_poll_explorer(polls: Any) -> dict[str, Any]:
     }
     institute_stats: dict[str, dict[str, Any]] = {}
     waves: list[dict[str, Any]] = []
-    from reviewed_commission_waves import canonical_digest, publication_bindings
+    from reviewed_commission_waves import canonical_digest, exact_official_document, publication_bindings
 
     bindings = publication_bindings()
     for package in packages:
@@ -463,10 +463,12 @@ def build_poll_explorer(polls: Any) -> dict[str, Any]:
                 scenario["respondent_bases"] = {"expressed_certain_voters": evidence["expressed_certain_voters"]}
         for event, scenario in zip(package["events"], scenarios):
             evidence = bindings.get(event["event_id"])
+            if evidence is not None and canonical_digest(event) != evidence["event_sha256"]:
+                raise PollExplorerError(f"reviewed observation changed: {event['event_id']}")
+            if evidence is None and (evidence := exact_official_document(event)) is not None:
+                scenario.pop("respondent_bases", None)
             if evidence is None:
                 continue
-            if canonical_digest(event) != evidence["event_sha256"]:
-                raise PollExplorerError(f"reviewed observation changed: {event['event_id']}")
             scenario["reviewed_document"] = {k: evidence[k] for k in ("notice_id", "url", "page")}
             scenario["documentary_respondent_bases"] = evidence["bases"]
         reviewed_bases = [scenario["documentary_respondent_bases"] for scenario in scenarios

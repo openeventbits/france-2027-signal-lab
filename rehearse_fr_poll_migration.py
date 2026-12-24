@@ -1718,6 +1718,7 @@ def reconcile_french_production_source(
     registry: dict[str, Any] | None = None,
     retain_published_history: bool = False,
     composite_source_keys: dict[tuple[FactualKey, str], FactualKey] | None = None,
+    harris_notices: dict[str, dict] | None = None,
 ) -> RehearsalResult:
     """Apply the one-time audit baseline, then admit new valid French rows.
 
@@ -2105,9 +2106,26 @@ def reconcile_french_production_source(
     )
     classified_canonical_keys: set[Any] = set()
     source_keys: set[Any] = set()
+    harris_rows = []
+    if harris_notices:
+        from harris_commission_ingestion import harris_source_index, is_harris_label, official_source_key
+
+        harris_sources = harris_source_index(harris_notices)
+        harris_windows = {
+            (metadata.get("fieldwork_start"), metadata.get("fieldwork_end"))
+            for notice in harris_notices.values()
+            if (metadata := notice.get("survey_metadata"))
+        }
 
     for round_name in (FIRST_ROUND, SECOND_ROUND):
         for source_record in source_records[round_name]:
+            if harris_notices and (
+                official_source_key(source_record["source_url"]) in harris_sources
+                or is_harris_label(source_record["pollster"]) and
+                (source_record["fieldwork_start"], source_record["fieldwork_end"]) in harris_windows
+            ):
+                harris_rows.append((round_name, source_record))
+                continue
             raw_key = exact_factual_key(
                 source_record,
                 sample_scope=(source_record.get("sample_scope", "reported")
@@ -2634,6 +2652,8 @@ def reconcile_french_production_source(
     }
     if retain_published_history:
         report["admission_holds"] = admission_holds
+        if harris_notices:
+            report["harris_source_rows"] = harris_rows
         report["extraction_coverage"] = extraction_coverage
         report["historical_retention"] = {
             "missing_rejected_rows": len(missing_rejections),
