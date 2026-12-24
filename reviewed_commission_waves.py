@@ -15,7 +15,7 @@ from poll_contract import normalize_identity
 ROOT = Path(__file__).resolve().parent
 REVIEW = ROOT / "fr27_reviewed_commission_waves.json"
 PDF_DIR = ROOT / "test_fixtures/fr27_polling"
-REVIEW_SHA256 = "0393ac1192a294523102aef9f11c678392d0f2a14358b29c7abb3802df42bec2"
+REVIEW_SHA256 = "0486941cad0313406ed4034c6510747480ac6f94ae8f0044051961cafff7c949"
 COMPLETE = "reviewed_exact_presidential_wave_configurations"
 BOUNDED = "reviewed_10424_published_bounds_without_complete_point_scores"
 
@@ -58,16 +58,22 @@ def _reviewed_notice(number, record, registry):
 def _checked_events(number, record, events):
     expected = {item["event_id"]: item for item in record["observations"]}
     notice_id = record["identity"]["notice_id"]
-    official_url = record["identity"]["resolved_url"]
-    published_url = record.get("results", {}).get("url")
+    urls = {record["identity"]["resolved_url"]}
+    if "results" in record:
+        urls.add(record["results"]["url"])
+    aliases = {normalize_identity(name) for name in record.get("pollster_aliases", ())}
+    window = record["identity"].get("survey_metadata", {})
     existing = {}
     for event in events:
         event_id = event["event_id"]
+        same_wave = (
+            aliases
+            and normalize_identity(event["pollster"]).partition(" pour ")[0] in aliases
+            and event["fieldwork_start"] == window.get("fieldwork_start")
+            and event["fieldwork_end"] == window.get("fieldwork_end")
+        )
         bound = event_id in expected or event.get("official_notice_id") == notice_id
-        urls = {official_url}
-        if published_url:
-            urls.add(published_url)
-        if not bound and event["source_url"] not in urls:
+        if not bound and not same_wave and event["source_url"] not in urls:
             continue
         if (event_id in existing or event_id not in expected
             or canonical_digest(event) != expected[event_id]["event_sha256"]):
