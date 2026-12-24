@@ -6,6 +6,7 @@ to retained PDF bytes. Existing objects are verified without rewriting them.
 
 import hashlib
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -176,6 +177,24 @@ def review_population_rows(bases, language):
             for key, translations in labels.items() if key in bases]
 
 
+def exact_official_document(event):
+    """Project provenance attached by an exact official documentary parser."""
+    if "official_notice_content_sha256" not in event:
+        return None
+    bases = event["respondent_bases"]
+    page = event["official_notice_page"]
+    if (not re.fullmatch(r"[0-9a-f]{64}", event["official_notice_content_sha256"])
+            or type(page) is not int or page < 1
+            or event["official_notice_url"] != event["source_url"]
+            or event["sample_scope"] != "registered_voters"
+            or set(bases) != {"adults", "registered_voters", "expressed_certain_voters"}
+            or any(type(value) is not int for value in bases.values())
+            or not 0 < bases["expressed_certain_voters"] <= bases["registered_voters"] == event["sample_size"] <= bases["adults"]):
+        raise ValueError(f"invalid documentary populations or provenance for {event['event_id']}")
+    return {"notice_id": event["official_notice_id"], "url": event["official_notice_url"],
+            "page": page, "bases": bases}
+
+
 @lru_cache(maxsize=1)
 def published_runoff_documents():
     """Attach documentary populations to authenticated published runoff IDs."""
@@ -185,10 +204,12 @@ def published_runoff_documents():
     for event in runoff:
         key = event["event_id"]
         binding = bindings.get(key)
+        if binding is not None and canonical_digest(event) != binding["event_sha256"]:
+            raise ValueError(f"reviewed runoff observation changed: {key}")
+        if binding is None:
+            binding = exact_official_document(event)
         if binding is None:
             continue
-        if canonical_digest(event) != binding["event_sha256"]:
-            raise ValueError(f"reviewed runoff observation changed: {key}")
         result[key] = {
             "url": f'{binding["url"]}#page={binding["page"]}',
             "populations": {language: review_population_rows(binding["bases"], language)

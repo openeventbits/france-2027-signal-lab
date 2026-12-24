@@ -39,6 +39,8 @@ jobs:
                   'commission_notice_discovery.py', 'commission_notice_coverage.py',
                   'reviewed_commission_waves.py', 'fr27_reviewed_commission_waves.json',
                   'test_reviewed_cluster17_source_retention.py', 'test_reviewed_commission_waves.py',
+                  'harris_commission_ingestion.py', 'polling_workflow_summary.py',
+                  'test_harris_commission_ingestion.py', 'test_polling_workflow_summary.py',
               },
               'news': {
                   'build_agenda_live_projection.py', 'build_issue_live_projection.py',
@@ -74,7 +76,9 @@ jobs:
 
       - name: Polls historical retention and extraction-loss controls
         if: steps.modules.outputs.polls == 'true'
-        run: python -B -m unittest -v test_reviewed_cluster17_source_retention test_reviewed_commission_waves
+        run: >-
+          python -B -m unittest -v test_reviewed_cluster17_source_retention test_reviewed_commission_waves
+          test_harris_commission_ingestion test_polling_workflow_summary
 
       - name: News projection and UTC-boundary controls
         if: steps.modules.outputs.news == 'true'
