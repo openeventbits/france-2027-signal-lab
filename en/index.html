@@ -2,6 +2,7 @@
 <html lang="en" data-site-root="/" data-i18n-document-title="page.france_2027_signal_lab_source_linked_election_signals">
 <head>
   <base href="/">
+  <script src="/assets/fr27-election-calendar.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Source-linked polling, election news, candidate coverage and fact checks for France's 2027 presidential race. No averages, no forecast, no voting advice.">
@@ -7384,7 +7385,7 @@
           <a href="/en/" data-fr27-language="en" lang="en" hreflang="en" aria-label="English">EN</a>
         </nav>
         <div class="masthead-countdown" id="masthead-countdown" data-clock-target="first" data-i18n-aria-label="dashboard.first_round_election_countdown" aria-label="First-round election countdown" data-i18n-fr27-tooltip="masthead_freshness.loading" data-fr27-tooltip="Loading snapshot and evidence freshness" aria-describedby="election-date-status" tabindex="0">
-          <span id="election-date-status" class="visually-hidden">First round announced for 18 April and second round for 2 May 2027. The decree convening voters will set the dates.</span>
+          <span id="election-date-status" class="visually-hidden">First round announced for 11 April and, if required, second round for 25 April 2027. The decree convening voters will set the dates.</span>
           <span class="masthead-countdown-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" focusable="false">
               <rect x="4" y="6" width="16" height="14" rx="2"></rect>
@@ -7400,7 +7401,7 @@
                 <span class="masthead-countdown-label">to first round</span>
               </div>
               <div class="masthead-countdown-date">
-                <span>18 Apr 2027 · announced date</span>
+                <span>11 Apr 2027 · announced date</span>
                 <span class="fr27-tooltip-mark masthead-countdown-tooltip-mark" aria-hidden="true">i</span>
               </div>
             </div>
@@ -11762,40 +11763,6 @@
     }
 
 
-    const electionClockTargets = Object.freeze([
-      {
-        key: "sponsorship",
-        label: "Candidate sponsorship deadline",
-        year: 2027,
-        month: 3,
-        day: 12,
-        absoluteLabel: "12 Mar 2027 · 18:00 Paris",
-        cutoffUtc: Date.UTC(2027, 2, 12, 17, 0),
-        sourceUrl: "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000684037",
-        sourceLabel: "Law 62-1292 · Art. 3"
-      },
-      {
-        key: "first",
-        label: "First round",
-        year: 2027,
-        month: 4,
-        day: 18,
-        absoluteLabel: "18 Apr 2027",
-        sourceUrl: "https://www.elysee.fr/emmanuel-macron/2026/07/01/compte-rendu-du-conseil-des-ministres-du-mercredi-1er-juillet-2026",
-        sourceLabel: "Élysée · 1 Jul 2026"
-      },
-      {
-        key: "second",
-        label: "Second round if required",
-        year: 2027,
-        month: 5,
-        day: 2,
-        absoluteLabel: "2 May 2027",
-        sourceUrl: "https://www.elysee.fr/emmanuel-macron/2026/07/01/compte-rendu-du-conseil-des-ministres-du-mercredi-1er-juillet-2026",
-        sourceLabel: "Élysée · 1 Jul 2026"
-      }
-    ]);
-
     function electionClockTargetLabel(target) {
       if (target.key === "sponsorship") {
         return translate(
@@ -11813,12 +11780,7 @@
     }
 
     function electionClockAbsoluteLabel(target) {
-      const iso = [
-        target.year,
-        String(target.month).padStart(2, "0"),
-        String(target.day).padStart(2, "0")
-      ].join("-");
-      const dateLabel = formatContextDate(iso);
+      const dateLabel = formatContextDate(target.date);
       return target.key === "sponsorship"
         ? dateLabel + " · 18:00 Paris"
         : dateLabel + " · " + translate("election_clock.announced_date", "date annoncée");
@@ -11844,35 +11806,7 @@
     }
 
     function getElectionClockSnapshot(now = new Date()) {
-      const parisParts = Object.fromEntries(
-        new Intl.DateTimeFormat("en-GB", {
-          timeZone: "Europe/Paris",
-          year: "numeric",
-          month: "numeric",
-          day: "numeric",
-          hour: "numeric",
-          minute: "numeric",
-          hourCycle: "h23"
-        }).formatToParts(now).filter(part => part.type !== "literal").map(part => [part.type, Number(part.value)])
-      );
-      const parisTodayUtc = Date.UTC(parisParts.year, parisParts.month - 1, parisParts.day);
-      return {
-        parisParts,
-        targets: electionClockTargets.map(target => {
-          const targetUtc = Date.UTC(target.year, target.month - 1, target.day);
-          const isTargetDay = targetUtc === parisTodayUtc;
-          const held = target.key === "sponsorship"
-            ? now.getTime() >= target.cutoffUtc
-            : parisTodayUtc > targetUtc;
-          const daysRemaining = Math.max(0, Math.ceil((targetUtc - parisTodayUtc) / 86400000));
-          const status = held
-            ? target.key === "sponsorship" ? "CLOSED" : electionClockStatusLabel({ ...target, held })
-            : isTargetDay
-              ? target.key === "sponsorship" ? "TODAY" : electionClockStatusLabel({ ...target, isTargetDay })
-              : daysRemaining + " " + (daysRemaining === 1 ? "day" : "days");
-          return { ...target, held, isTargetDay, daysRemaining, status };
-        })
-      };
+      return { targets: globalThis.FR27ElectionCalendar.snapshot(now) };
     }
 
     function renderElectionClock() {
@@ -11891,7 +11825,7 @@
               const date = new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-US", {
                 dateStyle: "long",
                 timeZone: "UTC"
-              }).format(Date.UTC(target.year, target.month - 1, target.day));
+              }).format(new Date(target.date + "T00:00:00Z"));
               countdownLabel.dataset.fr27Tooltip = translate(
                 "election_clock.first_round_date_tooltip",
                 "{date} — Announced first-round date, pending the official decree convening voters.",
@@ -15163,8 +15097,11 @@
     renderMastheadMetadata();
     renderWhatChanged();
     renderContextStrip();
-    renderElectionClock();
-    setInterval(renderElectionClock, 60 * 60 * 1000);
+    if (globalThis.FR27ElectionCalendar) {
+      globalThis.FR27ElectionCalendar.watch(renderElectionClock);
+    } else {
+      renderElectionClock();
+    }
     loadPublicationManifest();
     loadClosestRunoff();
     loadRecentChanges();

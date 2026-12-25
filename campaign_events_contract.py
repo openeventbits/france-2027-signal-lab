@@ -32,6 +32,7 @@ __all__ = [
     "campaign_event_id",
     "normalize_campaign_event_observations",
     "normalize_campaign_events_artifact",
+    "require_paris_datetime",
     "serialize_campaign_events",
     "validate_campaign_events_artifact",
 ]
@@ -246,7 +247,7 @@ def _require_utc_timestamp(value: Any, context: str) -> datetime:
     return parsed
 
 
-def _require_paris_datetime(value: Any, context: str) -> datetime:
+def require_paris_datetime(value: Any, context: str) -> datetime:
     if not isinstance(value, str) or not _OFFSET_TIMESTAMP.fullmatch(value):
         _fail(
             f"{context} must be RFC 3339 with seconds and an explicit UTC offset"
@@ -647,7 +648,7 @@ def _normalize_scheduled_values(
     if precision == "date":
         start = _require_date(start_value, f"{context}.scheduled_start")
     else:
-        start = _require_paris_datetime(start_value, f"{context}.scheduled_start")
+        start = require_paris_datetime(start_value, f"{context}.scheduled_start")
 
     scheduled_end = None
     if "scheduled_end" in event:
@@ -655,7 +656,7 @@ def _normalize_scheduled_values(
         if precision == "date":
             end = _require_date(scheduled_end, f"{context}.scheduled_end")
         else:
-            end = _require_paris_datetime(
+            end = require_paris_datetime(
                 scheduled_end,
                 f"{context}.scheduled_end",
             )

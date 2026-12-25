@@ -634,23 +634,23 @@ class CampaignEventsContractTests(unittest.TestCase):
     def test_default_production_registry_accepts_official_milestone(self):
         evidence = [
             {
-                "source_id": "interieur-presidential-calendar",
-                "source_url": "https://www.elections.interieur.gouv.fr/scrutins/lelection-presidentielle",
-                "source_publisher": "Ministère de l’Intérieur",
+                "source_id": "elysee-presidential-calendar",
+                "source_url": "https://www.elysee.fr/emmanuel-macron/2026/12/23/communique-de-presse-1",
+                "source_publisher": "Élysée",
                 "source_type": "official_unstructured",
-                "evidence_type": "official_rule_derivation",
+                "evidence_type": "explicit_schedule",
             },
             {
-                "source_id": "vie-publique-presidential-calendar",
-                "source_url": "https://www.vie-publique.fr/en-bref/303896-election-presidentielle-2027-les-dates-sont-connues",
-                "source_publisher": "Vie publique",
+                "source_id": "service-public-presidential-calendar",
+                "source_url": "https://www.service-public.gouv.fr/particuliers/actualites/A15053",
+                "source_publisher": "Service Public",
                 "source_type": "official_unstructured",
-                "evidence_type": "official_rule_derivation",
+                "evidence_type": "explicit_schedule",
             },
         ]
         event = institutional_event(
             event_key="presidential-2027-first-round",
-            scheduled_start="2027-04-18",
+            scheduled_start="2027-04-11",
             evidence=evidence,
         )
         normalized = normalize_campaign_events_artifact(
@@ -658,7 +658,7 @@ class CampaignEventsContractTests(unittest.TestCase):
         )
         self.assertEqual(
             normalized["institutional_milestones"][0]["scheduled_start"],
-            "2027-04-18",
+            "2027-04-11",
         )
 
     def test_unknown_and_disabled_sources_are_rejected(self):

@@ -621,7 +621,7 @@
     "election_clock.announced_date": "date annoncée",
     "election_clock.announced_date_passed": "DATE ANNONCÉE PASSÉE",
     "election_clock.announced_voting_day": "JOUR DE SCRUTIN ANNONCÉ",
-    "election_clock.candidate_sponsorship_deadline": "Date limite de présentation des candidatures",
+    "election_clock.candidate_sponsorship_deadline": "Date limite des parrainages",
     "election_clock.closed": "ÉCHUE",
     "election_clock.days_remaining": "{count} {count, plural, one {jour} other {jours}}",
     "election_clock.first_round": "1er tour",

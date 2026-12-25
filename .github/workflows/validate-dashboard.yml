@@ -35,6 +35,7 @@ jobs:
           python -B -m unittest -v test_poll_scope
           node test_poll_scope.js
           node test_poll_source_projection.js
+          node test_election_calendar.js
 
       - name: Validate standalone frontend and release contracts
         run: >-

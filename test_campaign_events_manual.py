@@ -335,7 +335,7 @@ class CampaignEventsManualTests(unittest.TestCase):
         )
         self.assertEqual(
             [seed["event_type"] for seed in seeds["seeds"]],
-            ["first_round", "second_round"],
+            ["first_round", "second_round", "sponsorship_deadline"],
         )
         tracked = json.loads(
             (ROOT / "campaign_events.json").read_text(encoding="utf-8")

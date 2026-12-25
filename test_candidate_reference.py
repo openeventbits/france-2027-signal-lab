@@ -2212,7 +2212,7 @@ class CandidateReferenceTests(unittest.TestCase):
             'id="fr27-hud-paris-time"',
             'id="fr27-hud-paris-date"',
             'id="fr27-hud-countdown-days"',
-            'datetime="2027-04-18"',
+            'datetime="2027-04-11"',
             'id="fr27-hud-domains-value"',
             'id="fr27-hud-polls-value"',
             'href="https://france2027.app/"',

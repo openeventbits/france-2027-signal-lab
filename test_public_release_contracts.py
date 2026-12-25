@@ -40,7 +40,7 @@ class PublicReleaseContracts(unittest.TestCase):
         registry = json.loads((ROOT / "route_registry.json").read_bytes())
         clocks = set()
         for route in registry["routes"]:
-            if route["family"] not in {"core", "polls", "candidates", "agenda", "issues"}:
+            if route["family"] not in {"core", "polls", "candidates", "agenda", "issues", "analysis"}:
                 continue
             document = html.fromstring((ROOT / route["source_file"]).read_text(encoding="utf-8"))
             nodes = document.xpath(
@@ -53,13 +53,17 @@ class PublicReleaseContracts(unittest.TestCase):
                 self.assertIn(route["family"], {"core"})
                 continue
             clocks.add((route["family"], route["language"]))
+            self.assertIn("/assets/fr27-election-calendar.js", document.xpath("//script/@src"))
             for node in nodes:
                 with self.subTest(route=route["path"]):
                     text = node.text_content().casefold()
                     expected = "announced date" if route["language"] == "en" else "date annoncée"
                     self.assertIn(expected, text)
+                    self.assertIn("11 apr 2027" if route["language"] == "en" else "11 avr. 2027", text)
+                    if node.tag == "time":
+                        self.assertEqual(node.get("datetime"), "2027-04-11")
                     self.assertNotIn("date annoncée" if route["language"] == "en" else "announced date", text)
-        self.assertEqual(len(clocks), 10)
+        self.assertEqual(len(clocks), 12)
 
     def test_invalid_legacy_citations_never_appear_as_links_or_citation_metadata(self):
         self.assertEqual(len(UNAVAILABLE_EVIDENCE), 13)

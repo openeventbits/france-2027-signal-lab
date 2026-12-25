@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from fr27_section_launcher import ELECTION_DATE_COPY, FIRST_ROUND_DATE
 from introduction_links import ROUTES as INTRODUCTIONS, introduction_link
 from candidate_portraits import thumbnail_attributes
 from candidate_page_contract import (
@@ -102,7 +103,7 @@ COPY = {
         "countdown_aria": "Compte à rebours avant le premier tour",
         "countdown_unit": "jours",
         "countdown_label": "avant le premier tour",
-        "countdown_date": "18 avr. 2027",
+        "countdown_date": ELECTION_DATE_COPY["fr"][0],
         "portrait_alt": "Portrait illustré de {name}",
         "portrait_missing": "Portrait non disponible pour {name}",
     },
@@ -168,7 +169,7 @@ COPY = {
         "countdown_aria": "First-round election countdown",
         "countdown_unit": "days",
         "countdown_label": "before the first round",
-        "countdown_date": "18 Apr 2027",
+        "countdown_date": ELECTION_DATE_COPY["en"][0],
         "portrait_alt": "Illustrated portrait of {name}",
         "portrait_missing": "Portrait unavailable for {name}",
     },
@@ -582,7 +583,7 @@ def render_candidate_hud(
       <div class="fr27-app-hud-surface" id="fr27-app-hud-surface">
         <div class="fr27-app-hud-content fr27-linear-console" aria-hidden="false">
           <section class="fr27-linear-zone fr27-zone-live" aria-label="Heure de Paris"><div class="fr27-zone-meta"><span>PARIS</span><span>/ <span id="fr27-hud-paris-zone">UTC+2</span></span></div><div class="fr27-zone-main fr27-live-main"><time id="fr27-hud-paris-time" datetime="">--:--:--</time><span id="fr27-hud-paris-date">—</span></div></section>
-          <section class="fr27-linear-zone fr27-zone-countdown" aria-label="Compte à rebours électoral"><div class="fr27-zone-title">COMPTE À REBOURS</div><div class="fr27-zone-main fr27-countdown-main"><div class="fr27-countdown-value-row"><strong id="fr27-hud-countdown-days">—</strong><span class="fr27-countdown-unit">JOURS</span></div><time class="fr27-countdown-date" datetime="2027-04-18">18 AVR 2027</time></div></section>
+          <section class="fr27-linear-zone fr27-zone-countdown" aria-label="Compte à rebours électoral"><div class="fr27-zone-title">COMPTE À REBOURS</div><div class="fr27-zone-main fr27-countdown-main"><div class="fr27-countdown-value-row"><strong id="fr27-hud-countdown-days">—</strong><span class="fr27-countdown-unit">JOURS</span></div><time class="fr27-countdown-date" datetime="{FIRST_ROUND_DATE}">{ELECTION_DATE_COPY["fr"][0].upper().replace(".", "")}</time></div></section>
           <section class="fr27-linear-zone fr27-zone-infra" aria-label="Univers de sources et sondages"><div class="fr27-zone-infra-body"><div class="fr27-source-main">
             <div class="fr27-source-stat"><strong id="fr27-hud-domains-value">{domains}</strong><span class="fr27-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M4 12h16"></path><path d="M12 4c2.2 2.2 3.3 4.9 3.3 8s-1.1 5.8-3.3 8"></path><path d="M12 4c-2.2 2.2-3.3 4.9-3.3 8s1.1 5.8 3.3 8"></path></svg></span><span class="fr27-hud-label-with-info" id="fr27-hud-domains-info" data-fr27-tooltip="Domaines éditeurs approuvés configurés dans l’univers de sources {project_name}. Il s’agit du registre surveillé, pas du nombre d’éditeurs représentés dans les actualités électorales retenues." data-fr27-tooltip-affordance="term" tabindex="0">DOMAINES</span></div>
             <div class="fr27-source-stat"><strong id="fr27-hud-polls-value">—</strong><span class="fr27-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="9" cy="8.5" r="3"></circle><path d="M3.5 19c.6-3.3 2.4-5 5.5-5s4.9 1.7 5.5 5"></path><path d="M16 6.5a2.7 2.7 0 0 1 0 5.4"></path><path d="M15.5 14c2.7.3 4.2 1.8 4.8 4.5"></path></svg></span><span class="fr27-hud-label-with-info" id="fr27-hud-polls-info" data-fr27-tooltip="Paquets de sondages de premier tour distincts dans le corpus chargé, et non instituts. Les hypothèses partageant institut, dates de terrain et taille d’échantillon comptent pour un paquet." data-fr27-tooltip-affordance="term" tabindex="0">SONDAGES</span></div>
@@ -608,7 +609,7 @@ def render_candidate_hud(
       <div class="fr27-app-hud-surface" id="fr27-app-hud-surface">
         <div class="fr27-app-hud-content fr27-linear-console" aria-hidden="false">
           <section class="fr27-linear-zone fr27-zone-live" aria-label="Paris time"><div class="fr27-zone-meta"><span>PARIS</span><span>/ <span id="fr27-hud-paris-zone">UTC+2</span></span></div><div class="fr27-zone-main fr27-live-main"><time id="fr27-hud-paris-time" datetime="">--:--:--</time><span id="fr27-hud-paris-date">—</span></div></section>
-          <section class="fr27-linear-zone fr27-zone-countdown" aria-label="Election countdown"><div class="fr27-zone-title">COUNTDOWN</div><div class="fr27-zone-main fr27-countdown-main"><div class="fr27-countdown-value-row"><strong id="fr27-hud-countdown-days">—</strong><span class="fr27-countdown-unit">DAYS</span></div><time class="fr27-countdown-date" datetime="2027-04-18">18 APR 2027</time></div></section>
+          <section class="fr27-linear-zone fr27-zone-countdown" aria-label="Election countdown"><div class="fr27-zone-title">COUNTDOWN</div><div class="fr27-zone-main fr27-countdown-main"><div class="fr27-countdown-value-row"><strong id="fr27-hud-countdown-days">—</strong><span class="fr27-countdown-unit">DAYS</span></div><time class="fr27-countdown-date" datetime="{FIRST_ROUND_DATE}">{ELECTION_DATE_COPY["en"][0].upper()}</time></div></section>
           <section class="fr27-linear-zone fr27-zone-infra" aria-label="Source and polling universe"><div class="fr27-zone-infra-body"><div class="fr27-source-main">
             <div class="fr27-source-stat"><strong id="fr27-hud-domains-value">{domains}</strong><span class="fr27-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M4 12h16"></path><path d="M12 4c2.2 2.2 3.3 4.9 3.3 8s-1.1 5.8-3.3 8"></path><path d="M12 4c-2.2 2.2-3.3 4.9-3.3 8s1.1 5.8 3.3 8"></path></svg></span><span class="fr27-hud-label-with-info" id="fr27-hud-domains-info" data-fr27-tooltip="Approved publisher domains configured in the {project_name} source universe. This is the monitored source registry, not the number of publishers represented in accepted election news." data-fr27-tooltip-affordance="term" tabindex="0">DOMAINS</span></div>
             <div class="fr27-source-stat"><strong id="fr27-hud-polls-value">—</strong><span class="fr27-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="9" cy="8.5" r="3"></circle><path d="M3.5 19c.6-3.3 2.4-5 5.5-5s4.9 1.7 5.5 5"></path><path d="M16 6.5a2.7 2.7 0 0 1 0 5.4"></path><path d="M15.5 14c2.7.3 4.2 1.8 4.8 4.5"></path></svg></span><span class="fr27-hud-label-with-info" id="fr27-hud-polls-info" data-fr27-tooltip="Distinct first-round poll packages in the loaded poll corpus, not pollsters. Reported hypotheses sharing the same pollster, fieldwork dates and sample size count as one poll package." data-fr27-tooltip-affordance="term" tabindex="0">POLLS</span></div>

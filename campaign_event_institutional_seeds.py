@@ -9,6 +9,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from campaign_events_contract import CampaignEventsContractError, require_paris_datetime
 from campaign_event_sources import (
     CampaignEventSourceRegistryError,
     load_campaign_event_source_registry,
@@ -73,7 +74,7 @@ _UTC_TIMESTAMP = re.compile(
     re.ASCII,
 )
 _UTC = timezone.utc
-_EVENT_ORDER = {"first_round": 0, "second_round": 1}
+_EVENT_ORDER = {"first_round": 0, "second_round": 1, "sponsorship_deadline": 2}
 
 
 def _fail(message: str) -> None:
@@ -277,17 +278,23 @@ def normalize_campaign_event_institutional_seeds(
         if seed["lane"] != LANE:
             _fail(f"{context}.lane must be exactly {LANE}")
         event_type = seed["event_type"]
-        if event_type not in REQUIRED_EVENT_TYPES:
-            _fail(f"{context}.event_type must be an institutional round type")
+        if event_type not in _EVENT_ORDER:
+            _fail(f"{context}.event_type must be an institutional milestone type")
         if event_type in seen_types:
             _fail(f"duplicate event_type for presidential-2027: {event_type}")
         seen_types.add(event_type)
         title = _require_text(seed["title"], f"{context}.title")
-        scheduled_start = _require_date(
-            seed["scheduled_start"], f"{context}.scheduled_start"
-        )
-        if seed["time_precision"] != "date":
-            _fail(f"{context}.time_precision must be exactly 'date'")
+        scheduled_start = seed["scheduled_start"]
+        time_precision = "datetime" if event_type == "sponsorship_deadline" else "date"
+        if seed["time_precision"] != time_precision:
+            _fail(f"{context}.time_precision must be exactly {time_precision!r}")
+        if time_precision == "datetime":
+            try:
+                require_paris_datetime(scheduled_start, f"{context}.scheduled_start")
+            except CampaignEventsContractError as error:
+                raise CampaignEventInstitutionalSeedError(str(error)) from error
+        else:
+            _require_date(scheduled_start, f"{context}.scheduled_start")
         if seed["timezone"] != TIMEZONE:
             _fail(f"{context}.timezone must be exactly {TIMEZONE}")
         if seed["status"] not in STATUSES:
@@ -311,7 +318,7 @@ def normalize_campaign_event_institutional_seeds(
                 "event_type": event_type,
                 "title": title,
                 "scheduled_start": scheduled_start,
-                "time_precision": "date",
+                "time_precision": time_precision,
                 "timezone": TIMEZONE,
                 "status": seed["status"],
                 "status_as_of": status_as_of,
@@ -320,9 +327,9 @@ def normalize_campaign_event_institutional_seeds(
                 "evidence": evidence,
             }
         )
-    if seen_types != REQUIRED_EVENT_TYPES:
+    if not REQUIRED_EVENT_TYPES <= seen_types:
         _fail(
-            "seeds must contain exactly first_round and second_round; "
+            "seeds must contain first_round and second_round; "
             f"actual={sorted(seen_types)}"
         )
     normalized.sort(

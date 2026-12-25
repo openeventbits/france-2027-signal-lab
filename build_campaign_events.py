@@ -17,6 +17,7 @@ from campaign_event_attribution import CandidateAttributionConfigurationError
 from campaign_event_institutional_seeds import (
     CampaignEventInstitutionalSeedError,
     load_campaign_event_institutional_seeds,
+    validate_campaign_event_institutional_seeds,
 )
 from campaign_events_manual import normalize_campaign_events_manual
 from campaign_event_updates_manual import load_campaign_event_updates_manual
@@ -1095,12 +1096,13 @@ def build_campaign_events_artifact(
     else:
         if seed_payload is None:
             raise BuildCampaignEventsError("institutional seeds are required")
-        seeds = seed_payload.get("seeds")
-        if not isinstance(seeds, list) or len(seeds) != 2:
-            raise BuildCampaignEventsError(
-                "production build requires exactly two institutional seeds"
+        try:
+            validate_campaign_event_institutional_seeds(
+                seed_payload, source_registry_path=source_registry_path
             )
-        milestones = [_transform_seed(seed) for seed in seeds]
+        except CampaignEventInstitutionalSeedError as error:
+            raise BuildCampaignEventsError(str(error)) from error
+        milestones = [_transform_seed(seed) for seed in seed_payload["seeds"]]
 
     dynamic_events = [] if campaign_events is None else campaign_events
     updates = [] if event_watch is None else event_watch
