@@ -19,7 +19,7 @@ from poll_source_tables import (load_source_tables, published_source_pages,
                                 public_source_pdf, render_source_card, source_table_for_wave)
 from urllib.parse import urlparse
 
-from fr27_section_launcher import ASSETS as SECTION_LAUNCHER_ASSETS, prepare_section_header
+from fr27_section_launcher import ASSETS as SECTION_LAUNCHER_ASSETS, ELECTION_CALENDAR_ASSET, prepare_section_header
 
 
 ROOT = Path(__file__).resolve().parent
@@ -879,6 +879,7 @@ def render_document(*, language, head, content, asset_prefix, header, footer,
   <link rel="stylesheet" href="{asset_prefix}/poll-page.css">
 
 {structured_metadata}  <script src="{asset_prefix}/fr27-ui.js" defer></script>
+{ELECTION_CALENDAR_ASSET}
   <script src="{asset_prefix}/poll-page.js" defer></script>
 {SECTION_LAUNCHER_ASSETS}
 </head>

@@ -17,7 +17,7 @@ from typing import Any
 
 import agenda_page_contract
 from live_hub_markup import live_hub_markup
-from fr27_section_launcher import ASSETS as SECTION_LAUNCHER_ASSETS, prepare_section_header
+from fr27_section_launcher import ASSETS as SECTION_LAUNCHER_ASSETS, ELECTION_CALENDAR_ASSET, prepare_section_header
 
 from agenda_page_contract import (
     AgendaPageContractError,
@@ -211,6 +211,7 @@ def _head(
   <link rel="stylesheet" href="/assets/agenda.css">
   {json_ld}
   <script src="/assets/fr27-ui.js" defer></script>
+{ELECTION_CALENDAR_ASSET}
   <script src="/assets/poll-page.js" defer></script>
   <script src="/assets/agenda.js" defer></script>
 {SECTION_LAUNCHER_ASSETS}

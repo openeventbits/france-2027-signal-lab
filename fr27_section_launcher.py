@@ -21,34 +21,30 @@ FAMILIES = (
     ("agenda", ("AGENDA", "/agenda/"), ("AGENDA", "/en/agenda/")),
     ("analysis", ("ANALYSES", "/analyses/"), ("ANALYSIS", "/en/analysis/")),
 )
+FIRST_ROUND_DATE = "2027-04-11"
 ELECTION_DATE_COPY = {
-    "fr": ("18 avr. 2027", "date annoncée", "Le décret de convocation fixera les dates du scrutin."),
-    "en": ("18 Apr 2027", "announced date", "The decree convening voters will set the voting dates."),
+    "fr": ("11 avr. 2027", "date annoncée", "Le décret de convocation fixera les dates du scrutin."),
+    "en": ("11 Apr 2027", "announced date", "The decree convening voters will set the voting dates."),
 }
 
 
 def qualify_election_countdowns(document: str, language: str) -> str:
-    """Qualify each rendered family clock, including the no-script shell."""
+    """Qualify the family clocks and refresh inherited date attributes."""
     date, status, legal = ELECTION_DATE_COPY[language]
-    for pattern in (
-        r'(<div class="candidate-countdown-date">)<span>[^<]*</span>',
-        r'(<time class="fr27-countdown-date" datetime="2027-04-18">)[^<]*</time>',
-    ):
-        def render(match):
-            opening = re.sub(r' aria-label="[^"]*"', "", match[1])
-            text = f"{date} · {status}"
-            if opening.startswith("<time"):
-                return f'{opening[:-1]} aria-label="{text}. {legal}">{text}</time>'
-            return f'{opening}<span aria-label="{text}. {legal}">{text}</span>'
-        # Discard a previously rendered aria-label so the adapter is idempotent.
-        if pattern.startswith("(<time"):
-            pattern = pattern.replace('2027-04-18">', '2027-04-18"(?: aria-label="[^"]*")?>')
-        else:
-            pattern = pattern.replace('<span>', '<span(?: aria-label="[^"]*")?>')
-        document = re.sub(pattern, render, document)
-    return document
+    label = f"{date} · {status}"
+    document = re.sub(
+        r'(<div class="candidate-countdown-date">)<span(?: aria-label="[^"]*")?>[^<]*</span>',
+        lambda match: f'{match[1]}<span aria-label="{label}. {legal}">{label}</span>',
+        document,
+    )
+    return re.sub(
+        r'<time class="fr27-countdown-date" datetime="[^"]*"(?: aria-label="[^"]*")?>[^<]*</time>',
+        f'<time class="fr27-countdown-date" datetime="{FIRST_ROUND_DATE}" '
+        f'aria-label="{label}. {legal}">{label}</time>',
+        document,
+    )
 
-
+ELECTION_CALENDAR_ASSET = '  <script src="/assets/fr27-election-calendar.js" defer></script>'
 ANALYTICS = '  <script src="/assets/fr27-analytics.js" defer></script>'
 ASSETS = '''  <link rel="stylesheet" href="/assets/fr27-section-launcher.css">
   <script src="/assets/fr27-section-launcher.js" defer></script>''' + '\n' + ANALYTICS
@@ -166,6 +162,13 @@ def install_section_launcher(document: str, language: str) -> str:
     if "fr27-analytics.js" not in document:
         anchor = '<script src="/assets/fr27-section-launcher.js" defer></script>'
         document = document.replace(anchor, anchor + "\n" + ANALYTICS, 1)
+    is_dashboard = urlsplit(canonical[1]).path in {"/", "/en/"}
+    calendar_asset = ELECTION_CALENDAR_ASSET.replace(" defer", "") if is_dashboard else ELECTION_CALENDAR_ASSET
+    if '/assets/fr27-election-calendar.js"' not in document:
+        document = document.replace('<head>', f'<head>\n{calendar_asset}', 1)
+    elif is_dashboard:
+        # The dashboard clock is initialized by an inline script.
+        document = document.replace(ELECTION_CALENDAR_ASSET, calendar_asset, 1)
     return qualify_election_countdowns(document, language)
 
 

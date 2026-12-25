@@ -154,13 +154,13 @@ class BuildCampaignEventsTests(unittest.TestCase):
         source.update(changes)
         return self.write_json("changed-sources.json", payload)
 
-    def assert_two_milestones(self, artifact):
+    def assert_institutional_milestones(self, artifact):
         self.assertEqual(
             [
                 event["event_type"]
                 for event in artifact["institutional_milestones"]
             ],
-            ["first_round", "second_round"],
+            ["sponsorship_deadline", "first_round", "second_round"],
         )
     def assert_last_good(self, action):
         sentinel = b'{"last_good":true}\n'
@@ -181,7 +181,7 @@ class BuildCampaignEventsTests(unittest.TestCase):
             manual_update_payload(*updates),
         )
 
-    def test_empty_manual_input_publishes_two_milestones(self):
+    def test_empty_manual_input_publishes_institutional_milestones(self):
         path = self.write_manual_events()
         updates_path = self.write_manual_updates()
         artifact = self.build(
@@ -190,7 +190,7 @@ class BuildCampaignEventsTests(unittest.TestCase):
         )
         self.assertEqual(artifact["campaign_events"], [])
         self.assertEqual(artifact["event_watch"], [])
-        self.assert_two_milestones(artifact)
+        self.assert_institutional_milestones(artifact)
         validate_campaign_events_artifact(artifact)
 
     def test_builder_embeds_public_event_watch_from_same_manual_snapshot(self):
@@ -247,7 +247,7 @@ class BuildCampaignEventsTests(unittest.TestCase):
         )
         self.assertEqual(
             artifact["data_as_of"],
-            update["observed_at"],
+            max(update["observed_at"], *(item["last_verified_at"] for item in artifact["institutional_milestones"])),
         )
         validate_campaign_events_artifact(artifact)
 
@@ -364,7 +364,7 @@ class BuildCampaignEventsTests(unittest.TestCase):
         event = manual_event(participants=["David Lisnard"])
         artifact = self.build(manual_events_path=self.write_manual_events(event))
         published = artifact["campaign_events"][0]
-        self.assert_two_milestones(artifact)
+        self.assert_institutional_milestones(artifact)
         self.assertEqual(published["event_key"], event["event_key"])
         self.assertEqual(published["event_id"], campaign_event_id("campaign_events", event["event_key"]))
         self.assertEqual(published["candidate_ids"], ["david-lisnard"])
@@ -1288,21 +1288,22 @@ class BuildCampaignEventsTests(unittest.TestCase):
 
 
 
-    def test_successful_two_milestone_build(self):
+    def test_successful_institutional_milestone_build(self):
         artifact = self.build()
         self.assertEqual(artifact["generated_at"], GENERATED_AT)
-        self.assertEqual(artifact["data_as_of"], "2026-08-01T00:00:00Z")
+        self.assertEqual(artifact["data_as_of"], "2026-12-25T00:00:00Z")
         self.assertEqual(artifact["campaign_events"], [])
-        self.assertEqual(len(artifact["institutional_milestones"]), 2)
+        self.assertEqual(len(artifact["institutional_milestones"]), 3)
         milestones = artifact["institutional_milestones"]
         self.assertEqual(
             [(item["event_type"], item["scheduled_start"]) for item in milestones],
-            [("first_round", "2027-04-18"), ("second_round", "2027-05-02")],
+            [("sponsorship_deadline", "2027-03-05T18:00:00+01:00"),
+             ("first_round", "2027-04-11"), ("second_round", "2027-04-25")],
         )
         for item in milestones:
             self.assertEqual(item["candidate_ids"], [])
             self.assertEqual(item["candidate_names"], [])
-            self.assertEqual(item["time_precision"], "date")
+            self.assertEqual(item["time_precision"], "datetime" if item["event_type"] == "sponsorship_deadline" else "date")
             self.assertEqual(item["timezone"], "Europe/Paris")
             self.assertEqual(item["status"], "scheduled")
             self.assertEqual(item["evidence_status"], "verified")
@@ -1319,6 +1320,10 @@ class BuildCampaignEventsTests(unittest.TestCase):
             [
                 campaign_event_id(
                     "institutional_milestones",
+                    "presidential-2027-sponsorship-deadline",
+                ),
+                campaign_event_id(
+                    "institutional_milestones",
                     "presidential-2027-first-round",
                 ),
                 campaign_event_id(
@@ -1333,16 +1338,15 @@ class BuildCampaignEventsTests(unittest.TestCase):
         for item in artifact["institutional_milestones"]:
             self.assertEqual(
                 [record["source_id"] for record in item["evidence"]],
-                [
-                    "interieur-presidential-calendar",
-                    "vie-publique-presidential-calendar",
-                ],
+                ["vie-publique-presidential-sponsorship", "legifrance-presidential-sponsorship"]
+                if item["event_type"] == "sponsorship_deadline"
+                else ["service-public-presidential-calendar", "elysee-presidential-calendar"],
             )
-            self.assertTrue(
-                all(
-                    record["evidence_type"] == "official_rule_derivation"
-                    for record in item["evidence"]
-                )
+            self.assertEqual(
+                [record["evidence_type"] for record in item["evidence"]],
+                ["explicit_schedule", "official_rule_derivation"]
+                if item["event_type"] == "sponsorship_deadline"
+                else ["explicit_schedule", "explicit_schedule"],
             )
 
     def test_repeated_build_is_byte_identical(self):

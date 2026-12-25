@@ -66,12 +66,14 @@ class CampaignEventSourceRegistryTests(unittest.TestCase):
         self.assertEqual(
             [source["source_id"] for source in loaded["sources"]],
             [
-                "interieur-presidential-calendar",
+                "elysee-presidential-calendar",
                 "la-lettre-expansion-agenda",
+                "legifrance-presidential-sponsorship",
                 "nouvelle-energie-agenda",
                 "rn-agenda",
+                "service-public-presidential-calendar",
                 "tf1-lci-debates",
-                "vie-publique-presidential-calendar",
+                "vie-publique-presidential-sponsorship",
             ],
         )
         rn_source = next(
@@ -82,10 +84,10 @@ class CampaignEventSourceRegistryTests(unittest.TestCase):
             loaded["sources"],
             [
                 {
-                    "source_id": "interieur-presidential-calendar",
-                    "publisher": "Ministère de l’Intérieur",
+                    "source_id": "elysee-presidential-calendar",
+                    "publisher": "Élysée",
                     "source_type": "official_unstructured",
-                    "url": "https://www.elections.interieur.gouv.fr/scrutins/lelection-presidentielle",
+                    "url": "https://www.elysee.fr/emmanuel-macron/2026/12/23/communique-de-presse-1",
                     "allowed_lanes": ["institutional_milestones"],
                     "allowed_event_types": ["first_round", "second_round"],
                     "enabled": True,
@@ -110,6 +112,18 @@ class CampaignEventSourceRegistryTests(unittest.TestCase):
                         "attribution_policy": "multi_candidate_explicit",
                         "collector_family": "la-lettre-expansion",
                     },
+                },
+                {
+                    "source_id": "legifrance-presidential-sponsorship",
+                    "publisher": "Légifrance",
+                    "source_type": "official_unstructured",
+                    "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000052081106",
+                    "allowed_lanes": ["institutional_milestones"],
+                    "allowed_event_types": ["sponsorship_deadline"],
+                    "enabled": True,
+                    "required": True,
+                    "refresh_class": "manual",
+                    "zero_result_valid": False,
                 },
                 {
                     "source_id": "nouvelle-energie-agenda",
@@ -157,6 +171,18 @@ class CampaignEventSourceRegistryTests(unittest.TestCase):
                     },
                 },
                 {
+                    "source_id": "service-public-presidential-calendar",
+                    "publisher": "Service Public",
+                    "source_type": "official_unstructured",
+                    "url": "https://www.service-public.gouv.fr/particuliers/actualites/A15053",
+                    "allowed_lanes": ["institutional_milestones"],
+                    "allowed_event_types": ["first_round", "second_round"],
+                    "enabled": True,
+                    "required": True,
+                    "refresh_class": "manual",
+                    "zero_result_valid": False,
+                },
+                {
                     "source_id": "tf1-lci-debates",
                     "publisher": "TF1 Info",
                     "source_type": "reliable_media",
@@ -175,12 +201,12 @@ class CampaignEventSourceRegistryTests(unittest.TestCase):
                     },
                 },
                 {
-                    "source_id": "vie-publique-presidential-calendar",
+                    "source_id": "vie-publique-presidential-sponsorship",
                     "publisher": "Vie publique",
                     "source_type": "official_unstructured",
-                    "url": "https://www.vie-publique.fr/en-bref/303896-election-presidentielle-2027-les-dates-sont-connues",
+                    "url": "https://www.vie-publique.fr/eclairage/23872-parrainage-des-candidats-la-presidentielle-les-500-signatures",
                     "allowed_lanes": ["institutional_milestones"],
-                    "allowed_event_types": ["first_round", "second_round"],
+                    "allowed_event_types": ["sponsorship_deadline"],
                     "enabled": True,
                     "required": True,
                     "refresh_class": "manual",
@@ -704,12 +730,14 @@ class CampaignEventSourceRegistryTests(unittest.TestCase):
         self.assertEqual(
             [source["source_id"] for source in loaded["sources"]],
             [
-                "interieur-presidential-calendar",
+                "elysee-presidential-calendar",
                 "la-lettre-expansion-agenda",
+                "legifrance-presidential-sponsorship",
                 "nouvelle-energie-agenda",
                 "rn-agenda",
+                "service-public-presidential-calendar",
                 "tf1-lci-debates",
-                "vie-publique-presidential-calendar",
+                "vie-publique-presidential-sponsorship",
             ],
         )
 

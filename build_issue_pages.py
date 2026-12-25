@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from fr27_section_launcher import ASSETS as SECTION_LAUNCHER_ASSETS, prepare_section_header
+from fr27_section_launcher import ASSETS as SECTION_LAUNCHER_ASSETS, ELECTION_CALENDAR_ASSET, prepare_section_header
 
 from build_poll_pages import (
     _site_favicon_link,
@@ -221,6 +221,7 @@ def _head(
   <link rel="stylesheet" href="/assets/issues.css">
   {structured_markup}
   <script src="/assets/fr27-ui.js" defer></script>
+{ELECTION_CALENDAR_ASSET}
   <script src="/assets/poll-page.js" defer></script>
   <script src="/assets/issues.js" defer></script>
 {SECTION_LAUNCHER_ASSETS}

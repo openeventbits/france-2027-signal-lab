@@ -36,10 +36,10 @@
       feature.querySelector("a").textContent = article.title;
     }
     document.querySelector(".masthead-countdown-date span").textContent = fr
-      ? "18 avr. 2027 · date annoncée" : "18 Apr 2027 · announced date";
+      ? "11 avr. 2027 · date annoncée" : "11 Apr 2027 · announced date";
     document.getElementById("election-date-status").textContent = fr
-      ? "Premier tour annoncé le 18 avril et second tour le 2 mai 2027. Le décret de convocation fixera les dates."
-      : "First round announced for 18 April and second round for 2 May 2027. The decree convening voters will set the dates.";
+      ? "Premier tour annoncé le 11 avril et, si nécessaire, second tour le 25 avril 2027. Le décret de convocation fixera les dates."
+      : "First round announced for 11 April and, if required, second round for 25 April 2027. The decree convening voters will set the dates.";
     document.querySelector(".hypothesis-label").textContent = labels.scenario;
     document.querySelectorAll("#race-poll-tabs,#bars").forEach(node =>
       node.setAttribute("aria-label", labels.reported_scores));

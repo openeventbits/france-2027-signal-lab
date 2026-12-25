@@ -57,19 +57,20 @@ class CampaignEventInstitutionalSeedTests(unittest.TestCase):
             [
                 "presidential-2027-first-round",
                 "presidential-2027-second-round",
+                "presidential-2027-sponsorship-deadline",
             ],
         )
         self.assertEqual(
             [seed["event_type"] for seed in payload["seeds"]],
-            ["first_round", "second_round"],
+            ["first_round", "second_round", "sponsorship_deadline"],
         )
         self.assertEqual(
             [seed["scheduled_start"] for seed in payload["seeds"]],
-            ["2027-04-18", "2027-05-02"],
+            ["2027-04-11", "2027-04-25", "2027-03-05T18:00:00+01:00"],
         )
         for seed in payload["seeds"]:
             self.assertEqual(seed["lane"], "institutional_milestones")
-            self.assertEqual(seed["time_precision"], "date")
+            self.assertEqual(seed["time_precision"], "datetime" if seed["event_type"] == "sponsorship_deadline" else "date")
             self.assertEqual(seed["timezone"], "Europe/Paris")
             self.assertEqual(seed["status"], "scheduled")
             self.assertEqual(seed["evidence_status"], "verified")
@@ -77,15 +78,13 @@ class CampaignEventInstitutionalSeedTests(unittest.TestCase):
             self.assertNotIn("candidate_names", seed)
             self.assertEqual(
                 [record["source_id"] for record in seed["evidence"]],
-                [
-                    "interieur-presidential-calendar",
-                    "vie-publique-presidential-calendar",
-                ],
+                ["legifrance-presidential-sponsorship", "vie-publique-presidential-sponsorship"]
+                if seed["event_type"] == "sponsorship_deadline"
+                else ["elysee-presidential-calendar", "service-public-presidential-calendar"],
             )
             self.assertTrue(
                 all(
                     record["source_type"] == "official_unstructured"
-                    and record["evidence_type"] == "official_rule_derivation"
                     for record in seed["evidence"]
                 )
             )
@@ -106,7 +105,7 @@ class CampaignEventInstitutionalSeedTests(unittest.TestCase):
         payload = production_payload()
         missing = copy.deepcopy(payload)
         missing["seeds"] = missing["seeds"][:1]
-        self.assert_invalid(missing, "exactly first_round and second_round")
+        self.assert_invalid(missing, "must contain first_round and second_round")
         duplicate = copy.deepcopy(payload)
         duplicate["seeds"][1]["event_key"] = "another-first-round"
         duplicate["seeds"][1]["event_type"] = "first_round"
@@ -120,7 +119,7 @@ class CampaignEventInstitutionalSeedTests(unittest.TestCase):
     def test_campaign_type_and_candidate_data_are_rejected(self):
         payload = production_payload()
         payload["seeds"][0]["event_type"] = "rally"
-        self.assert_invalid(payload, "institutional round type")
+        self.assert_invalid(payload, "institutional milestone type")
         payload = production_payload()
         payload["seeds"][0]["candidate_ids"] = []
         self.assert_invalid(payload, "unexpected")
@@ -145,7 +144,7 @@ class CampaignEventInstitutionalSeedTests(unittest.TestCase):
             ("source_type", "official_structured", "source_type"),
             (
                 "source_url",
-                "https://calendar.elections.interieur.gouv.fr/presidential",
+                "https://www.elysee.fr/presidential",
                 "registered source URL",
             ),
         )
@@ -176,12 +175,9 @@ class CampaignEventInstitutionalSeedTests(unittest.TestCase):
             for variant in variants:
                 payload = production_payload()
                 for seed in payload["seeds"]:
-                    record = next(
-                        evidence
-                        for evidence in seed["evidence"]
-                        if evidence["source_id"] == source_id
-                    )
-                    record["source_url"] = variant
+                    for record in seed["evidence"]:
+                        if record["source_id"] == source_id:
+                            record["source_url"] = variant
                 original = copy.deepcopy(payload)
                 with self.subTest(source_id=source_id, variant=variant):
                     self.assert_invalid(payload, "source_url")
@@ -197,7 +193,11 @@ class CampaignEventInstitutionalSeedTests(unittest.TestCase):
                     evidence["source_id"]: evidence["source_url"]
                     for evidence in seed["evidence"]
                 },
-                registered_urls,
+                {key: registered_urls[key] for key in (
+                    ("legifrance-presidential-sponsorship", "vie-publique-presidential-sponsorship")
+                    if seed["event_type"] == "sponsorship_deadline"
+                    else ("elysee-presidential-calendar", "service-public-presidential-calendar")
+                )},
             )
 
     def test_unknown_and_unauthorized_sources_are_rejected(self):
@@ -251,7 +251,7 @@ class CampaignEventInstitutionalSeedTests(unittest.TestCase):
         self.assertEqual(payload, original)
         self.assertEqual(
             [seed["event_type"] for seed in normalized["seeds"]],
-            ["first_round", "second_round"],
+            ["first_round", "second_round", "sponsorship_deadline"],
         )
         self.assertTrue(
             all(
@@ -268,7 +268,7 @@ class CampaignEventInstitutionalSeedTests(unittest.TestCase):
         second = serialize_campaign_event_institutional_seeds(copy.deepcopy(payload))
         self.assertEqual(first, second)
         self.assertTrue(first.endswith(b"\n"))
-        self.assertIn("Ministère".encode("utf-8"), first)
+        self.assertIn("Élysée".encode("utf-8"), first)
         self.assertNotIn(b"\\u00e8", first)
 
     def test_loading_performs_no_network_access(self):
@@ -282,7 +282,7 @@ class CampaignEventInstitutionalSeedTests(unittest.TestCase):
             side_effect=AssertionError("network access attempted"),
         ):
             loaded = load_campaign_event_institutional_seeds(SEEDS_PATH)
-        self.assertEqual(len(loaded["seeds"]), 2)
+        self.assertEqual(len(loaded["seeds"]), 3)
 
 
 if __name__ == "__main__":

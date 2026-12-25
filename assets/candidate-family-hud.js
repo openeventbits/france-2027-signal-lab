@@ -8,19 +8,15 @@
   const shellText = (fr, en) => shellLanguage === "en" ? en : fr;
 
   const initClocks = () => {
-    const election = new Date("2027-04-18T00:00:00+02:00");
     const countdown = document.querySelector("[data-countdown] .candidate-countdown-value");
     const hudCountdown = document.getElementById("fr27-hud-countdown-days");
     const refreshCountdown = () => {
-      const days = Math.max(
-        0,
-        Math.ceil((election.getTime() - Date.now()) / 86400000)
-      );
+      const days = globalThis.FR27ElectionCalendar?.firstRoundDays();
+      if (days == null) return;
       if (countdown) countdown.textContent = formatInteger(days);
       if (hudCountdown) hudCountdown.textContent = formatInteger(days);
     };
-    refreshCountdown();
-    window.setInterval(refreshCountdown, 60000);
+    if (countdown || hudCountdown) globalThis.FR27ElectionCalendar?.watch(refreshCountdown);
   };
 
   const loadHudPollCount = async () => {

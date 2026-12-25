@@ -85,7 +85,7 @@ class DashboardLoadingStabilityTests(unittest.TestCase):
 
     def test_independent_single_flight_loaders(self):
         start=INDEX.index('    let recentChangesRequest = null;')
-        end=INDEX.index('    const electionClockTargets',start)
+        end=INDEX.index('    function electionClockTargetLabel',start)
         result=node('''
           const calls=[],resolvers={};const dashboardState={loadState:{recentChanges:"loading",news:"loading"}};
           const fetch=(url)=>{calls.push(url);return new Promise(resolve=>resolvers[url]=resolve)};

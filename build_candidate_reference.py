@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any, Iterable
 
-from fr27_section_launcher import install_section_launcher
+from fr27_section_launcher import ELECTION_DATE_COPY, install_section_launcher
 from social_preview import with_preview
 from candidate_public_signal_trend import load_histories as load_signal_histories, render_movement, method_note
 
@@ -2535,7 +2535,7 @@ def _render_candidate_structure_html(
         <nav class="candidate-language" aria-label="Langue de l’interface"><a href="/candidates/marine-le-pen/" lang="fr" hreflang="fr" aria-label="Français" aria-current="page">FR</a><span aria-hidden="true">|</span><a href="/en/" lang="en" hreflang="en" aria-label="English" title="Tableau de bord anglais">EN</a></nav>
         <div class="candidate-countdown" data-countdown aria-label="Compte à rebours avant le premier tour">
           <span class="candidate-countdown-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="4" y="6" width="16" height="14" rx="2"></rect><path d="M8 3v5M16 3v5M4 10h16"></path><path d="M8 14h2M12 14h2M16 14h1M8 17h2M12 17h2"></path></svg></span>
-          <div class="candidate-countdown-copy"><strong class="candidate-countdown-value">—</strong><div class="candidate-countdown-text"><div class="candidate-countdown-line"><span class="candidate-countdown-unit">jours</span><span class="candidate-countdown-label">avant le premier tour</span></div><div class="candidate-countdown-date"><span>18 avr. 2027</span><span class="candidate-tooltip-mark" aria-hidden="true">i</span></div></div></div>
+          <div class="candidate-countdown-copy"><strong class="candidate-countdown-value">—</strong><div class="candidate-countdown-text"><div class="candidate-countdown-line"><span class="candidate-countdown-unit">jours</span><span class="candidate-countdown-label">avant le premier tour</span></div><div class="candidate-countdown-date"><span>{ELECTION_DATE_COPY["fr"][0]}</span><span class="candidate-tooltip-mark" aria-hidden="true">i</span></div></div></div>
         </div>
       </div>
     </header>
@@ -2954,8 +2954,7 @@ def _candidate_date_en(value: str) -> str:
             rf"\1 {en_month} \2",
             result,
         )
-    result = result.replace("18 AVR 2027", "18 APR 2027")
-    return result
+    return re.sub(r"\b(\d{1,2}) AVR (\d{4})\b", r"\1 APR \2", result)
 
 
 _CANDIDATE_TEXT_EN.update({
