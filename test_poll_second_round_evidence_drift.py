@@ -1028,7 +1028,7 @@ class Notice10393SampleBaseTests(unittest.TestCase):
             ([], second, {}, []),
         )
 
-    def test_commissioner_attribution_matches_only_the_reviewed_label_for_each_round(self):
+    def test_commissioner_attribution_accepts_reviewed_labels_for_each_round(self):
         old_first, old_second = self.prior[FIRST_ROUND], self.prior[SECOND_ROUND]
         first, second, original_keys, _ = reconcile_sample_bases(
             self.rows, self.revision, old_first, old_second,
@@ -1068,8 +1068,13 @@ class Notice10393SampleBaseTests(unittest.TestCase):
         altered[FIRST_ROUND][0]["candidates"][0]["score"] += 1
         with self.assertRaisesRegex(ValueError, "Notice 10393"):
             reconcile_sample_bases(altered, self.revision, first, second)
+        for attribution in (label, "Harris pour M6, RTL et L’Express"):
+            updated = {**rows, SECOND_ROUND: [{**rows[SECOND_ROUND][0], "pollster": attribution}]}
+            result = reconcile_sample_bases(updated, self.revision, first, second)
+            self.assertEqual(result[:2], (first, second))
+            self.assertEqual(set(result[2].values()), set(original_keys.values()))
         for change in (
-            {"pollster": label},
+            {"pollster": "Harris pour M6 et un autre commanditaire"},
             {"source_url": self.review["source_url"]},
             {"sample_size": 1209},
         ):

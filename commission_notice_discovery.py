@@ -12,7 +12,7 @@ import socket
 import tempfile
 import time
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from http.client import RemoteDisconnected
 from pathlib import Path
@@ -189,12 +189,28 @@ class ListingDecision:
     strongly_eligible: bool = False
 
 
+class OfficialPdf:
+    """PDF pages and their default text from one fetched document."""
+
+    def __init__(self, document: FetchResult):
+        from pypdf import PdfReader
+
+        self.pages = PdfReader(io.BytesIO(document.content)).pages
+        self._text: dict[int, str] = {}
+
+    def page_text(self, index: int) -> str:
+        if index not in self._text:
+            self._text[index] = self.pages[index].extract_text() or ""
+        return self._text[index]
+
+
 @dataclass
 class DiscoveryResult:
     """An in-memory registry plus non-fatal diagnostics."""
 
     registry: dict[str, Any]
     diagnostics: list[str]
+    parser_documents: dict[str, OfficialPdf] = field(default_factory=dict)
 
 
 FetchFunction = Callable[[str, str], FetchResult]
@@ -742,18 +758,13 @@ def extract_official_fieldwork_dates(text: str) -> dict[str, str] | None:
     }
 
 
-def extract_document_text(document: FetchResult) -> str:
+def extract_document_text(document: FetchResult, *, pdf: OfficialPdf | None = None) -> str:
     """Extract auditable text without retaining the notice body."""
     content_type = document.content_type.casefold()
     if document.content.startswith(b"%PDF") or content_type == "application/pdf":
         try:
-            from pypdf import PdfReader
-
-            reader = PdfReader(io.BytesIO(document.content))
-            pages = [
-                page.extract_text() or ""
-                for page in reader.pages
-            ]
+            pdf = pdf or OfficialPdf(document)
+            pages = [pdf.page_text(index) for index in range(len(pdf.pages))]
         except Exception as error:
             raise CommissionNoticeError(
                 f"could not extract official PDF text: {document.final_url}"
@@ -1044,6 +1055,7 @@ def discover_registry(
         for notice_id, notice in previous_by_id.items()
     }
     diagnostics: list[str] = []
+    parser_documents = {}
 
     for listing in listings:
         decision = classify_listing(listing)
@@ -1086,7 +1098,14 @@ def discover_registry(
                 document.final_url
             )
             record["content_sha256"] = hashlib.sha256(document.content).hexdigest()
-            extracted_text = extract_document_text(document)
+            pdf = (
+                OfficialPdf(document)
+                if record.get("parser") and document.content.startswith(b"%PDF")
+                else None
+            )
+            extracted_text = extract_document_text(document, pdf=pdf)
+            if pdf is not None:
+                parser_documents[notice_id] = pdf
             eligible, rounds, document_reason = confirm_document_eligibility(
                 extracted_text
             )
@@ -1189,7 +1208,7 @@ def discover_registry(
         ),
     }
     validate_registry(merged)
-    return DiscoveryResult(merged, diagnostics)
+    return DiscoveryResult(merged, diagnostics, parser_documents)
 
 
 def atomic_write_registry(path: Path | str, payload: dict[str, Any]) -> bool:

@@ -26,6 +26,7 @@ from pypdf import PdfReader
 from build_runoff_projection import build_runoff_projection
 from commission_notice_discovery import (
     CommissionNoticeError,
+    OfficialPdf,
     atomic_write_registry,
     discover_registry,
     fetch_official_url,
@@ -1410,12 +1411,15 @@ def fetch_pdf(notice: dict) -> PdfReader:
     return PdfReader(io.BytesIO(data))
 
 
-def page_text(reader: PdfReader, page_index: int, institute: str) -> str:
+def page_text(reader: PdfReader | OfficialPdf, page_index: int, institute: str) -> str:
     if page_index >= len(reader.pages):
         raise ValueError(
             f"{institute} notice has no PDF page {page_index + 1}"
         )
-    text = reader.pages[page_index].extract_text()
+    text = (
+        reader.page_text(page_index) if isinstance(reader, OfficialPdf)
+        else reader.pages[page_index].extract_text()
+    )
     if not text:
         raise ValueError(
             f"{institute} PDF page {page_index + 1} has no extractable text"
@@ -1458,7 +1462,7 @@ def make_official_event(notice: dict, candidates: list[dict]) -> dict:
     })
 
 
-def parse_elabe(reader: PdfReader, notice: dict) -> list[dict]:
+def parse_elabe(reader: PdfReader | OfficialPdf, notice: dict) -> list[dict]:
     lines = [line.strip() for line in page_text(reader, 6, "Elabe").splitlines()]
     blocks: list[list[dict]] = []
     current: list[dict] | None = None
@@ -1494,7 +1498,7 @@ def parse_elabe(reader: PdfReader, notice: dict) -> list[dict]:
     return [make_official_event(notice, candidates) for candidates in blocks]
 
 
-def parse_ipsos(reader: PdfReader, notice: dict) -> list[dict]:
+def parse_ipsos(reader: PdfReader | OfficialPdf, notice: dict) -> list[dict]:
     events: list[dict] = []
     percentage_line = re.compile(r"^(\d+(?:[,.]\d+)?)%$")
 
@@ -1557,7 +1561,7 @@ def ifop_result_area(text: str, page_number: int) -> list[str]:
     raise ValueError(f"Ifop PDF page {page_number}: missing 'TOTAL 100' marker")
 
 
-def parse_ifop(reader: PdfReader, notice: dict) -> list[dict]:
+def parse_ifop(reader: PdfReader | OfficialPdf, notice: dict) -> list[dict]:
     events: list[dict] = []
     result_line = re.compile(r"^(.+?)\s+(\d+(?:[,.]\d+)?)$")
 
@@ -1614,7 +1618,7 @@ def validate_official_events(notice: dict, events: list[dict]) -> None:
 
 
 def fetch_official_events(
-    registry: dict,
+    registry: dict, *, parser_documents: dict[str, OfficialPdf] | None = None,
 ) -> tuple[list[dict], dict[str, int], list[dict]]:
     parsers = {
         "elabe": parse_elabe,
@@ -1641,7 +1645,8 @@ def fetch_official_events(
             raise ValueError(
                 f"{notice['notice_id']}: unknown official parser {parser_name!r}"
             )
-        events = parser(fetch_pdf(notice), notice)
+        pdf = (parser_documents or {}).get(notice["notice_id"])
+        events = parser(pdf if pdf is not None else fetch_pdf(notice), notice)
         validate_official_events(notice, events)
         counts[notice["notice_id"]] = len(events)
         all_events.extend(events)
@@ -1880,6 +1885,7 @@ def integrate_french_migration_source(
     *,
     retain_published_history: bool = False,
     parsed_official_notices: Iterable[dict] = (),
+    official_registry: dict | None = None,
 ) -> tuple[list[dict], list[dict], dict, tuple[int, int, int]]:
     """Feed migration-aware French discovery into the existing merge path."""
 
@@ -1898,6 +1904,7 @@ def integrate_french_migration_source(
         previous_second,
         retain_published_history=retain_published_history,
         composite_source_keys=composite_state["relocated_source_keys"] if composite_state else None,
+        official_registry=official_registry,
     )
     # Only explicitly reviewed corrections may replace retained first-round
     # facts. Keep them outside ordinary new-source/official-wave discovery.
@@ -2071,6 +2078,17 @@ def validate_french_phase4a_output_paths(args: argparse.Namespace) -> None:
             args.commission_registry_output or args.commission_registry
         ).resolve(),
     }
+    snapshot = getattr(args, "french_diagnostic_snapshot", None)
+    if snapshot:
+        path = Path(snapshot).resolve()
+        if path in destinations.values() or path in {
+            Path(value).resolve() for value in (
+                args.previous_first_round, args.previous_second_round,
+                args.commission_registry, args.poll_wave_overrides, args.french_fixture,
+            ) if value
+        }:
+            raise ValueError("French diagnostic snapshot must have a separate output path")
+        destinations["--french-diagnostic-snapshot"] = path
     collisions = [option for option, path in destinations.items() if path in protected]
     if collisions:
         raise ValueError(
@@ -2137,6 +2155,10 @@ def main() -> None:
         "--french-fixture",
         help="offline MediaWiki fixture for explicit French-mode validation",
     )
+    parser.add_argument(
+        "--french-diagnostic-snapshot",
+        help="temporary MediaWiki snapshot for read-only replay if production fetching fails",
+    )
     parser.add_argument("--output", default="polls.json")
     parser.add_argument(
         "--second-round-output", default="second_round_polls.json"
@@ -2201,8 +2223,8 @@ def main() -> None:
             validate_french_phase4a_output_paths(args)
         except ValueError as error:
             parser.error(str(error))
-    elif args.french_fixture:
-        parser.error("--french-fixture requires --wikipedia-source french")
+    elif args.french_fixture or args.french_diagnostic_snapshot:
+        parser.error("French fixture and diagnostic snapshot options require --wikipedia-source french")
     # English mode deliberately carries the last-good runoff path without
     # consuming it.  A future explicit source change to French can therefore
     # use the already-wired preservation input without another workflow edit.
@@ -2290,8 +2312,10 @@ def main() -> None:
                 if args.french_fixture
                 else fetch_live_french_parse()
             )
+            if args.french_diagnostic_snapshot:
+                atomic_write_json(Path(args.french_diagnostic_snapshot), {"parse": parsed_french})
             official_events, official_counts, parsed_notices = (
-                fetch_official_events(discovery.registry)
+                fetch_official_events(discovery.registry, parser_documents=discovery.parser_documents)
             )
             (
                 events,
@@ -2306,6 +2330,7 @@ def main() -> None:
                 overrides,
                 retain_published_history=not bool(args.french_fixture),
                 parsed_official_notices=parsed_notices,
+                official_registry=discovery.registry,
             )
             if not args.french_fixture:
                 from reviewed_commission_coverage import admit_batch2_configurations
@@ -2409,7 +2434,7 @@ def main() -> None:
     else:
         wikipedia_events, skipped = fetch_wikipedia_events(overrides)
         official_events, official_counts, parsed_notices = fetch_official_events(
-            discovery.registry
+            discovery.registry, parser_documents=discovery.parser_documents,
         )
         (
             events,

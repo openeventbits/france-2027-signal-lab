@@ -353,15 +353,15 @@ def phase4a_cutover_contract() -> dict[str, Any]:
     }
 
 
-def fetch_live_french_parse() -> dict[str, Any]:
-    """Fetch one current French MediaWiki parse response for rehearsal only."""
+def fetch_live_french_parse(*, revision: int | None = None) -> dict[str, Any]:
+    """Fetch the current or a pinned French MediaWiki parse response."""
 
     query = urlencode(
         {
             "action": "parse",
             "format": "json",
             "formatversion": "2",
-            "page": FRENCH_PAGE,
+            **({"oldid": revision} if revision is not None else {"page": FRENCH_PAGE}),
             "prop": "text|revid|tocdata",
             "redirects": "1",
         }
@@ -379,6 +379,8 @@ def fetch_live_french_parse() -> dict[str, Any]:
         raise SourceDriftError("French MediaWiki response lacks parse data")
     if not isinstance(parsed.get("revid"), int):
         raise SourceDriftError("French MediaWiki response lacks a revision ID")
+    if revision is not None and parsed["revid"] != revision:
+        raise SourceDriftError(f"French MediaWiki returned revision {parsed['revid']} instead of {revision}")
     if not isinstance(parsed.get("text"), str):
         raise SourceDriftError("French MediaWiki response lacks rendered HTML")
     tocdata = parsed.get("tocdata")
@@ -691,6 +693,22 @@ def _unreviewed_admission_reason(
     if " pour " in row["pollster"].casefold():
         return "institute and commissioners combined without a reviewed association"
     return None
+
+
+def _verified_discovery_aliases(official_registry):
+    from reviewed_poll_source_metadata import REVIEWED_SOURCES
+
+    aliases = {}
+    for notice in (official_registry or {}).get("notices", ()):
+        review = REVIEWED_SOURCES.get(notice["notice_id"])
+        if review is None or review.earlier_citation is None or not review.matches_document(notice):
+            continue
+        urls = frozenset({review.document_url, review.earlier_citation, notice["resolved_url"]})
+        for url in urls:
+            if url in aliases:
+                raise RehearsalError(f"ambiguous reviewed source alias: {url}")
+            aliases[url] = (review, urls)
+    return aliases
 
 
 def _make_normal_first_event(source_record: dict[str, Any]) -> dict[str, Any]:
@@ -1718,6 +1736,7 @@ def reconcile_french_production_source(
     registry: dict[str, Any] | None = None,
     retain_published_history: bool = False,
     composite_source_keys: dict[tuple[FactualKey, str], FactualKey] | None = None,
+    official_registry: dict[str, Any] | None = None,
 ) -> RehearsalResult:
     """Apply the one-time audit baseline, then admit new valid French rows.
 
@@ -1798,11 +1817,16 @@ def reconcile_french_production_source(
     first_round_corrections.report["canonical_event_ids"].sort()
     notice_10393_keys = {}
     if retain_published_history:
-        from reviewed_notice_10393 import reconcile_sample_bases
+        from reviewed_notice_10393 import NOTICE_ID, reconcile_sample_bases
 
+        official_notice = next(
+            (notice for notice in (official_registry or {}).get("notices", ())
+             if notice["notice_id"] == NOTICE_ID), None,
+        )
         (first_round_corrections.events, accuracy.second_round,
          notice_10393_keys, corrected_first_ids) = reconcile_sample_bases(
             source_records, parsed["revid"], first_round_corrections.events, accuracy.second_round,
+            official_notice=official_notice,
         )
         first_round_corrections.report["canonical_event_ids"].extend(corrected_first_ids)
         first_round_corrections.report["canonical_event_ids"].sort()
@@ -2054,6 +2078,7 @@ def reconcile_french_production_source(
             for index in exact_indexes.values() for key, events in index.items()
             for event in events
         }
+    discovery_aliases = _verified_discovery_aliases(official_registry) if retain_published_history else {}
     known_first_facts = set(exact_indexes[FIRST_ROUND])
     if retain_published_history:
         # Reviewed source representations can use a different sample base from
@@ -2116,7 +2141,10 @@ def reconcile_french_production_source(
             if retain_published_history and raw_key.round != round_name:
                 raise SourceDriftError("French source row has an inconsistent round")
             if raw_key in source_keys:
-                raise SourceDriftError("French source contains a duplicate factual row")
+                raise SourceDriftError(
+                    f"French source revision {parsed['revid']} contains a duplicate factual row: "
+                    f"{source_record['source_locator']} {source_record['source_url']} {raw_key.to_dict()}"
+                )
             source_keys.add(raw_key)
             if raw_key in notice_10393_keys:
                 canonical = notice_10393_keys[raw_key]
@@ -2479,6 +2507,29 @@ def reconcile_french_production_source(
                 exact_retained[round_name] += 1
                 continue
 
+            alias = discovery_aliases.get(source_record["source_url"])
+            if alias is not None:
+                review, sources = alias
+                if (
+                    (raw_key.fieldwork_start, raw_key.fieldwork_end) == review.fieldwork
+                    and review.accepts_attribution(round_name, source_record["pollster"])
+                ):
+                    canonical = replace(raw_key, pollster_identity=review.pollster_identity)
+                    matches = exact_indexes[round_name].get(canonical, ())
+                    if (
+                        len(matches) == 1 and matches[0]["source_url"] in sources
+                        and matches[0].get("sample_scope", "reported") == canonical.sample_scope
+                        and "respondent_bases" not in source_record
+                    ):
+                        if canonical in classified_canonical_keys:
+                            raise RehearsalError(
+                                f"duplicate reviewed source alias in revision {parsed['revid']}: "
+                                f"{source_record['source_locator']} {source_record['source_url']}"
+                            )
+                        classified_canonical_keys.add(canonical)
+                        exact_retained[round_name] += 1
+                        continue
+
             reason = (
                 _unreviewed_admission_reason(source_record, raw_key, retained_source_facts)
                 if retain_published_history else None
@@ -2492,7 +2543,9 @@ def reconcile_french_production_source(
             anchor = review_anchor(source_record)
             if not odoxa_document_hold and anchor in known_anchors:
                 raise RehearsalError(
-                    "unregistered French row shares a review anchor; explicit mapping required"
+                    "unregistered French row shares a review anchor; explicit mapping required "
+                    f"(revision {parsed['revid']}, {source_record['source_locator']}, "
+                    f"{source_record['source_url']}): {raw_key.to_dict()}"
                 )
             if not odoxa_document_hold and round_name == FIRST_ROUND and raw_key not in {
                 factual_key_from_dict(record["canonical_factual_key"], "reviewed canonical key")

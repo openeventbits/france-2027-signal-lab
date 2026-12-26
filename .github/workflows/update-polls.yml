@@ -64,6 +64,7 @@ jobs:
           test_poll_migration.CutoverRehearsalTests.test_cutover_keeps_the_scheduled_source_and_integration_boundary_explicit
           test_poll_second_round_evidence_drift.py
           test_poll_ingestion_stability.py
+          test_poll_source_diagnostics.py
           test_post_audit_first_round_corrections.py
           test_polling_accuracy_batch1.py
           test_commission_coverage_batch2.py
@@ -79,9 +80,11 @@ jobs:
           test_publication_manifest.PublicationManifestTests.test_poll_coverage_warns_only_for_unresolved_relevant_notices
 
       - name: Fetch polls into temporary files
+        id: fetch_polls
         run: |
           python fetch_polls.py \
             --wikipedia-source french \
+            --french-diagnostic-snapshot "$RUNNER_TEMP/poll-source.json" \
             --previous-first-round polls.json \
             --previous-second-round second_round_polls.json \
             --poll-wave-overrides poll_wave_overrides.json \
@@ -90,6 +93,27 @@ jobs:
             --closest-runoff-output /tmp/closest_tested_runoff.json \
             --commission-registry commission_notice_registry.json \
             --commission-registry-output /tmp/commission_notice_registry.json
+
+      - name: Diagnose polling ingestion failure
+        if: failure() && steps.fetch_polls.outcome == 'failure'
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/poll-source-diagnostic.json"
+          options=()
+          if [[ -s "$RUNNER_TEMP/poll-source.json" ]]; then
+            options+=(--source-fixture "$RUNNER_TEMP/poll-source.json")
+          fi
+          status=0
+          python -B diagnose_polls.py "${options[@]}" > "$report" || status=$?
+          python -B diagnose_polls.py --summary "$report" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Attach polling source diagnostic
+        if: failure() && steps.fetch_polls.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: poll-source-diagnostic
+          path: ${{ runner.temp }}/poll-source-diagnostic.json
 
       - name: Validate and stage fetched data
         id: validate
