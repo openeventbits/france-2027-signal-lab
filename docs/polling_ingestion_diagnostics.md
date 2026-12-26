@@ -27,3 +27,5 @@ Notice 10393’s p. 3 identifies all three commissioners. Its p. 50 authenticate
 - [Notice 10393](https://www.commission-des-sondages.fr/files/notices/2026/novembre/10393-pres-iv-vague-10-toluna-harris-interactive-23-novembre.pdf)
 - [Notice 10414](https://www.commission-des-sondages.fr/files/notices/2026/decembre/10414-pres-iv-toluna-harris-interactive-rtl-6-decembre.pdf)
 - [Notice 10192](https://www.commission-des-sondages.fr/files/notices/2026/mai/10192-pres-toluna-harris-interactive-29-mai.pdf)
+
+The Commission refresh also found two round-classification differences with identical PDF fingerprints. Notice 10178 remains excluded as a political opinion survey. Its registry round hint normalized during the first local replay. The source classifier flagged both rounds for notice 10415. The existing Ipsos review retained only the authenticated first-round findings.

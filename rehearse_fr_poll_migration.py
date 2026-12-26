@@ -165,23 +165,28 @@ PHASE4_PROTECTED_LOGIC_SHA256 = {
     "commission_notice_coverage.py": "0f467cccb64cb9bfc73ce58f4b874cf6d145233c8bad6736c8bd603a9b19c1b4",
 }
 # The historical cutover hashes above stay immutable. This separate later
-# review authorizes only the exact classifier/coverage repair, not arbitrary
-# changes to those files or to the polling contract and extraction guards.
+# review records exact reviewed successors for the classifier and coverage logic.
 POST_CUTOVER_LOGIC_REVIEWS = {
     "commission_notice_discovery.py": {
-        # Exact Odoxa document exclusion and optional ISO coverage check date.
-        "review_id": "FR27-COMMISSION-10439-DISCUSSIONS",
+        # Reuse the same fetched PDF and extracted pages during configured ballot parsing.
+        "review_id": "FR27-COMMISSION-SINGLE-DOCUMENT-REPLAY",
         "historical_sha256": "c9b8f3186f14b3febcc994aea9700426ae71c6c54b763e34171b375ba6afe58f",
-        "reviewed_sha256": "6de1efe9f73e7bd22271aa53d5721a5a851c15a737ed9f9457ee234f4c7f824e",
+        "reviewed_sha256": "38311290402f7c49047a78205c5a35a9a1c51bc32a6917047fff2623bd1d5bda",
         "previous_review": {
-            "review_id": "FR27-COMMISSION-10246A-ATTACHED-SUFFIX",
-            "reviewed_sha256": "cea50ab86c37f8acd9e35ad041fbb926c38f4306ddfb393ef4625a48fecb5a86",
+            # Exact Odoxa document exclusion and optional ISO coverage check date.
+            "review_id": "FR27-COMMISSION-10439-DISCUSSIONS",
+            "historical_sha256": "c9b8f3186f14b3febcc994aea9700426ae71c6c54b763e34171b375ba6afe58f",
+            "reviewed_sha256": "6de1efe9f73e7bd22271aa53d5721a5a851c15a737ed9f9457ee234f4c7f824e",
             "previous_review": {
-                "review_id": "FR27-COMMISSION-10381-TURNOUT",
-                "reviewed_sha256": "f5b8ac854dcfd69b121db15247ab5d5f7f2deb3cb578b16886c9dbcf6600e825",
+                "review_id": "FR27-COMMISSION-10246A-ATTACHED-SUFFIX",
+                "reviewed_sha256": "cea50ab86c37f8acd9e35ad041fbb926c38f4306ddfb393ef4625a48fecb5a86",
                 "previous_review": {
-                    "review_id": "FR27-COMMISSION-ELECTION-BAROMETERS",
-                    "reviewed_sha256": "a04615962171715e961c5fb2efd9dcda9c0dceb8d025ea4af0d402a8293c9991",
+                    "review_id": "FR27-COMMISSION-10381-TURNOUT",
+                    "reviewed_sha256": "f5b8ac854dcfd69b121db15247ab5d5f7f2deb3cb578b16886c9dbcf6600e825",
+                    "previous_review": {
+                        "review_id": "FR27-COMMISSION-ELECTION-BAROMETERS",
+                        "reviewed_sha256": "a04615962171715e961c5fb2efd9dcda9c0dceb8d025ea4af0d402a8293c9991",
+                    },
                 },
             },
         },
