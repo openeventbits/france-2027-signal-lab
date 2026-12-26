@@ -12,6 +12,7 @@ from poll_migration import (
     exact_factual_key,
     factual_key_from_dict,
     pollster_identity,
+    review_anchor,
 )
 
 REVIEW = Path(__file__).with_name("fr27_poll_notice_10393_reconciliation.json")
@@ -117,8 +118,10 @@ def reconcile_sample_bases(rows, revision, first, second, *, official_notice=Non
             for url in official_urls | {record["previous_source_url"]}:
                 allowed[old, url] = event_id
 
+    known_anchors = {review_anchor(event) for event in retained}
     incoming_keys = {}
     problems = []
+    shares_review_anchor = False
     for row in incoming:
         key = exact_factual_key(row)
         url = row.get("source_url")
@@ -130,6 +133,7 @@ def reconcile_sample_bases(rows, revision, first, second, *, official_notice=Non
             reviewed_key = replace(key, pollster_identity=_SOURCE.pollster_identity)
         event_id = allowed.get((reviewed_key, url))
         if event_id is None or "respondent_bases" in row:
+            shares_review_anchor |= review_anchor(row) in known_anchors
             comparable = [
                 (expected_key, expected_url)
                 for expected_key, expected_url in allowed
@@ -164,8 +168,11 @@ def reconcile_sample_bases(rows, revision, first, second, *, official_notice=Non
         problems.append({"missing reviewed configurations": sorted(ids - incoming_keys.keys())})
     if problems:
         details = json.dumps(problems, ensure_ascii=False, sort_keys=True)
+        prefix = (
+            "unregistered French row shares a review anchor; " if shares_review_anchor else ""
+        )
         raise RehearsalError(
-            "Notice 10393 incoming facts or provenance changed; explicit mapping required "
+            f"{prefix}Notice 10393 incoming facts or provenance changed; explicit mapping required "
             f"(Wikipedia revision {revision}): {details}"
         )
 
