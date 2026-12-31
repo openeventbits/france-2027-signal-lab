@@ -104,17 +104,31 @@
       "source_urls": []
     },
     "media_pulse": {
-      "evidence_state": "not_observed",
-      "record_count": null,
-      "share": null,
-      "publisher_count": null,
-      "active_day_count": null,
-      "headline_match_count": null,
-      "summary_only_match_count": null,
-      "scope_counts": null,
-      "scope_shares": null,
-      "story_cluster_count": null,
-      "concentration": null
+      "evidence_state": "reported",
+      "record_count": 1,
+      "share": 0.004,
+      "publisher_count": 1,
+      "active_day_count": 1,
+      "headline_match_count": 1,
+      "summary_only_match_count": 0,
+      "scope_counts": {
+        "election": 1,
+        "campaign": 0,
+        "general": 0
+      },
+      "scope_shares": {
+        "election": 1.0,
+        "campaign": 0.0,
+        "general": 0.0
+      },
+      "story_cluster_count": 1,
+      "concentration": {
+        "leading_publisher": "L'Indépendant",
+        "leading_publisher_record_count": 1,
+        "leading_publisher_share": 1.0,
+        "leading_story_record_count": 1,
+        "leading_story_share": 1.0
+      }
     }
   },
   "now": {
@@ -213,29 +227,37 @@
   },
   "media": {
     "summary": {
-      "evidence_state": "not_observed",
-      "record_count": null,
-      "share": null,
-      "publisher_count": null,
-      "active_day_count": null,
-      "headline_match_count": null,
-      "summary_only_match_count": null,
-      "scope_counts": null,
-      "scope_shares": null,
-      "story_cluster_count": null,
-      "concentration": null
+      "evidence_state": "reported",
+      "record_count": 1,
+      "share": 0.004,
+      "publisher_count": 1,
+      "active_day_count": 1,
+      "headline_match_count": 1,
+      "summary_only_match_count": 0,
+      "scope_counts": {
+        "election": 1,
+        "campaign": 0,
+        "general": 0
+      },
+      "scope_shares": {
+        "election": 1.0,
+        "campaign": 0.0,
+        "general": 0.0
+      },
+      "story_cluster_count": 1,
+      "concentration": {
+        "leading_publisher": "L'Indépendant",
+        "leading_publisher_record_count": 1,
+        "leading_publisher_share": 1.0,
+        "leading_story_record_count": 1,
+        "leading_story_share": 1.0
+      }
     },
     "period": {
-      "start_date": "2026-12-23",
-      "end_date": "2026-12-29"
+      "start_date": "2026-12-24",
+      "end_date": "2026-12-30"
     },
     "recent_history": [
-      {
-        "date": "2026-12-01",
-        "record_count": 0,
-        "share": 0.0,
-        "publisher_count": 0
-      },
       {
         "date": "2026-12-02",
         "record_count": 0,
@@ -403,18 +425,48 @@
         "record_count": 0,
         "share": 0.0,
         "publisher_count": 0
+      },
+      {
+        "date": "2026-12-30",
+        "record_count": 1,
+        "share": 0.042,
+        "publisher_count": 1
       }
     ],
-    "top_publishers": [],
-    "top_story_clusters": [],
-    "latest_coverage": [],
-    "available_record_count": 0
+    "top_publishers": [
+      {
+        "publisher": "L'Indépendant",
+        "record_count": 1,
+        "share": 1.0
+      }
+    ],
+    "top_story_clusters": [
+      {
+        "cluster_id": "1619e9132b17",
+        "label": "Présidentielle 2027 : \"Ce sera une dame, une vraie\", Francis Lalanne s'en prend à Brigitte Macron dans l'émission de Sam Zirah",
+        "record_count": 1,
+        "share": 1.0,
+        "publisher_count": 1,
+        "active_day_count": 1
+      }
+    ],
+    "latest_coverage": [
+      {
+        "id": "8a6bf390e60662d6fb3f",
+        "publisher": "L'Indépendant",
+        "published_at": "2026-12-30T07:53:00Z",
+        "headline": "Présidentielle 2027 : \"Ce sera une dame, une vraie\", Francis Lalanne s'en prend à Brigitte Macron dans l'émission de Sam Zirah",
+        "url": "https://news.google.com/rss/articles/CBMi_wFBVV95cUxNeEVYbDdVTDFROEpsRzBCQ01CN0RRSnhER01pQzRHN25HLTRRUTZWODRSU3poRUlzNXJzLVRVQVY3RlZfMlozYjNBLXJvNzNubGQycEJfRlVwMjBUdmtLQWEtc2FwNllRdzlKam56RU1ZZHhxQU5qdkVueXBpeF9pcGZzQjlLM1A5d2tuQzhZbEJOLTkxWTFKb1BONHRwVWwtdlpFTlMySkl2WUdzMWpTX05MQUpwR09EQURWalNxMXRpdkJCazZXMGl0aUw1UDZod2ZFRnNKd0hkVGJEcy1aU01vX0FNSDdUUG43X1V3VjhTSWNRYUluNUhtNWl4cTg?oc=5",
+        "coverage_scope": "election"
+      }
+    ],
+    "available_record_count": 1
   },
   "agenda": {
     "current": {
       "profile_mode": "campaign",
-      "period_start": "2026-12-01",
-      "period_end": "2026-12-30",
+      "period_start": "2026-12-02",
+      "period_end": "2026-12-31",
       "day_count": 30,
       "association_count": 0,
       "topics": [
@@ -453,8 +505,8 @@
     "since_tracking": {
       "profile_mode": "campaign",
       "period_start": "2026-07-31",
-      "period_end": "2026-12-30",
-      "day_count": 153,
+      "period_end": "2026-12-31",
+      "day_count": 154,
       "association_count": 5,
       "topics": [
         {
@@ -1410,6 +1462,12 @@
         "counts": {
           "candidacies_endorsements": 0
         }
+      },
+      {
+        "date": "2026-12-31",
+        "counts": {
+          "candidacies_endorsements": 0
+        }
       }
     ]
   },
@@ -2142,13 +2200,13 @@
       "candidate_youtube": "2026-12-30T18:08:16.007216Z",
       "candidate_bluesky": "2026-12-30T18:09:00.202743Z",
       "claims_under_scrutiny": "2026-12-30T11:50:34Z",
-      "recent_changes": "2026-12-30T17:52:11.379674Z",
+      "recent_changes": "2026-12-31T00:09:01.683976Z",
       "campaign_events": "2026-12-25T00:00:00Z",
       "second_round_polls": "2026-12-30T14:59:04.323524Z",
-      "news_wire": "2026-12-30T17:51:23.057269Z"
+      "news_wire": "2026-12-31T00:07:46.404879Z"
     },
-    "media_period_end": "2026-12-29",
-    "agenda_data_as_of": "2026-12-30",
+    "media_period_end": "2026-12-30",
+    "agenda_data_as_of": "2026-12-31",
     "attention_period_end": "2026-12-29"
   },
   "bounds": {
